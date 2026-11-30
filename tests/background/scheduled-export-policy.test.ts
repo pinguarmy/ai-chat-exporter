@@ -69,6 +69,7 @@ describe('scheduled export policy', () => {
       })
     ).toEqual({
       format: 'markdown',
+      safeShare: false,
       includeMetadata: false,
       includeCodeBlocks: false,
       includeImages: false,

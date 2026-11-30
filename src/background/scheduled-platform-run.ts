@@ -47,6 +47,7 @@ import {
   recordScheduledFailure,
   recordScheduledRateLimit,
   resolveScheduledConversation,
+  scheduledFilenameConversation,
   type ScheduledConversationFetchResult
 } from './scheduled-policy'
 import { getResolvedExtensionSettings } from './scheduled-settings'
@@ -205,7 +206,10 @@ export async function runScheduledExportForPlatform(
         // catalogue (English stays in effect if it cannot be loaded).
         await loadLocale(exportOptions.locale)
         const markdown = conversationToMarkdown(conversation, exportOptions)
-        const baseFilename = generateFilename(settings.filenamePattern, conversation)
+        const baseFilename = generateFilename(
+          settings.filenamePattern,
+          scheduledFilenameConversation(conversation, exportOptions.safeShare === true)
+        )
         const filename = buildDownloadFilename(
           baseFilename,
           platform,

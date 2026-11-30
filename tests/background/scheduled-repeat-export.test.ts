@@ -445,3 +445,23 @@ describe('scheduled export language', () => {
     expect(scheduledStatus().lastRunExported).toBe(2)
   })
 })
+
+it('applies the share copy to scheduled files without collapsing overwrite paths', async () => {
+  stored.settings.safeShare = true
+  stored.settings.filenamePattern = '{platform}-{full_id}'
+  scheduledSettings().platforms.chatgpt.skipAlreadyExported = false
+  scheduledSettings().platforms.chatgpt.overwriteExistingFiles = true
+  revision = 'Answer with password=example-private-value'
+  await import('../../src/background')
+  await run()
+  const [first, second] = api.downloads.download.mock.calls.map(([options]) => options)
+  expect(first.filename).toMatch(/^chatgpt-[0-9a-f]{28}\.md$/)
+  expect(second.filename).toMatch(/^chatgpt-[0-9a-f]{28}\.md$/)
+  expect(first.filename).not.toBe(second.filename)
+  const decode = (url: string) => Buffer.from(url.split(',')[1], 'base64').toString()
+  expect(decode(first.url)).toContain('Answer with password=')
+  expect(decode(first.url)).not.toContain('example-private-value')
+
+  await run()
+  expect(api.downloads.download.mock.calls[2][0].filename).toBe(first.filename)
+})

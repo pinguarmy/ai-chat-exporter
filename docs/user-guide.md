@@ -213,6 +213,11 @@ replaced. Old files under different names are not deleted, and no content
 comparison or cleanup is performed. To judge recency while keeping stable
 names, keep **Include Metadata** on and inspect `last_visible_message_at`.
 
+With **Create share copy** on, scheduled files are share copies too: common
+credential patterns are redacted, and `{id}` and `{full_id}` become a stable code
+instead of the provider's conversation ID, so same-name overwrite still keeps one
+file per chat.
+
 ### Save only recently changed ChatGPT conversations
 
 Choose **Stage recently changed chats** in the ChatGPT schedule if you want a

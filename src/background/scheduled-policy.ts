@@ -21,6 +21,7 @@ import {
   throwIfExportCancelled
 } from '../core/scheduled-export'
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import { prepareShareCopy } from '../core/share-copy'
 
 /**
  * Build the same Markdown export policy used by interactive exports.
@@ -32,6 +33,7 @@ export function buildScheduledExportOptions(
   const resolved = mergeExtensionSettings(settings)
   return {
     format,
+    safeShare: resolved.safeShare,
     includeMetadata: resolved.includeMetadata,
     includeCodeBlocks: resolved.includeCodeBlocks,
     includeImages: resolved.includeImages,
@@ -43,6 +45,37 @@ export function buildScheduledExportOptions(
     showMessageTimestamps: resolved.showMessageTimestamps,
     locale: resolved.locale
   }
+}
+
+/**
+ * Filename source for scheduled Markdown. A share copy redacts the title as
+ * interactive exports do and replaces the provider ID with a stable pseudonym, so
+ * {id} and {full_id} stay unique per conversation and same-name overwrite keeps
+ * replacing the right file without writing the provider ID.
+ */
+export function scheduledFilenameConversation(
+  conversation: Conversation,
+  safeShare: boolean
+): Conversation {
+  if (!safeShare) return conversation
+  const key = `${conversation.platform}:${conversation.id}`
+  return { ...prepareShareCopy(conversation), id: `${stableHash(key, 1)}${stableHash(key, 2)}` }
+}
+
+/** Non-cryptographic 53-bit string hash (cyrb53): a filename pseudonym, not a secret. */
+function stableHash(text: string, seed: number): string {
+  let h1 = 0xdeadbeef ^ seed
+  let h2 = 0x41c6ce57 ^ seed
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ code, 2654435761)
+    h2 = Math.imul(h2 ^ code, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507)
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507)
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0')
 }
 
 export type ScheduledConversationFetchResult = {
