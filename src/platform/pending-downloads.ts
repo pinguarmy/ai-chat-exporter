@@ -7,6 +7,7 @@ interface RecentChatGptPendingDownload {
   kind: 'recent-chatgpt'
   id: string
   providerUpdatedAt: number
+  expectedFilename: string
 }
 
 export class RecentChatGptStagingPathError extends Error {
@@ -41,10 +42,17 @@ export function retainPendingDownload(id: number, record: PendingDownload): Prom
   })
 }
 
-function isRecentStagingPath(filename: string | undefined): boolean {
+function isRecentStagingPath(filename: string | undefined, expectedFilename?: string): boolean {
   const path = filename?.replace(/\\/g, '/')
   const parent = path?.slice(0, path.lastIndexOf('/'))
-  return !!path?.endsWith('.md') && !!parent?.endsWith(`/${RECENT_CHATGPT_STAGING_FOLDER}`)
+  if (!path || !expectedFilename || !parent?.endsWith(`/${RECENT_CHATGPT_STAGING_FOLDER}`))
+    return false
+  const leaf = path.slice(path.lastIndexOf('/') + 1)
+  const expectedLeaf = expectedFilename.slice(expectedFilename.lastIndexOf('/') + 1)
+  if (leaf === expectedLeaf) return true
+  // Browser uniquification can append " (1)" or "-1" before the extension.
+  const stem = expectedLeaf.slice(0, -3)
+  return leaf.startsWith(stem) && /^(?: \(\d+\)|-\d+)\.md$/.test(leaf.slice(stem.length))
 }
 
 async function recordCompletion(
@@ -59,7 +67,7 @@ async function recordCompletion(
   if (
     download?.state !== 'complete' ||
     download.exists === false ||
-    !isRecentStagingPath(download.filename)
+    !isRecentStagingPath(download.filename, record.expectedFilename)
   ) {
     return false
   }
@@ -84,9 +92,10 @@ export function completePendingDownload(id: number): Promise<void> {
     const download = 'kind' in record ? (await chrome.downloads.search({ id }))[0] : undefined
     if (!(await recordCompletion(record, download))) {
       if (
+        'kind' in record &&
         download?.state === 'complete' &&
         download.filename &&
-        !isRecentStagingPath(download.filename)
+        !isRecentStagingPath(download.filename, record.expectedFilename)
       ) {
         throw new RecentChatGptStagingPathError()
       }

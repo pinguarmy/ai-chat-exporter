@@ -125,7 +125,7 @@ export function PlatformScheduleLedger({
                     })
                   }
                   description={T(
-                    'Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.'
+                    'Save verified versions as Markdown in AI Chat Exports/ChatGPT Recent.'
                   )}
                 />
               )}
@@ -134,7 +134,7 @@ export function PlatformScheduleLedger({
                 <>
                   <p className="platform-hint">
                     {T(
-                      'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.'
+                      'Each scheduled check reads one page for today and yesterday in your local time. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.'
                     )}
                   </p>
                   <div className="platform-row-controls">
@@ -251,7 +251,7 @@ export function PlatformScheduleLedger({
                   {!!retryAfterUntil && retryAfterUntil > Date.now() && (
                     <p className="platform-hint" role="status">
                       {t(
-                        'Provider requested a wait until {0}.',
+                        'ChatGPT checks are paused until {0} after a provider restriction.',
                         locale,
                         nextRunFormatter.format(retryAfterUntil)
                       )}

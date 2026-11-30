@@ -417,17 +417,22 @@ export class ChatGPTParser implements ProviderParser {
     const response = await this.fetchConversationPage(0, RECENT_CHATGPT_PAGE_SIZE, token, true)
     this.checkRecentResponse(response)
     const data = await response.json()
-    const items = data.items ?? data.conversations
+    const items = data?.items ?? data?.conversations
     if (!Array.isArray(items)) throw new Error('ChatGPT returned an invalid metadata page')
     const hasMore =
       data.has_more === true ||
+      items.length > RECENT_CHATGPT_PAGE_SIZE ||
       (typeof data.total === 'number' && data.total > items.length) ||
-      items.length >= RECENT_CHATGPT_PAGE_SIZE
+      (data.has_more !== false &&
+        data.total !== items.length &&
+        items.length === RECENT_CHATGPT_PAGE_SIZE)
     return {
       items: items.slice(0, RECENT_CHATGPT_PAGE_SIZE).map(item => {
-        const entry = this.toConversationListItem(item)
-        if (entry.updatedAt !== undefined) entry.updatedAt = Math.trunc(entry.updatedAt)
-        return entry
+        const id = isRecentChatGptId(item?.id) ? item.id : undefined
+        const updatedAt = chatGptTimestamp(item?.update_time)
+        return id
+          ? { id, updatedAt: updatedAt === undefined ? undefined : Math.trunc(updatedAt) }
+          : {}
       }),
       hasMore
     }
@@ -719,15 +724,21 @@ export class ChatGPTParser implements ProviderParser {
       const updatedAt = recent ? chatGptTimestamp(data.update_time) : undefined
       return syncSourceCompleteness({
         schemaVersion: 2,
-        activeBranchId: typeof data.current_node === 'string' ? data.current_node : undefined,
-        events: extractChatGptEvents(
-          data.mapping
-            ? resolveChatGptActiveBranch(data.mapping, data.current_node).nodes
-            : (data.messages || []).map((message: ChatGptPayloadMessage): ChatGptPayloadNode => ({
-                message
-              }))
-        ),
-        traceCoverage: 'provider-exposed',
+        ...(recent
+          ? {}
+          : {
+              activeBranchId: typeof data.current_node === 'string' ? data.current_node : undefined,
+              events: extractChatGptEvents(
+                data.mapping
+                  ? resolveChatGptActiveBranch(data.mapping, data.current_node).nodes
+                  : (data.messages || []).map(
+                      (message: ChatGptPayloadMessage): ChatGptPayloadNode => ({
+                        message
+                      })
+                    )
+              ),
+              traceCoverage: 'provider-exposed' as const
+            }),
         id: detailId || id,
         ...(updatedAt !== undefined ? { providerUpdatedAt: Math.trunc(updatedAt) } : {}),
         title: data.title || this.getConversationTitle(),

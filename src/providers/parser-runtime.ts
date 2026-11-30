@@ -203,7 +203,7 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
     detailFailureCache.set(id, { at: Date.now(), response })
   }
 
-  chrome.runtime.onMessage.addListener((raw: unknown, _sender, sendResponse: SendResponse) => {
+  chrome.runtime.onMessage.addListener((raw: unknown, sender, sendResponse: SendResponse) => {
     if (!raw || typeof raw !== 'object') return
     const candidate = raw as { type: unknown; data?: unknown }
     if (typeof candidate.type !== 'string' || !REQUEST_TYPES.has(candidate.type)) return
@@ -216,6 +216,7 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
       message.type === 'FETCH_RECENT_CHATGPT_PAGE' ||
       message.type === 'FETCH_RECENT_CHATGPT_DETAIL'
     ) {
+      if (sender.id !== chrome.runtime.id || sender.tab) return
       const request =
         message.type === 'FETCH_RECENT_CHATGPT_PAGE'
           ? parser.fetchRecentChatGptPage?.()

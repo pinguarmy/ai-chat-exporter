@@ -1,6 +1,8 @@
 import { isTranscriptVerified } from '../core/conversation-integrity'
 import { hasUsableConversation } from '../core/bulk-conversation'
 import { conversationToMarkdown } from '../core/export-markdown'
+import { loadLocale } from '../core/i18n'
+import { mergeExtensionSettings, type SettingsStorage } from '../core/types'
 import {
   RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT,
   recentChatGptMaxPerRun,
@@ -22,7 +24,6 @@ import {
   isLikelyProviderLoginUrl,
   throwIfExportCancelled
 } from '../core/scheduled-export'
-import { isoTimestamp } from '../core/transcript-metadata'
 import type {
   Conversation,
   ScheduledExportFailureReason,
@@ -47,6 +48,24 @@ import {
   recordScheduledRateLimit
 } from './scheduled-policy'
 import type { ScheduledStatusReporter } from './scheduled-status'
+
+const DEFAULT_RATE_LIMIT_BACKOFF_MS = 15 * 60_000
+
+function activeRecentSettings(settings: SettingsStorage['settings']) {
+  const schedule = settings?.scheduledExport
+  if (
+    schedule?.enabled !== true ||
+    schedule.platforms?.chatgpt?.enabled === false ||
+    schedule.platforms?.chatgpt?.recentChangedOnly !== true
+  )
+    return undefined
+  return mergeExtensionSettings(settings)
+}
+
+async function readActiveRecentSettings() {
+  const { settings } = await chrome.storage.local.get<SettingsStorage>('settings')
+  return activeRecentSettings(settings)
+}
 
 interface RecentResponse<T> {
   data?: T
@@ -76,13 +95,16 @@ export async function runRecentChatGptExport(
   }
   const stopOnRestriction = async (restriction?: RecentChatGptRestriction) => {
     if (!restriction) return false
-    const retryAfterUntil = restriction.retryAfterUntil
-    if (typeof retryAfterUntil === 'number' && Number.isFinite(retryAfterUntil)) {
+    const auth = restriction.reason === 'authentication_required'
+    // A provider can throttle without a usable Retry-After. Do not let a
+    // short custom cadence or the legacy run button retry on the next minute.
+    const retryAfterUntil =
+      restriction.retryAfterUntil ?? (auth ? undefined : Date.now() + DEFAULT_RATE_LIMIT_BACKOFF_MS)
+    if (retryAfterUntil !== undefined) {
       scheduleState.retryAfterUntil = retryAfterUntil
       await persistSchedule()
       status.recentChatGpt = { ...status.recentChatGpt!, retryAfterUntil }
     }
-    const auth = restriction.reason === 'authentication_required'
     reporter.markPlatformStatus('chatgpt', auth ? 'auth_required' : 'rate_limited')
     if (!auth) recordScheduledRateLimit(status, 'chatgpt')
     fail(restriction.reason)
@@ -92,8 +114,15 @@ export async function runRecentChatGptExport(
   try {
     // Consume the slot before a tab or provider request can start, including on an empty page.
     throwIfExportCancelled(signal)
-    const stored = await chrome.storage.local.get(RECENT_CHATGPT_SCHEDULE_KEY)
-    const previous = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
+    // Stop on a settings read failure instead of falling back to options
+    // that may disable redaction. Recheck opt-in before opening the tab.
+    const stored = await chrome.storage.local.get<
+      SettingsStorage & {
+        [RECENT_CHATGPT_SCHEDULE_KEY]?: RecentChatGptScheduleState
+      }
+    >(['settings', RECENT_CHATGPT_SCHEDULE_KEY])
+    if (!activeRecentSettings(stored.settings)) return
+    const previous = stored[RECENT_CHATGPT_SCHEDULE_KEY]
     if (previous?.deferred) scheduleState.deferred = previous.deferred
     await persistSchedule()
     throwIfExportCancelled(signal)
@@ -122,8 +151,9 @@ export async function runRecentChatGptExport(
 
     const items = list.data.items.slice(0, RECENT_CHATGPT_PAGE_SIZE)
     const keys = items
-      .filter(item => isRecentChatGptId(item.id))
-      .map(item => recentChatGptVersionKey(item.id))
+      .map(item => item.id)
+      .filter(isRecentChatGptId)
+      .map(recentChatGptVersionKey)
     const completed = await chrome.storage.local.get(keys)
     const { eligible, ...counts } = selectRecentChatGptCandidates(
       items,
@@ -170,7 +200,9 @@ export async function runRecentChatGptExport(
     }
 
     for (const item of eligible.slice(0, cap)) {
+      if (budget.remaining === 0) break
       await pacer.waitForTurn(signal)
+      if (!(await readActiveRecentSettings())) break
       throwIfExportCancelled(signal)
       if (!budget.tryClaim()) break
       status.recentChatGpt = { ...status.recentChatGpt, pending: status.recentChatGpt.pending - 1 }
@@ -208,38 +240,27 @@ export async function runRecentChatGptExport(
         version === undefined ||
         !Number.isFinite(version) ||
         version < item.updatedAt ||
-        version > runStartedAt ||
-        conversation.messages.some(
-          message =>
-            (message.role !== 'user' && message.role !== 'assistant') ||
-            !isoTimestamp(message.timestamp)
-        )
+        version > runStartedAt
       ) {
         if (await stopAfterItemFailure('detail_incomplete', item.id, item.updatedAt)) break
         continue
       }
 
+      const exportSettings = await readActiveRecentSettings()
+      if (!exportSettings) break
+      const exportOptions = {
+        ...buildScheduledExportOptions('markdown', exportSettings),
+        safeShare: exportSettings.safeShare === true,
+        mergeProgressUpdates: false
+      }
       const exportedAt = Date.now()
       let markdown: string
       try {
         const title = conversation.title.replace(/\s*[\r\n]+\s*/g, ' ').trim()
+        await loadLocale(exportOptions.locale)
         markdown = conversationToMarkdown(
-          { ...conversation, title, url: item.url },
-          {
-            ...buildScheduledExportOptions('markdown'),
-            exportedAt,
-            providerUpdatedAt: version,
-            locale: 'en',
-            includeMetadata: true,
-            showMessageTimestamps: true,
-            includeCodeBlocks: true,
-            includeImages: true,
-            includeUploadedFiles: true,
-            referenceExportMode: 'titles',
-            mergeProgressUpdates: false,
-            exportArtifacts: false,
-            assistantDisplayName: undefined
-          }
+          { ...conversation, title },
+          { ...exportOptions, exportedAt, providerUpdatedAt: version }
         )
       } catch {
         if (await stopAfterItemFailure('serialization_failed', item.id, item.updatedAt)) break
@@ -247,7 +268,8 @@ export async function runRecentChatGptExport(
       }
 
       const stamp = new Date(version).toISOString().replace(/:/g, '-')
-      const filename = `${RECENT_CHATGPT_STAGING_FOLDER}/${item.id}-${stamp}.md`
+      const filenameId = exportOptions.safeShare ? crypto.randomUUID() : item.id
+      const filename = `${RECENT_CHATGPT_STAGING_FOLDER}/${filenameId}-${stamp}.md`
       let startedId: number | undefined
       try {
         const id = await downloadBackgroundPayload(
@@ -261,7 +283,8 @@ export async function runRecentChatGptExport(
               await retainPendingDownload(id, {
                 kind: 'recent-chatgpt',
                 id: item.id,
-                providerUpdatedAt: version
+                providerUpdatedAt: version,
+                expectedFilename: filename
               })
               await registerScheduledRunDownload(runId, id)
             }

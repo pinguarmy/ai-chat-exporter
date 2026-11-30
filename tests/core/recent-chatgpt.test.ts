@@ -8,31 +8,28 @@ import {
   getDefaultScheduledExportSettings,
   mergeScheduledExportSettings
 } from '../../src/core/scheduled-export'
-import type { ConversationListItem } from '../../src/core/types'
+import type { RecentChatGptListItem } from '../../src/core/recent-chatgpt'
 
 it.each([
-  ['2026-03-08T03:30:00Z', '2026-03-06T05:00:00Z'],
-  ['2026-03-08T12:00:00Z', '2026-03-07T05:00:00Z'],
-  ['2026-03-09T04:00:00Z', '2026-03-08T05:00:00Z'],
-  ['2026-11-02T05:00:00Z', '2026-11-01T04:00:00Z'],
-  ['2026-11-03T05:00:00Z', '2026-11-02T05:00:00Z']
-])('uses yesterday at Toronto midnight for a run at %s', (run, cutoff) => {
+  ['2026-03-08T00:01:00', '2026-03-07T00:00:00'],
+  ['2026-03-08T12:00:00', '2026-03-07T00:00:00'],
+  ['2026-03-09T00:01:00', '2026-03-08T00:00:00'],
+  ['2026-11-02T00:01:00', '2026-11-01T00:00:00'],
+  ['2026-01-01T00:01:00', '2025-12-31T00:00:00']
+])('uses yesterday at local midnight for a run at %s', (run, cutoff) => {
   expect(recentChatGptWindowStart(Date.parse(run))).toBe(Date.parse(cutoff))
 })
 
 it('reports incomplete coverage at the cutoff tie and complete coverage when an ordered page passes it', () => {
   const now = Date.parse('2026-03-08T12:00:00Z')
   const cutoff = recentChatGptWindowStart(now)
-  const item = (suffix: string, updatedAt: number): ConversationListItem => ({
+  const item = (suffix: string, updatedAt: number): RecentChatGptListItem => ({
     id: `00000000-0000-4000-8000-00000000000${suffix}`,
-    platform: 'chatgpt',
-    title: 'Synthetic chat',
-    url: 'https://chatgpt.com/',
     updatedAt
   })
   const atCutoff = item('1', cutoff)
   const tooOld = item('2', cutoff - 1)
-  const result = (items: ConversationListItem[]) =>
+  const result = (items: RecentChatGptListItem[]) =>
     selectRecentChatGptCandidates(items, true, now, () => undefined)
   expect(result([atCutoff])).toMatchObject({ eligible: [atCutoff], partialCoverage: true })
   expect(result([atCutoff, tooOld])).toMatchObject({
