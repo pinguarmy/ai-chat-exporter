@@ -534,14 +534,14 @@ export const KEYS: readonly string[] = [
   "Provider read timed out. Refresh to retry.",
   "The operation failed. Reload the provider page and retry.",
   "Stage recently changed chats",
-  "Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.",
+  "Save verified versions as Markdown in AI Chat Exports/ChatGPT Recent.",
   "Recent ChatGPT detail requests per run",
   "The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.",
-  "Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.",
+  "Each scheduled check reads one page for today and yesterday in your local time. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.",
   "Stopped after {0} failed attempts in a row.",
   "The first list page may not cover the full activity window.",
   "{0} not attempted on this page, {1} with no known saved version, {2} already up to date.",
-  "Provider requested a wait until {0}."
+  "ChatGPT checks are paused until {0} after a provider restriction."
 ]
 
 /** English copy by key index; '' means the copy equals the key. */

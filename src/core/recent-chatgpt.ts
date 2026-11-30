@@ -1,4 +1,4 @@
-import type { ConversationListItem, PlatformScheduleConfig } from './types'
+import type { PlatformScheduleConfig } from './types'
 
 export const RECENT_CHATGPT_SCHEDULE_KEY = 'scheduledExport-chatgptRecentSchedule'
 export const RECENT_CHATGPT_STAGING_FOLDER = 'AI Chat Exports/ChatGPT Recent'
@@ -40,50 +40,35 @@ export interface RecentChatGptRunStatus {
 
 export const recentChatGptVersionKey = (id: string) => `scheduledExport-chatgptRecentVersion-${id}`
 
-const torontoDate = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Toronto',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit'
-})
-const torontoOffset = new Intl.DateTimeFormat('en', {
-  timeZone: 'America/Toronto',
-  timeZoneName: 'longOffset'
-})
-
-/** Resolve calendar midnight, including on days when Toronto changes offset. */
+/** Use the same local calendar as the scheduled-export clock. */
 export function recentChatGptWindowStart(runStartedAt: number): number {
-  const parts = torontoDate.formatToParts(runStartedAt)
-  const datePart = (type: 'year' | 'month' | 'day') =>
-    Number(parts.find(part => part.type === type)?.value)
-  const yesterdayUtc = new Date(
-    Date.UTC(datePart('year'), datePart('month') - 1, datePart('day') - 1)
-  )
-  // Toronto's offset at UTC midnight still applies at local midnight. Its clock changes later.
-  const offset = torontoOffset
-    .formatToParts(yesterdayUtc)
-    .find(part => part.type === 'timeZoneName')
-  return Date.parse(`${yesterdayUtc.toISOString().slice(0, 10)}T00:00:00${offset!.value.slice(3)}`)
+  const date = new Date(runStartedAt)
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1).getTime()
 }
 
 export function isRecentChatGptId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 }
 
-type DatedItem = ConversationListItem & { updatedAt: number }
+export interface RecentChatGptListItem {
+  id?: string
+  updatedAt?: number
+}
 
-function hasActivityTime(item: ConversationListItem): item is DatedItem {
-  return Number.isFinite(item.updatedAt)
+type DatedItem = Required<RecentChatGptListItem>
+
+function hasActivityTime(item: RecentChatGptListItem): item is DatedItem {
+  return isRecentChatGptId(item.id) && Number.isFinite(item.updatedAt)
 }
 
 export function selectRecentChatGptCandidates(
-  items: ConversationListItem[],
+  items: RecentChatGptListItem[],
   hasMore: boolean,
   runStartedAt: number,
   completedVersion: (id: string) => unknown
 ) {
   const cutoff = recentChatGptWindowStart(runStartedAt)
-  const dated = items.filter(item => isRecentChatGptId(item.id)).filter(hasActivityTime)
+  const dated = items.filter(hasActivityTime)
   const ordered = dated.every(
     (item, index) => index === 0 || dated[index - 1].updatedAt >= item.updatedAt
   )
@@ -119,7 +104,7 @@ export function selectRecentChatGptCandidates(
 }
 
 export interface RecentChatGptPage {
-  items: ConversationListItem[]
+  items: RecentChatGptListItem[]
   hasMore: boolean
 }
 

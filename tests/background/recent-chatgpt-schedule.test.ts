@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../src/core/types'
 import { getDefaultScheduledExportSettings } from '../../src/core/scheduled-export'
@@ -15,7 +17,7 @@ import {
 } from '../helpers/chrome-mock'
 
 const startedAt = Date.parse('2026-03-08T12:00:00Z')
-const yesterday = Date.parse('2026-03-07T05:00:00Z')
+const yesterday = new Date(2026, 2, 7).getTime()
 const hour = 3_600_000
 const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`
 const mockListItem = (index: number, activity?: number) => ({
@@ -29,6 +31,7 @@ type BrowserDownload = {
   id: number
   state: 'in_progress' | 'complete' | 'interrupted'
   filename: string
+  exists?: boolean
 }
 type DownloadChange = (delta: chrome.downloads.DownloadDelta) => void
 
@@ -55,6 +58,8 @@ let missingIdentity: boolean
 let brokenParentChain: boolean
 let unverifiedIds: Set<string>
 let completeImmediately: boolean
+let providerReplies: unknown[]
+let settingsReadFails: boolean
 
 function detailResponse(chatId: string) {
   const item = items.find(item => item.id === chatId)
@@ -86,7 +91,13 @@ function detailResponse(chatId: string) {
           id: 'answer',
           author: { role: 'assistant' },
           content: {
-            parts: ['Synthetic answer ' + citationMarker + '\n\n```python\nprint(1)\n```']
+            parts: [
+              'Synthetic answer ' +
+                citationMarker +
+                '\n\n```python\nprint(1)\n```\n\n' +
+                'Synthetic credential: sk-0123456789abcdefghijkl\n\n' +
+                '![Synthetic image](https://example.invalid/embedded-image)'
+            ]
           },
           metadata: {
             content_references: [
@@ -122,10 +133,12 @@ beforeEach(() => {
     settings: {
       ...DEFAULT_SETTINGS,
       scheduledExport: schedule,
-      locale: 'zh-CN',
+      locale: 'en',
       includeMetadata: false,
       showMessageTimestamps: false,
       includeCodeBlocks: false,
+      includeImages: false,
+      includeUploadedFiles: false,
       referenceExportMode: 'off',
       downloadFolder: 'custom',
       customFolderName: 'Legacy'
@@ -139,6 +152,8 @@ beforeEach(() => {
   listReads = []
   detailReads = []
   detailStarts = []
+  providerReplies = []
+  settingsReadFails = false
   authReads = 0
   items = []
   expectedTotal = 0
@@ -152,8 +167,13 @@ beforeEach(() => {
   unverifiedIds = new Set()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (rawUrl: string) => {
+    vi.fn(async (rawUrl: string | URL) => {
       const url = new URL(rawUrl)
+      if (url.pathname === '/catalogs/zh-CN.catalog') {
+        return new Response(
+          await readFile(resolve(__dirname, '../../src/core/i18n/generated/zh-CN.catalog'), 'utf8')
+        )
+      }
       if (url.pathname === '/api/auth/session') {
         authReads += 1
         return Response.json({ accessToken: 'synthetic-token' })
@@ -191,6 +211,7 @@ async function startWorker() {
   vi.resetModules()
   browserEvents = new Set()
   const event = { addListener: vi.fn(), removeListener: vi.fn() }
+  const local = createStorageArea(storage, { clone: true })
   const runtime = {
     id: 'recent-test',
     onInstalled: event,
@@ -204,7 +225,15 @@ async function startWorker() {
     runtime,
     storage: {
       onChanged: event,
-      local: createStorageArea(storage, { clone: true })
+      local: {
+        ...local,
+        get: (keys?: string | string[] | null) => {
+          if (settingsReadFails && (keys === 'settings' || keys?.includes('settings'))) {
+            return Promise.reject(new Error('Synthetic settings storage read failure'))
+          }
+          return local.get(keys)
+        }
+      }
     },
     alarms: {
       onAlarm: {
@@ -225,7 +254,12 @@ async function startWorker() {
       remove: vi.fn(async () => undefined),
       onUpdated: event,
       sendMessage: (_: number, message: unknown) =>
-        new Promise(resolve => providerListener(message, { id: runtime.id }, resolve))
+        new Promise(resolve =>
+          providerListener(message, { id: runtime.id }, reply => {
+            providerReplies.push(reply)
+            resolve(reply)
+          })
+        )
     },
     downloads: {
       download: async (options: DownloadRequest) => {
@@ -304,14 +338,68 @@ it('reads one activity page, filters before the cap and waits for each complete 
     saveAs: false
   })
   const markdown = Buffer.from(downloadCalls[0].url.split(',')[1], 'base64').toString()
-  expect(markdown).toContain('# Synthetic title continued\n\n## Metadata')
-  expect(markdown).toContain('- **Source verification:** Verified by provider structure')
-  expect(markdown).toContain('- **provider_updated_at:** 2026-03-08T11:59:59.980Z')
-  expect(markdown).toContain('### 👤 User')
-  expect(markdown).toContain('### 🤖 Assistant')
-  expect(markdown).toContain('Synthetic answer [Synthetic cited source]')
-  expect(markdown).not.toContain('synthetic-private-source')
-  expect(markdown).toContain('```python\nprint(1)\n```')
+  expect(markdown).toContain('Synthetic question')
+  expect(markdown).toContain('Synthetic answer')
+  expect(markdown).not.toMatch(
+    /元数据|provider_updated_at|11:59:59|Synthetic cited source|synthetic-private-source|print\(1\)|embedded-image/
+  )
+  expect(JSON.stringify(providerReplies[1])).not.toMatch(/Synthetic chat|create_time|chatgpt\.com/)
+  expect(JSON.stringify(providerReplies[2])).not.toMatch(/rawProviderPayload|\"events\"/)
+  expect(JSON.stringify(storage)).not.toMatch(
+    /Synthetic (chat|title|question|answer|credential)|synthetic-token/
+  )
+})
+
+it('stages localized share copies without the provider ID, link or common credentials', async () => {
+  items = [mockListItem(1, startedAt - 100)]
+  Object.assign(storage.settings!, {
+    safeShare: true,
+    locale: 'zh-CN',
+    includeMetadata: true,
+    referenceExportMode: 'all-links'
+  })
+  await startWorker()
+  await wake()
+  await vi.waitFor(() => expect(storage.scheduledExportStatus?.lastRunExported).toBe(1))
+
+  const [{ url, filename }] = downloadCalls
+  const markdown = Buffer.from(url.split(',')[1], 'base64').toString()
+  expect(markdown).toContain('# Synthetic title continued\n\n## 元数据')
+  expect(markdown).toContain('已通过服务商结构验证')
+  expect(markdown).toContain('- **provider_updated_at:** 2026-03-08T11:59:59.900Z')
+  expect(markdown).toContain('分享前请检查姓名')
+  expect(markdown).toContain('Synthetic credential: [REDACTED]')
+  expect(markdown).not.toMatch(/sk-0123456789abcdefghijkl|synthetic-private-source|chatgpt\.com/)
+  expect(filename).not.toContain(id(1))
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 100)
+})
+
+it('stops after opt-out while a download completes and never starts the next detail', async () => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  completeImmediately = false
+  await startWorker()
+  await wake()
+  expect(detailReads).toEqual([id(1)])
+  const { persistSettingsPatch } = await import('../../src/platform/settings-store')
+  await persistSettingsPatch({
+    scheduledExport: { platforms: { chatgpt: { recentChangedOnly: false } } }
+  })
+  downloadChanged(1, 'complete')
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(detailReads).toEqual([id(1)])
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 100)
+  expect(storage.scheduledExportStatus?.recentChatGpt?.pending).toBe(1)
+})
+
+it('stops the run when it cannot read privacy settings before another detail', async () => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  await startWorker()
+  await wake()
+  expect(downloadCalls).toHaveLength(1)
+  settingsReadFails = true
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(detailReads).toEqual([id(1)])
+  expect(storage.scheduledExportStatus?.platformStatuses?.chatgpt?.state).toBe('error')
 })
 
 it('honors a recent limit above three and the shared budget and request delay', async () => {
@@ -646,6 +734,40 @@ it('honors Retry-After even for an explicitly unavailable item after turning rec
   expect(detailReads).toEqual([id(1), id(1), id(2)])
 })
 
+it('backs off without Retry-After, even after restarting in a short custom schedule', async () => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  Object.assign(schedule.platforms.chatgpt, { frequency: 'custom', intervalMinutes: 1 })
+  detailError = { id: id(1), response: new Response(null, { status: 429 }) }
+  await startWorker()
+  await wake()
+  expect(detailReads).toEqual([id(1)])
+  expect(storage[RECENT_CHATGPT_SCHEDULE_KEY]).toMatchObject({
+    retryAfterUntil: startedAt + 900_000
+  })
+
+  await startWorker()
+  vi.setSystemTime(startedAt + 60_000)
+  await wake()
+  expect(openedTabs).toHaveLength(1)
+
+  detailError = undefined
+  vi.setSystemTime(startedAt + 900_000)
+  await wake(2_000)
+  expect(detailReads).toEqual([id(1), id(1), id(2)])
+})
+
+it('keeps archive-once as the default and saves to standard history', async () => {
+  delete schedule.platforms.chatgpt.recentChangedOnly
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  expectedTotal = items.length
+  await startWorker()
+  await wake(2_000)
+  expect(detailReads).toEqual([id(2)])
+  expect(downloadCalls[0].filename).not.toContain(RECENT_CHATGPT_STAGING_FOLDER)
+  expect(storage['exportedIds-chatgpt']).toEqual([id(1), id(2)])
+  expect(storage[recentChatGptVersionKey(id(2))]).toBeUndefined()
+})
+
 it('stops on authentication restriction without refreshing the token or opening a fallback page', async () => {
   items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
   detailError = { id: id(1), response: new Response(null, { status: 401 }) }
@@ -659,12 +781,11 @@ it('stops on authentication restriction without refreshing the token or opening 
   })
 })
 
-it.each(['unverified', 'missing time', 'stale detail', 'updated after wake'] as const)(
+it.each(['unverified', 'stale detail', 'updated after wake'] as const)(
   'keeps %s detail out of staging',
   async problem => {
     items = [mockListItem(1, startedAt - 100)]
     if (problem === 'unverified') brokenParentChain = true
-    if (problem === 'missing time') missingMessageTime = true
     if (problem === 'stale detail') activityOverrides[id(1)] = startedAt - 101
     if (problem === 'updated after wake') activityOverrides[id(1)] = startedAt + 1
     await startWorker()
@@ -674,6 +795,19 @@ it.each(['unverified', 'missing time', 'stale detail', 'updated after wake'] as 
     expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({ detail_incomplete: 1 })
   }
 )
+
+it('keeps a structurally verified transcript when a message has no timestamp', async () => {
+  items = [mockListItem(1, startedAt - 100)]
+  missingMessageTime = true
+  storage.settings!.locale = 'en'
+  storage.settings!.includeMetadata = true
+  await startWorker()
+  await wake()
+  const markdown = Buffer.from(downloadCalls[0].url.split(',')[1], 'base64').toString()
+  expect(markdown).toContain('- **message_timestamp_coverage:** 1/2')
+  expect(markdown).toContain('Synthetic answer')
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 100)
+})
 
 it('requires a provider conversation ID in the detail response', async () => {
   items = [mockListItem(1, startedAt - 100)]
@@ -703,6 +837,7 @@ it('preserves the saved version after interruption and reconciles a completed fi
   expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 1000)
 
   await startWorker()
+  browserDownloads[1].filename = browserDownloads[1].filename.replace(/\.md$/, ' (1).md')
   downloadChanged(2, 'complete')
   await vi.advanceTimersByTimeAsync(0)
   expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 100)
@@ -739,12 +874,15 @@ it('defers a deterministically unserializable version without trying another bey
   serialize.mockRestore()
 })
 
-it('halts on a completed file outside staging and defers that version to the end of later slots', async () => {
+it.each([
+  '/tmp/synthetic-downloads/Legacy/chat.md',
+  `/tmp/synthetic-downloads/${RECENT_CHATGPT_STAGING_FOLDER}/other.md`
+])('halts on an unexpected download path (%s) and defers that version', async actualPath => {
   items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
   completeImmediately = false
   await startWorker()
   await wake()
-  browserDownloads[0].filename = '/tmp/synthetic-downloads/Legacy/chat.md'
+  browserDownloads[0].filename = actualPath
   downloadChanged(1, 'complete')
   await vi.advanceTimersByTimeAsync(2_000)
   expect(detailReads).toEqual([id(1)])
