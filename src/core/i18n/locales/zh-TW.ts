@@ -43,7 +43,15 @@ export const exportOptions = {
   'Up to {0}': '最多 {0} 則',
   'Skip archived': '略過已封存',
   'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    '點擊套用後依條件勾選。手動勾選可以超過此數量。'
+    '點擊套用後依條件勾選。手動勾選可以超過此數量。',
+  'Stage recently changed chats': '暫存最近有變動的對話',
+  'Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.':
+    '僅在排程檢查時執行。讀取一頁 ChatGPT 清單，找出多倫多當地今天和昨天有活動的對話。最多將三個完整版本以英文 Markdown 儲存到 AI Chat Exports/ChatGPT Recent。',
+  'The first list page may not cover the full activity window.':
+    '第一頁清單可能未涵蓋整個活動時間範圍。',
+  '{0} pending on this page, {1} with no known saved version, {2} already up to date.':
+    '本頁還有 {0} 個待處理對話、{1} 個對話沒有已知的儲存版本、{2} 個對話已是最新。',
+  'Provider requested a wait until {0}.': '服務提供者要求等候至 {0}。'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */

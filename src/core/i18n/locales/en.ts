@@ -717,7 +717,15 @@ export const en = {
   ...exportFlow,
   ...snapshot,
   ...onboarding,
-  ...providerErrors
+  ...providerErrors,
+  'Stage recently changed chats': 'Stage recently changed chats',
+  'Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.':
+    'Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.',
+  'The first list page may not cover the full activity window.':
+    'The first list page may not cover the full activity window.',
+  '{0} pending on this page, {1} with no known saved version, {2} already up to date.':
+    '{0} pending on this page, {1} with no known saved version, {2} already up to date.',
+  'Provider requested a wait until {0}.': 'Provider requested a wait until {0}.'
 }
 
 export type MessageKey = keyof typeof en

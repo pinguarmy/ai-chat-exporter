@@ -1,0 +1,470 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS } from '../../src/core/types'
+import { getDefaultScheduledExportSettings } from '../../src/core/scheduled-export'
+import {
+  RECENT_CHATGPT_SCHEDULE_KEY,
+  RECENT_CHATGPT_STAGING_FOLDER,
+  recentChatGptVersionKey
+} from '../../src/core/recent-chatgpt'
+import {
+  createStorageArea,
+  type DownloadRequest,
+  type ExtensionStorageState,
+  type RuntimeMessageListener
+} from '../helpers/chrome-mock'
+
+const startedAt = Date.parse('2026-03-08T12:00:00Z')
+const yesterday = Date.parse('2026-03-07T05:00:00Z')
+const hour = 3_600_000
+const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`
+const mockListItem = (index: number, activity?: number) => ({
+  id: id(index),
+  title: 'Synthetic chat',
+  create_time: '2025-01-01T00:00:00Z',
+  update_time: activity === undefined ? undefined : new Date(activity).toISOString()
+})
+type MockListItem = ReturnType<typeof mockListItem>
+type BrowserDownload = {
+  id: number
+  state: 'in_progress' | 'complete' | 'interrupted'
+  filename: string
+}
+type DownloadChange = (delta: chrome.downloads.DownloadDelta) => void
+
+let storage: ExtensionStorageState
+let schedule: ReturnType<typeof getDefaultScheduledExportSettings>
+let items: MockListItem[]
+let expectedTotal: number
+let browserDownloads: BrowserDownload[]
+let downloadCalls: DownloadRequest[]
+let browserEvents: Set<DownloadChange>
+let alarm: (alarm: { name: string }) => void
+let providerListener: RuntimeMessageListener
+let messageListener: RuntimeMessageListener
+let openedTabs: string[]
+let listReads: string[]
+let detailReads: string[]
+let authReads: number
+let listError: Response | undefined
+let detailError: { id: string; response: Response } | undefined
+let activityOverrides: Record<string, number>
+let missingMessageTime: boolean
+let missingIdentity: boolean
+let brokenParentChain: boolean
+let completeImmediately: boolean
+
+function detailResponse(chatId: string) {
+  const item = items.find(item => item.id === chatId)
+  if (!item?.update_time) throw new Error('Unexpected synthetic detail request')
+  const detailTime = activityOverrides[chatId] ?? Date.parse(item.update_time)
+  return Response.json({
+    conversation_id: missingIdentity ? undefined : chatId,
+    title: 'Synthetic title\ncontinued',
+    create_time: 1_735_689_600,
+    update_time: detailTime / 1000,
+    current_node: 'answer',
+    mapping: {
+      root: { parent: null, children: ['question'] },
+      question: {
+        parent: brokenParentChain ? 'missing' : 'root',
+        children: ['answer'],
+        message: {
+          id: 'question',
+          author: { role: 'user' },
+          content: { parts: ['Synthetic question'] },
+          create_time: detailTime / 1000 - 5
+        }
+      },
+      answer: {
+        parent: 'question',
+        children: [],
+        message: {
+          id: 'answer',
+          author: { role: 'assistant' },
+          content: { parts: ['Synthetic answer\n\n```python\nprint(1)\n```'] },
+          create_time: missingMessageTime ? undefined : detailTime / 1000
+        }
+      }
+    }
+  })
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(startedAt)
+  schedule = getDefaultScheduledExportSettings()
+  schedule.enabled = true
+  Object.assign(schedule.platforms.chatgpt, {
+    recentChangedOnly: true,
+    frequency: 'hourly',
+    overwriteExistingFiles: true,
+    maxPerRun: 50,
+    maxConcurrentConversations: 3
+  })
+  schedule.requestDelayMs = 1000
+  storage = {
+    settings: {
+      ...DEFAULT_SETTINGS,
+      scheduledExport: schedule,
+      locale: 'zh-CN',
+      includeMetadata: false,
+      showMessageTimestamps: false,
+      includeCodeBlocks: false,
+      downloadFolder: 'custom',
+      customFolderName: 'Legacy'
+    },
+    conversationSnapshotSweepDoneV2: true,
+    'exportedIds-chatgpt': [id(1)]
+  }
+  browserDownloads = []
+  downloadCalls = []
+  openedTabs = []
+  listReads = []
+  detailReads = []
+  authReads = 0
+  items = []
+  expectedTotal = 0
+  listError = undefined
+  detailError = undefined
+  activityOverrides = {}
+  completeImmediately = true
+  missingMessageTime = false
+  missingIdentity = false
+  brokenParentChain = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (rawUrl: string) => {
+      const url = new URL(rawUrl)
+      if (url.pathname === '/api/auth/session') {
+        authReads += 1
+        return Response.json({ accessToken: 'synthetic-token' })
+      }
+      if (url.pathname === '/backend-api/conversations') {
+        listReads.push(url.search)
+        return listError || Response.json({ items, total: expectedTotal })
+      }
+      if (url.pathname.startsWith('/backend-api/conversation/')) {
+        const chatId = url.pathname.split('/').at(-1)!
+        detailReads.push(chatId)
+        return chatId === detailError?.id ? detailError.response : detailResponse(chatId)
+      }
+      throw new Error('Unexpected synthetic provider request')
+    })
+  )
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function downloadChanged(id: number, state: BrowserDownload['state']) {
+  const download = browserDownloads[id - 1]
+  download.state = state
+  for (const callback of browserEvents) callback({ id, state: { current: state } })
+}
+
+async function startWorker() {
+  const now = Date.now()
+  vi.clearAllTimers()
+  vi.setSystemTime(now)
+  vi.resetModules()
+  browserEvents = new Set()
+  const event = { addListener: vi.fn(), removeListener: vi.fn() }
+  const runtime = {
+    id: 'recent-test',
+    onInstalled: event,
+    onMessage: {
+      addListener(next: RuntimeMessageListener) {
+        messageListener = next
+      }
+    }
+  }
+  const api = {
+    runtime,
+    storage: {
+      onChanged: event,
+      local: createStorageArea(storage, { clone: true })
+    },
+    alarms: {
+      onAlarm: {
+        addListener(next: typeof alarm) {
+          alarm = next
+        }
+      },
+      get: (_: string, callback: (value?: unknown) => void) => callback(undefined),
+      create: vi.fn(),
+      clear: vi.fn()
+    },
+    tabs: {
+      create: async ({ url }: { url: string }) => {
+        openedTabs.push(url)
+        return { id: 1 }
+      },
+      get: async () => ({ id: 1, status: 'complete', url: 'https://chatgpt.com/' }),
+      remove: vi.fn(async () => undefined),
+      onUpdated: event,
+      sendMessage: (_: number, message: unknown) =>
+        new Promise(resolve => providerListener(message, { id: runtime.id }, resolve))
+    },
+    downloads: {
+      download: async (options: DownloadRequest) => {
+        downloadCalls.push(options)
+        const id = browserDownloads.length + 1
+        browserDownloads.push({
+          id,
+          state: completeImmediately ? 'complete' : 'in_progress',
+          filename: `/tmp/synthetic-downloads/${options.filename}`
+        })
+        return id
+      },
+      search: async ({ id }: { id: number }) => browserDownloads.filter(file => file.id === id),
+      cancel: async (id: number) => {
+        if (browserDownloads[id - 1]?.state === 'in_progress') downloadChanged(id, 'interrupted')
+      },
+      onChanged: {
+        addListener: (next: DownloadChange) => browserEvents.add(next),
+        removeListener: (next: DownloadChange) => browserEvents.delete(next)
+      }
+    }
+  }
+  vi.stubGlobal('chrome', api)
+  await import('../../src/contents/chatgpt-parser')
+  providerListener = messageListener
+  await import('../../src/background')
+}
+
+async function wake(elapsed = 0) {
+  alarm({ name: 'scheduled-export-check' })
+  await vi.advanceTimersByTimeAsync(elapsed)
+}
+
+it('reads one activity page, filters before the cap and waits for each complete file', async () => {
+  items = [
+    mockListItem(0, startedAt + 1),
+    mockListItem(1, startedAt - 10),
+    mockListItem(2, startedAt - 20),
+    mockListItem(3, startedAt - 30),
+    mockListItem(4, yesterday),
+    mockListItem(5, yesterday),
+    mockListItem(6, yesterday - 1),
+    mockListItem(7)
+  ]
+  expectedTotal = 160
+  storage[recentChatGptVersionKey(id(1))] = startedAt - 10
+  completeImmediately = false
+  await startWorker()
+
+  await wake(1_000)
+  expect(openedTabs).toEqual(['https://chatgpt.com/'])
+  expect(listReads).toEqual(['?offset=0&limit=100&order=updated'])
+  expect(detailReads).toEqual([id(2)])
+  expect(storage[recentChatGptVersionKey(id(2))]).toBeUndefined()
+
+  downloadChanged(1, 'complete')
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(detailReads).toEqual([id(2), id(3)])
+  expect(storage[recentChatGptVersionKey(id(2))]).toBe(startedAt - 20)
+  downloadChanged(2, 'complete')
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(detailReads).toEqual([id(2), id(3), id(4)])
+  downloadChanged(3, 'complete')
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(storage.scheduledExportStatus).toMatchObject({
+    lastRunExported: 3,
+    lastRunFailed: 0,
+    isRunning: false,
+    recentChatGpt: { partialCoverage: true, pending: 1, unknownVersions: 4, upToDate: 1 }
+  })
+  expect(storage['exportedIds-chatgpt']).toEqual([id(1)])
+  expect(downloadCalls[0]).toMatchObject({
+    filename: `${RECENT_CHATGPT_STAGING_FOLDER}/${id(2)}-2026-03-08T11-59-59.980Z.md`,
+    conflictAction: 'uniquify',
+    saveAs: false
+  })
+  const markdown = Buffer.from(downloadCalls[0].url.split(',')[1], 'base64').toString()
+  expect(markdown).toContain('# Synthetic title continued\n\n## Metadata')
+  expect(markdown).toContain('- **Source verification:** Verified by provider structure')
+  expect(markdown).toContain('- **provider_updated_at:** 2026-03-08T11:59:59.980Z')
+  expect(markdown).toContain('### 👤 User')
+  expect(markdown).toContain('### 🤖 Assistant')
+  expect(markdown).toContain('```python\nprint(1)\n```')
+})
+
+it('uses the completed version across due slots and stages the same ID again when changed', async () => {
+  items = [mockListItem(1, yesterday + hour)]
+  await startWorker()
+  await wake()
+  expect(downloadCalls).toHaveLength(1)
+  await wake()
+  expect(listReads).toHaveLength(1)
+
+  await startWorker()
+  await wake()
+  expect(listReads).toHaveLength(1)
+
+  vi.setSystemTime(startedAt + hour)
+  await wake()
+  expect(listReads).toHaveLength(2)
+  expect(detailReads).toEqual([id(1)])
+  expect(storage.scheduledExportStatus?.recentChatGpt?.upToDate).toBe(1)
+
+  const changedAt = startedAt + hour + 10
+  items = [mockListItem(1, changedAt)]
+  vi.setSystemTime(startedAt + 2 * hour)
+  await wake()
+  expect(detailReads).toEqual([id(1), id(1)])
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(changedAt)
+  expect(downloadCalls[1].filename).not.toBe(downloadCalls[0].filename)
+})
+
+it('consumes an empty slot and never reads ChatGPT from the manual scheduled button', async () => {
+  await startWorker()
+  await new Promise(resolve =>
+    messageListener({ type: 'SCHEDULED_EXPORT_RUN' }, { id: 'recent-test' }, resolve)
+  )
+  await vi.advanceTimersByTimeAsync(0)
+  expect(listReads).toHaveLength(0)
+
+  await wake()
+  expect(listReads).toHaveLength(1)
+  expect(detailReads).toHaveLength(0)
+  expect(storage[RECENT_CHATGPT_SCHEDULE_KEY]).toEqual({ lastAttemptAt: startedAt })
+  expect(storage.scheduledExportStatus?.recentChatGpt).toMatchObject({
+    partialCoverage: false,
+    pending: 0
+  })
+  await startWorker()
+  await wake()
+  expect(openedTabs).toHaveLength(1)
+
+  schedule.enabled = false
+  vi.setSystemTime(startedAt + hour)
+  await wake()
+  expect(listReads).toHaveLength(1)
+})
+
+it.each(['list', 'detail'] as const)(
+  'stops at a restriction in the %s and observes Retry-After across restarts',
+  async location => {
+    items = [
+      mockListItem(1, startedAt - 100),
+      mockListItem(2, startedAt - 200),
+      mockListItem(3, startedAt - 300)
+    ]
+    const restricted = new Response(null, { status: 429, headers: { 'Retry-After': '7200' } })
+    if (location === 'list') listError = restricted
+    else detailError = { id: id(2), response: restricted }
+    await startWorker()
+    await wake(1_000)
+
+    expect(listReads).toHaveLength(1)
+    expect(detailReads).toEqual(location === 'detail' ? [id(1), id(2)] : [])
+    expect(downloadCalls).toHaveLength(location === 'detail' ? 1 : 0)
+    const retryAfterUntil = startedAt + 2 * hour + (location === 'detail' ? 1_000 : 0)
+    expect(storage[RECENT_CHATGPT_SCHEDULE_KEY]).toEqual({
+      lastAttemptAt: startedAt,
+      retryAfterUntil
+    })
+    expect(storage.scheduledExportStatus).toMatchObject({
+      lastRunFailureBreakdown: { rate_limited: 1 },
+      platformStatuses: { chatgpt: { state: 'rate_limited' } },
+      recentChatGpt: { retryAfterUntil }
+    })
+    await wake()
+    await startWorker()
+    await wake()
+    vi.setSystemTime(retryAfterUntil - 1)
+    await wake()
+    expect(openedTabs).toEqual(['https://chatgpt.com/'])
+    expect(authReads).toBe(1)
+
+    listError = undefined
+    detailError = undefined
+    vi.setSystemTime(retryAfterUntil)
+    await wake(3_000)
+    expect(listReads).toHaveLength(2)
+    expect(openedTabs).toEqual(['https://chatgpt.com/', 'https://chatgpt.com/'])
+  }
+)
+
+it('stops on authentication restriction without refreshing the token or opening a fallback page', async () => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  detailError = { id: id(1), response: new Response(null, { status: 401 }) }
+  await startWorker()
+  await wake(2_000)
+  expect(detailReads).toEqual([id(1)])
+  expect(authReads).toBe(1)
+  expect(openedTabs).toEqual(['https://chatgpt.com/'])
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({
+    authentication_required: 1
+  })
+})
+
+it.each(['unverified', 'missing time', 'stale detail', 'updated after wake'] as const)(
+  'keeps %s detail out of staging',
+  async problem => {
+    items = [mockListItem(1, startedAt - 100)]
+    if (problem === 'unverified') brokenParentChain = true
+    if (problem === 'missing time') missingMessageTime = true
+    if (problem === 'stale detail') activityOverrides[id(1)] = startedAt - 101
+    if (problem === 'updated after wake') activityOverrides[id(1)] = startedAt + 1
+    await startWorker()
+    await wake()
+    expect(detailReads).toEqual([id(1)])
+    expect(downloadCalls).toHaveLength(0)
+    expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({ detail_incomplete: 1 })
+  }
+)
+
+it('requires a provider conversation ID in the detail response', async () => {
+  items = [mockListItem(1, startedAt - 100)]
+  missingIdentity = true
+  await startWorker()
+  await wake()
+  expect(detailReads).toEqual([id(1)])
+  expect(downloadCalls).toHaveLength(0)
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({ detail_unavailable: 1 })
+})
+
+it('preserves the saved version after interruption and reconciles a completed file on restart', async () => {
+  items = [mockListItem(1, startedAt - 100)]
+  storage[recentChatGptVersionKey(id(1))] = startedAt - 1000
+  completeImmediately = false
+  await startWorker()
+  await wake()
+  downloadChanged(1, 'interrupted')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 1000)
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({
+    download_interrupted: 1
+  })
+  vi.setSystemTime(startedAt + hour)
+  await wake()
+  expect(downloadCalls).toHaveLength(2)
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 1000)
+
+  await startWorker()
+  downloadChanged(2, 'complete')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(storage[recentChatGptVersionKey(id(1))]).toBe(startedAt - 100)
+  await wake()
+  expect(detailReads).toHaveLength(2)
+  expect(storage['scheduledExport-pendingDownloads']).toEqual({})
+})
+
+it('does not advance a version when the browser moves the completed file outside staging', async () => {
+  items = [mockListItem(1, startedAt - 100)]
+  completeImmediately = false
+  await startWorker()
+  await wake()
+  browserDownloads[0].filename = '/tmp/synthetic-downloads/Legacy/chat.md'
+  downloadChanged(1, 'complete')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(storage[recentChatGptVersionKey(id(1))]).toBeUndefined()
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({
+    history_write_failed: 1
+  })
+})

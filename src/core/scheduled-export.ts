@@ -556,6 +556,9 @@ export function mergeScheduledExportSettings(
           ? storedPlatform.frequency
           : platformDefaults.frequency,
         skipAlreadyExported: storedPlatform.skipAlreadyExported !== false,
+        ...(platform === 'chatgpt' && storedPlatform.recentChangedOnly === true
+          ? { recentChangedOnly: true }
+          : { recentChangedOnly: undefined }),
         // Replacing a user's existing file must be an explicit boolean opt-in.
         overwriteExistingFiles: storedPlatform.overwriteExistingFiles === true,
         maxPerRun: clampScheduledPlatformLimit(

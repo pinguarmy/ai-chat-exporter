@@ -532,7 +532,12 @@ export const KEYS: readonly string[] = [
   "History loading timed out. Showing only visible sidebar conversations; refresh to retry.",
   "History could not be loaded. Reload the provider page and refresh the list.",
   "Provider read timed out. Refresh to retry.",
-  "The operation failed. Reload the provider page and retry."
+  "The operation failed. Reload the provider page and retry.",
+  "Stage recently changed chats",
+  "Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.",
+  "The first list page may not cover the full activity window.",
+  "{0} pending on this page, {1} with no known saved version, {2} already up to date.",
+  "Provider requested a wait until {0}."
 ]
 
 /** English copy by key index; '' means the copy equals the key. */
@@ -1056,6 +1061,11 @@ export const VALUES: readonly string[] = [
   "",
   "",
   "Destination: {0}",
+  "",
+  "",
+  "",
+  "",
+  "",
   "",
   "",
   "",
