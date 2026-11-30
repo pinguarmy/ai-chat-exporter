@@ -182,10 +182,10 @@ Choose where files are saved in Settings:
 
 Scheduled export is an optional setting in the Options page. Enable the
 feature, choose one or more providers, and set a rolling interval or local
-time. It exports Markdown only, respects the same filename and folder rules as
-manual Markdown export, and keeps provider-level status and retry information
-in local extension storage. Chrome and the extension must remain alive for
-alarms to run; a scheduled run may start at or shortly after its due time.
+time. The browser must be running and the extension enabled for a scheduled
+check to start. Archive-once and repeat exports use the same Markdown filename
+and folder settings as manual exports. The extension keeps run status and retry
+information on this device.
 
 **Skip Already Archived** is on by default for each provider. Turn it off to
 re-export up to **Per-platform max** conversations on every run, without
@@ -212,3 +212,18 @@ download subfolder, since unrelated files with that exact path are also
 replaced. Old files under different names are not deleted, and no content
 comparison or cleanup is performed. To judge recency while keeping stable
 names, keep **Include Metadata** on and inspect `last_visible_message_at`.
+
+### Save only recently changed ChatGPT conversations
+
+Choose **Stage recently changed chats** in the ChatGPT schedule if you want a
+new file after a reply, rather than another copy of every chat in a repeat
+batch. Each due check reads one page ordered by activity. It considers chats
+updated today or yesterday in your local time zone, even if the conversation
+started months ago. If the last successful download already has that version,
+the extension skips it without reading the transcript again.
+
+The default is three detail requests per check, one at a time. A provider
+restriction stops the batch. Look at the schedule status for chats left unchecked:
+this mode does not search older pages or cover the gap between weekly runs.
+Changed versions are saved as separate Markdown files in
+`Downloads/AI Chat Exports/ChatGPT Recent/`.

@@ -25,6 +25,136 @@ writeFileSync(
 // Guard the recursive cleanup below before doing any work; throwing from `finally` would mask the real failure.
 if (!path.resolve(profile).startsWith(path.join(os.tmpdir(), 'aice-native-download-')))
   throw new Error('Unexpected cleanup path')
+// Stub the provider's HTTP responses, not the parser, worker, alarms or downloads API.
+async function checkRecentChatGpt(context, options, destination) {
+  const id = '11111111-1111-4111-8111-111111111111'
+  let version = Math.floor(Date.now() / 1000) - 10
+  let pages = 0
+  let details = 0
+  await context.route(/^https?:\/\//, async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== 'https://chatgpt.com') return route.abort()
+    if (url.pathname === '/')
+      return route.fulfill({ contentType: 'text/html', body: '<title>Fixture</title>' })
+    if (url.pathname === '/api/auth/session')
+      return route.fulfill({ json: { accessToken: 'synthetic' } })
+    if (
+      url.pathname === '/backend-api/conversations' &&
+      url.searchParams.get('offset') === '0' &&
+      url.searchParams.get('order') === 'updated'
+    ) {
+      pages++
+      return route.fulfill({ json: { items: [{ id, update_time: version }], total: 1 } })
+    }
+    if (url.pathname === `/backend-api/conversation/${id}`) {
+      details++
+      return route.fulfill({
+        json: {
+          id,
+          title: 'Recent fixture',
+          update_time: version,
+          current_node: 'answer',
+          mapping: {
+            root: { parent: null, children: ['answer'] },
+            answer: {
+              parent: 'root',
+              children: [],
+              message: {
+                id: 'answer',
+                author: { role: 'assistant' },
+                create_time: version,
+                content: {
+                  content_type: 'text',
+                  parts: [`Answer from fixture version ${version}`]
+                }
+              }
+            }
+          }
+        }
+      })
+    }
+    return route.abort()
+  })
+  await options.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings')
+    const scheduledExport = {
+      enabled: true,
+      platforms: Object.fromEntries(
+        ['chatgpt', 'claude', 'gemini', 'deepseek', 'grok'].map(platform => [
+          platform,
+          {
+            enabled: platform === 'chatgpt',
+            frequency: 'daily',
+            recentChangedOnly: platform === 'chatgpt'
+          }
+        ])
+      )
+    }
+    await chrome.storage.local.set({ settings: { ...settings, locale: 'en', scheduledExport } })
+  })
+  // Move only the schedule clock forward; leave the saved conversation version intact.
+  for (let run = 1; run <= 3; run++) {
+    if (run === 3) version += 1
+    const previousRun = await options.evaluate(async () => {
+      const previous = (await chrome.storage.local.get('scheduledExportStatus'))
+        .scheduledExportStatus
+      await chrome.storage.local.remove('scheduledExport-chatgptRecentSchedule')
+      await chrome.alarms.create('scheduled-export-check', { when: Date.now() + 250 })
+      return previous?.runId || ''
+    })
+    await options.evaluate(async previous => {
+      const deadline = Date.now() + 30_000
+      while (Date.now() < deadline) {
+        const state = await chrome.storage.local.get([
+          'scheduledExportStatus',
+          'scheduledExport-activeRun'
+        ])
+        const status = state.scheduledExportStatus
+        if (
+          status?.runId &&
+          status.runId !== previous &&
+          !status.isRunning &&
+          !state['scheduledExport-activeRun']
+        )
+          return
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      throw new Error('Recent ChatGPT alarm did not complete')
+    }, previousRun)
+    const { status, rows } = await options.evaluate(async () => ({
+      status: (await chrome.storage.local.get('scheduledExportStatus')).scheduledExportStatus,
+      rows: (await chrome.downloads.search({ orderBy: ['-startTime'] })).map(
+        ({ state, filename }) => ({
+          state,
+          filename
+        })
+      )
+    }))
+    if (
+      pages !== run ||
+      details !== (run === 3 ? 2 : 1) ||
+      rows.length !== details ||
+      rows.some(row => row.state !== 'complete') ||
+      status.lastRunFailed ||
+      status.lastRunExported !== (run === 2 ? 0 : 1) ||
+      status.recentChatGpt?.upToDate !== (run === 2 ? 1 : 0)
+    )
+      throw new Error(
+        `Recent run ${run}: pages=${pages}, details=${details}, files=${rows.length}, exported=${status.lastRunExported}, failures=${JSON.stringify(status.lastRunFailureBreakdown)}`
+      )
+    const filename = path.resolve(rows[0].filename)
+    if (
+      !filename.startsWith(destination + path.sep) ||
+      !filename.endsWith('.md') ||
+      !readFileSync(filename, 'utf8').includes(`Answer from fixture version ${version}`)
+    )
+      throw new Error('Missing recent Markdown output in isolated downloads')
+  }
+  console.log(
+    'Recent ChatGPT: three alarm checks, two changed versions saved, no detail read on the unchanged run.'
+  )
+}
+
 let context
 try {
   // acceptDownloads:false avoids Playwright's allowAndName UUID renaming. The
@@ -42,6 +172,7 @@ try {
   await page.goto(`chrome-extension://${extensionId}/options.html`)
   const session = await context.newCDPSession(page)
   await session.send('Browser.setDownloadBehavior', { behavior: 'default', eventsEnabled: true })
+  await checkRecentChatGpt(context, page, destination)
   await worker.evaluate(async () => {
     globalThis.__revision = 'Revision one'
     chrome.tabs.create = async () => ({ id: 876543, status: 'complete' })
@@ -52,8 +183,11 @@ try {
       if (message.type === 'FETCH_ALL_CONVERSATIONS')
         return {
           data: [
+            // A repeat run capped at one must pick the newer activity, not the first row.
+            { id: 'older-listed-first', platform: 'chatgpt', title: 'Older chat', updatedAt: 1000 },
             {
               id: 'repeat-synthetic-full-id',
+              updatedAt: 2000,
               title: 'Synthetic scheduled chat',
               platform: 'chatgpt',
               url: 'https://chatgpt.com/c/repeat-synthetic-full-id'
