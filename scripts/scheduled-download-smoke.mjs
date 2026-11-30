@@ -25,8 +25,8 @@ writeFileSync(
 // Guard the recursive cleanup below before doing any work; throwing from `finally` would mask the real failure.
 if (!path.resolve(profile).startsWith(path.join(os.tmpdir(), 'aice-native-download-')))
   throw new Error('Unexpected cleanup path')
-// Stub the provider's HTTP responses, not the parser, worker, alarms or downloads API.
-async function checkRecentChatGpt(context, options, destination) {
+// Use synthetic HTTP responses with the real parser, scheduled job, alarms and downloads API.
+async function checkRecentChatGpt(context, options, worker, destination) {
   const id = '11111111-1111-4111-8111-111111111111'
   let version = Math.floor(Date.now() / 1000) - 10
   let pages = 0
@@ -75,6 +75,16 @@ async function checkRecentChatGpt(context, options, destination) {
     }
     return route.abort()
   })
+  // Extension-created tabs can start navigation before Playwright attaches its
+  // route on Linux. Navigate an attached tab first, then lend it to the worker.
+  const fixturePage = await context.newPage()
+  await fixturePage.goto('https://chatgpt.com/')
+  await worker.evaluate(async () => {
+    const [fixture] = await chrome.tabs.query({ url: 'https://chatgpt.com/' })
+    if (!fixture?.id) throw new Error('Synthetic ChatGPT tab not found')
+    chrome.tabs.create = async () => fixture
+    chrome.tabs.remove = async () => {}
+  })
   await options.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings')
     const scheduledExport = {
@@ -95,6 +105,8 @@ async function checkRecentChatGpt(context, options, destination) {
   // Move only the schedule clock forward; leave the saved conversation version intact.
   for (let run = 1; run <= 3; run++) {
     if (run === 3) version += 1
+    // Reload through the attached route so every due check starts a fresh parser.
+    if (run > 1) await fixturePage.reload()
     const previousRun = await options.evaluate(async () => {
       const previous = (await chrome.storage.local.get('scheduledExportStatus'))
         .scheduledExportStatus
@@ -163,7 +175,13 @@ try {
     channel: 'chromium',
     headless: true,
     acceptDownloads: false,
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--headless=new'],
+    args: [
+      `--disable-extensions-except=${ext}`,
+      `--load-extension=${ext}`,
+      '--headless=new',
+      '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND'
+    ],
     ignoreDefaultArgs: ['--disable-extensions']
   })
   const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
@@ -172,7 +190,7 @@ try {
   await page.goto(`chrome-extension://${extensionId}/options.html`)
   const session = await context.newCDPSession(page)
   await session.send('Browser.setDownloadBehavior', { behavior: 'default', eventsEnabled: true })
-  await checkRecentChatGpt(context, page, destination)
+  await checkRecentChatGpt(context, page, worker, destination)
   await worker.evaluate(async () => {
     globalThis.__revision = 'Revision one'
     chrome.tabs.create = async () => ({ id: 876543, status: 'complete' })
