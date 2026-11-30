@@ -223,7 +223,13 @@ Scheduled export uses the same exportability contract as manual/bulk export. It 
 
 Provider requests are paced/bounded, run state is persisted, completed exports are deduplicated, and safe aggregate failure categories are retained without storing conversation text in diagnostics.
 
-Scheduled runs also consume provider list metadata. An explicit partial API list or sidebar fallback may export eligible items, but it cannot advance the provider `lastRun` checkpoint because unseen conversations must remain eligible on the next run.
+Archive-once and repeat use provider list metadata to decide whether to advance the existing last-run checkpoint after an export attempt.
+
+ChatGPT has an opt-in mode, **Stage recently changed chats**. It reads one page ordered by activity on each due alarm. The activity window starts at midnight yesterday in America/Toronto and ends when the run starts. The check consumes its slot before opening ChatGPT, including when the page is empty or the window is partly covered. The manual run button skips this mode.
+
+Each run filters out chats with missing activity times and versions already saved. It attempts up to three remaining chats in order, one at a time, and stops on a provider restriction. A provider's `Retry-After` survives worker restarts. The schedule shows any remaining candidates on the page and reports when the page may omit eligible chats.
+
+The mode stages verified, timestamped English Markdown in `AI Chat Exports/ChatGPT Recent` under the browser downloads folder. Each version has its own filename. The browser reports completion before the extension records the provider's activity timestamp from the detail response. This mode has its own saved-version records. Existing exports with no matching record start with an unknown version.
 
 ### 11. Retry Behavior
 
@@ -242,6 +248,8 @@ Page-to-provider communication uses `chrome.tabs.sendMessage`; requests to the b
 | `FETCH_CONVERSATION_LIST` | popup → content | `{ data: ConversationListItem[] }` |
 | `FETCH_ALL_CONVERSATIONS` | popup → content | `{ data, meta: { source?, complete?, ... } }` |
 | `FETCH_CONVERSATION_DETAIL` | popup/background → content | `{ data: Conversation, meta? }` or `{ error, meta? }` |
+| `FETCH_RECENT_CHATGPT_PAGE` | background → ChatGPT content | `{ data: { items, hasMore } }` or `{ error, meta? }` |
+| `FETCH_RECENT_CHATGPT_DETAIL` | background → ChatGPT content | `{ data: Conversation }` or `{ error, meta? }` |
 
 Provider-specific metadata is part of the integrity surface; callers should not discard it when the UI needs to distinguish verified, partial, or sidebar-only data.
 
