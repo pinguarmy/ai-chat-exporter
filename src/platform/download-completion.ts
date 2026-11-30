@@ -3,7 +3,8 @@
  * file is complete. A download id only means that the transfer was queued;
  * callers must await this helper before recording export history.
  */
-import { EXPORT_CANCELLED_MESSAGE } from '../core/export-cancel'
+import { EXPORT_CANCELLED_MESSAGE, throwIfExportCancelled } from '../core/export-cancel'
+import { bytesToDataUrl, textToDataUrl } from '../core/download-url'
 
 /**
  * Resolve the name the browser actually used for a completed download. Chrome
@@ -47,6 +48,31 @@ export interface DownloadWaitControl {
   signal?: AbortSignal
   /** Lets a coordinator durably retain the browser download id before waiting. */
   onStarted?: (downloadId: number) => void | Promise<void>
+}
+
+/** Save a rendered background export using the URL scheme supported by its build target. */
+export async function downloadBackgroundPayload(
+  content: string | Uint8Array<ArrayBuffer>,
+  mimeType: string,
+  options: Omit<chrome.downloads.DownloadOptions, 'url'>,
+  control: DownloadWaitControl = {}
+): Promise<number> {
+  throwIfExportCancelled(control.signal)
+  // Firefox runs a background document and rejects data: URLs in downloads.download.
+  // Chromium runs a service worker, where URL.createObjectURL is unavailable.
+  if (import.meta.env.BROWSER === 'firefox') {
+    const url = URL.createObjectURL(new Blob([content], { type: mimeType }))
+    try {
+      return await downloadAndWait({ ...options, url }, undefined, chrome.downloads, control)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  const url =
+    typeof content === 'string'
+      ? textToDataUrl(content, mimeType)
+      : bytesToDataUrl(content, mimeType)
+  return downloadAndWait({ ...options, url }, undefined, chrome.downloads, control)
 }
 
 export async function downloadAndWait(
