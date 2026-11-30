@@ -344,7 +344,7 @@ it('reads one activity page, filters before the cap and waits for each complete 
     /元数据|provider_updated_at|11:59:59|Synthetic cited source|synthetic-private-source|print\(1\)|embedded-image/
   )
   expect(JSON.stringify(providerReplies[1])).not.toMatch(/Synthetic chat|create_time|chatgpt\.com/)
-  expect(JSON.stringify(providerReplies[2])).not.toMatch(/rawProviderPayload|\"events\"/)
+  expect(JSON.stringify(providerReplies[2])).not.toMatch(/rawProviderPayload|"events"/)
   expect(JSON.stringify(storage)).not.toMatch(
     /Synthetic (chat|title|question|answer|credential)|synthetic-token/
   )
