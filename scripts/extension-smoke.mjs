@@ -931,9 +931,15 @@ async function main() {
       'Partial selection copy, real Markdown/PDF downloads, archive history and narrow layout passed'
     )
 
-    // Background coordinator must finish after its initiating extension page closes.
-    // Replace provider tab operations only; Chrome still performs the real download.
+    const downloadMarker = await options.evaluate(async () =>
+      (await chrome.downloads.search({})).reduce((max, item) => Math.max(max, item.id), 0)
+    )
+    // Hold the synthetic provider response until the initiating page is gone.
+    // Chromium still performs the real downloads API call and file write.
     await serviceWorker.evaluate(() => {
+      const providerReply = new Promise(resolve => {
+        globalThis.__releaseBackgroundSmoke = resolve
+      })
       globalThis.__smokeTabs = {
         create: chrome.tabs.create,
         get: chrome.tabs.get,
@@ -943,26 +949,27 @@ async function main() {
       chrome.tabs.create = async () => ({ id: 987654, status: 'complete' })
       chrome.tabs.get = async () => ({ id: 987654, status: 'complete' })
       chrome.tabs.remove = async () => {}
-      chrome.tabs.sendMessage = async (_id, message) =>
-        message.type === 'DETECT_PLATFORM'
-          ? { data: { platform: 'chatgpt' } }
-          : {
-              data: {
-                id: 'background-smoke',
-                title: 'Synthetic background sk-SYNTHETICREVIEWCREDENTIAL123456',
-                url: 'https://example.invalid/',
-                platform: 'chatgpt',
-                source: 'api',
-                sourceCompleteness: 'verified',
-                messages: [
-                  {
-                    id: 'a',
-                    role: 'assistant',
-                    content: 'Background download survived popup closure.'
-                  }
-                ]
+      chrome.tabs.sendMessage = async (_id, message) => {
+        if (message.type === 'DETECT_PLATFORM') return { data: { platform: 'chatgpt' } }
+        await providerReply
+        return {
+          data: {
+            id: 'background-smoke',
+            title: 'Synthetic background sk-SYNTHETICREVIEWCREDENTIAL123456',
+            url: 'https://example.invalid/',
+            platform: 'chatgpt',
+            source: 'api',
+            sourceCompleteness: 'verified',
+            messages: [
+              {
+                id: 'a',
+                role: 'assistant',
+                content: 'Background download survived popup closure.'
               }
-            }
+            ]
+          }
+        }
+      }
     })
     const launcher = await openExtensionPage(
       context,
@@ -993,18 +1000,47 @@ async function main() {
         }
       })
     })
-    if (started.error) fail('Background synthetic job was rejected')
+    const jobId = started?.data?.id
+    if (!jobId || started.data.status !== 'running') fail('Background synthetic job was rejected')
     await launcher.close()
-    await options.waitForFunction(
-      async () =>
-        (await chrome.storage.local.get('manualExportJob')).manualExportJob?.status === 'done',
-      { timeout: 15000 }
+    await serviceWorker.evaluate(() => globalThis.__releaseBackgroundSmoke())
+    // waitForFunction treats a returned Promise as truthy before it resolves.
+    const { backgroundResult, downloads } = await options.evaluate(
+      async ({ jobId, downloadMarker }) => {
+        const deadline = Date.now() + 15000
+        while (Date.now() < deadline) {
+          const { manualExportJob } = await chrome.storage.local.get('manualExportJob')
+          if (manualExportJob?.id === jobId && manualExportJob.status !== 'running') {
+            const downloads = (await chrome.downloads.search({})).filter(
+              item => item.id > downloadMarker
+            )
+            return { backgroundResult: manualExportJob, downloads }
+          }
+          await new Promise(resolve => setTimeout(resolve, 50))
+        }
+        throw new Error('Background job did not reach a terminal state after popup closure')
+      },
+      { jobId, downloadMarker }
     )
-    const backgroundResult = await options.evaluate(
-      async () => (await chrome.storage.local.get('manualExportJob')).manualExportJob
+    if (
+      backgroundResult.status !== 'done' ||
+      backgroundResult.completedIds.length !== 1 ||
+      backgroundResult.completedIds[0] !== 'background-smoke' ||
+      backgroundResult.failed.length
+    ) {
+      fail(
+        `Background job after popup closure: ${backgroundResult.status}; failure categories: ${backgroundResult.failed.map(item => item.category).join(', ') || 'none'}; Chromium: ${downloads.map(item => item.error || item.state).join(', ') || 'no download'}`
+      )
+    }
+    const [backgroundDownload] = downloads
+    if (downloads.length !== 1 || backgroundDownload.state !== 'complete')
+      fail('Expected one completed Chromium download after popup closure')
+    const backgroundPath = path.resolve(backgroundDownload.filename)
+    const backgroundFilename = path.basename(backgroundPath)
+    if (
+      !readFileSync(backgroundPath, 'utf8').includes('Background download survived popup closure.')
     )
-    if (backgroundResult.completedIds.length !== 1 || backgroundResult.failed.length)
-      fail('Background download did not finish after popup closure')
+      fail('Background Markdown download did not contain the synthetic message')
     const backgroundRecord = await options.evaluate(
       async () =>
         (await chrome.storage.local.get('exportedRecord-chatgpt-background-smoke'))[
@@ -1013,13 +1049,14 @@ async function main() {
     )
     if (
       backgroundRecord?.id !== 'background-smoke' ||
-      !backgroundRecord.filename ||
-      backgroundRecord.filename.includes(shareSentinel)
+      backgroundRecord.filename !== backgroundFilename ||
+      backgroundFilename.includes(shareSentinel)
     )
       fail('Background share filename leaked credentials or history lost its authoritative ID')
     await serviceWorker.evaluate(() => {
       Object.assign(chrome.tabs, globalThis.__smokeTabs)
       delete globalThis.__smokeTabs
+      delete globalThis.__releaseBackgroundSmoke
     })
     console.log('Background Markdown download survived initiating-page closure')
 
@@ -1458,15 +1495,16 @@ async function main() {
       'recovery exact draft selection'
     )
     await recoveryPage.getByLabel('Keep drafts for').selectOption('0')
-    // The select change persists asynchronously; poll instead of reading once.
-    await options
-      .waitForFunction(
-        async () =>
-          (await chrome.storage.local.get('settings')).settings?.recoveryRetentionDays === 0,
-        undefined,
-        { timeout: 10000 }
-      )
-      .catch(() => fail('Recovery keep-until-deleted setting did not persist'))
+    // The select change persists asynchronously; await each storage read.
+    await options.evaluate(async () => {
+      const deadline = Date.now() + 10000
+      while (Date.now() < deadline) {
+        const { settings } = await chrome.storage.local.get('settings')
+        if (settings?.recoveryRetentionDays === 0) return
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      throw new Error('Recovery keep-until-deleted setting did not persist')
+    })
     const directRecoveryDownload = recoveryPage.waitForEvent('download', { timeout: 15000 })
     await recoveryPage.getByRole('button', { name: 'Save Markdown directly', exact: true }).click()
     const directDraft = await directRecoveryDownload
