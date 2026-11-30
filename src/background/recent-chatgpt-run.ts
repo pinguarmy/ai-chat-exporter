@@ -1,7 +1,6 @@
 import { isTranscriptVerified } from '../core/conversation-integrity'
 import { hasUsableConversation } from '../core/bulk-conversation'
 import { conversationToMarkdown } from '../core/export-markdown'
-import { textToDataUrl } from '../core/download-url'
 import {
   RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT,
   recentChatGptMaxPerRun,
@@ -29,7 +28,7 @@ import type {
   ScheduledExportFailureReason,
   ScheduledExportSettings
 } from '../core/types'
-import { downloadAndWait } from '../platform/download-completion'
+import { downloadBackgroundPayload } from '../platform/download-completion'
 import {
   RecentChatGptStagingPathError,
   completePendingDownload,
@@ -221,10 +220,10 @@ export async function runRecentChatGptExport(
       }
 
       const exportedAt = Date.now()
-      let url: string
+      let markdown: string
       try {
         const title = conversation.title.replace(/\s*[\r\n]+\s*/g, ' ').trim()
-        const markdown = conversationToMarkdown(
+        markdown = conversationToMarkdown(
           { ...conversation, title, url: item.url },
           {
             ...buildScheduledExportOptions('markdown'),
@@ -242,7 +241,6 @@ export async function runRecentChatGptExport(
             assistantDisplayName: undefined
           }
         )
-        url = textToDataUrl(markdown, 'text/markdown')
       } catch {
         if (await stopAfterItemFailure('serialization_failed', item.id, item.updatedAt)) break
         continue
@@ -252,10 +250,10 @@ export async function runRecentChatGptExport(
       const filename = `${RECENT_CHATGPT_STAGING_FOLDER}/${item.id}-${stamp}.md`
       let startedId: number | undefined
       try {
-        const id = await downloadAndWait(
-          { url, filename, saveAs: false, conflictAction: 'uniquify' },
-          60_000,
-          chrome.downloads,
+        const id = await downloadBackgroundPayload(
+          markdown,
+          'text/markdown',
+          { filename, saveAs: false, conflictAction: 'uniquify' },
           {
             signal,
             onStarted: async id => {
