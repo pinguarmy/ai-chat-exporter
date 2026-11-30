@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -185,7 +185,9 @@ describe('provider canary argument handling', () => {
 describe('provider canary profile and output guards', () => {
   let tmp: string
   beforeAll(() => {
-    tmp = mkdtempSync(path.join(os.tmpdir(), 'canary-guard-'))
+    // validateProfileDir returns real paths; macOS os.tmpdir() sits behind the
+    // /var -> /private/var symlink, so compare against the resolved directory.
+    tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'canary-guard-')))
   })
   afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 
