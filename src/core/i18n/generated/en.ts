@@ -534,9 +534,10 @@ export const KEYS: readonly string[] = [
   "Provider read timed out. Refresh to retry.",
   "The operation failed. Reload the provider page and retry.",
   "Stage recently changed chats",
-  "Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.",
+  "Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.",
+  "Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.",
   "The first list page may not cover the full activity window.",
-  "{0} pending on this page, {1} with no known saved version, {2} already up to date.",
+  "{0} not attempted on this page, {1} with no known saved version, {2} already up to date.",
   "Provider requested a wait until {0}."
 ]
 
@@ -1061,6 +1062,7 @@ export const VALUES: readonly string[] = [
   "",
   "",
   "Destination: {0}",
+  "",
   "",
   "",
   "",

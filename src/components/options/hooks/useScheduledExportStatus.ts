@@ -61,19 +61,20 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
         for (const platform of platformKeys) {
           const config = scheduleSettings.platforms[platform]
           if (!config?.enabled) continue
-          if (platform === 'chatgpt' && config.recentChangedOnly) {
-            const state = result[RECENT_CHATGPT_SCHEDULE_KEY] as
-              RecentChatGptScheduleState | undefined
-            nextRuns[platform] = Math.max(
-              getNextScheduledRunAt(config, state?.lastAttemptAt ?? 0, now),
-              state?.retryAfterUntil ?? 0
-            )
-            continue
-          }
-          const lastRunValue = result[`scheduledExport-lastRun-${platform}`]
+          const state =
+            platform === 'chatgpt'
+              ? (result[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined)
+              : undefined
+          const lastRunValue =
+            platform === 'chatgpt' && config.recentChangedOnly
+              ? state?.lastAttemptAt
+              : result[`scheduledExport-lastRun-${platform}`]
           const lastRun =
             typeof lastRunValue === 'number' && Number.isFinite(lastRunValue) ? lastRunValue : 0
-          nextRuns[platform] = getNextScheduledRunAt(config, lastRun, now)
+          nextRuns[platform] = Math.max(
+            getNextScheduledRunAt(config, lastRun, now),
+            state?.retryAfterUntil ?? 0
+          )
         }
         setNextRunAt(nextRuns)
       } catch {

@@ -42,7 +42,6 @@ import {
   recordScheduledFailure,
   recordScheduledRateLimit
 } from './scheduled-policy'
-import { getResolvedExtensionSettings } from './scheduled-settings'
 import type { ScheduledStatusReporter } from './scheduled-status'
 
 interface RecentResponse<T> {
@@ -63,6 +62,9 @@ export async function runRecentChatGptExport(
   const { status } = reporter
   status.recentChatGpt = { checkedAt: runStartedAt, pending: 0, unknownVersions: 0, upToDate: 0 }
   let tabId: number | undefined
+  const scheduleState: RecentChatGptScheduleState = { lastAttemptAt: runStartedAt }
+  const persistSchedule = () =>
+    chrome.storage.local.set({ [RECENT_CHATGPT_SCHEDULE_KEY]: scheduleState })
   const fail = (reason: ScheduledExportFailureReason) => {
     status.lastRunFailed += 1
     recordScheduledFailure(status, reason)
@@ -72,12 +74,8 @@ export async function runRecentChatGptExport(
     if (!restriction) return false
     const retryAfterUntil = restriction.retryAfterUntil
     if (typeof retryAfterUntil === 'number' && Number.isFinite(retryAfterUntil)) {
-      await chrome.storage.local.set({
-        [RECENT_CHATGPT_SCHEDULE_KEY]: {
-          lastAttemptAt: runStartedAt,
-          retryAfterUntil
-        } satisfies RecentChatGptScheduleState
-      })
+      scheduleState.retryAfterUntil = retryAfterUntil
+      await persistSchedule()
       status.recentChatGpt = { ...status.recentChatGpt!, retryAfterUntil }
     }
     const auth = restriction.reason === 'authentication_required'
@@ -90,11 +88,10 @@ export async function runRecentChatGptExport(
   try {
     // Consume the slot before a tab or provider request can start, including on an empty page.
     throwIfExportCancelled(signal)
-    await chrome.storage.local.set({
-      [RECENT_CHATGPT_SCHEDULE_KEY]: {
-        lastAttemptAt: runStartedAt
-      } satisfies RecentChatGptScheduleState
-    })
+    const stored = await chrome.storage.local.get(RECENT_CHATGPT_SCHEDULE_KEY)
+    const previous = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
+    if (previous?.deferred) scheduleState.deferred = previous.deferred
+    await persistSchedule()
     throwIfExportCancelled(signal)
     const tab = await chrome.tabs.create({ url: PLATFORM_URLS.chatgpt, active: false })
     tabId = tab.id
@@ -135,7 +132,24 @@ export async function runRecentChatGptExport(
 
     const cap = Math.min(config.platforms.chatgpt.maxPerRun, RECENT_CHATGPT_MAX_PER_RUN)
     const pacer = new ScheduledRequestPacer(config.requestDelayMs)
-    const settings = await getResolvedExtensionSettings()
+    // Keep only failed versions that are still eligible on this page. Give
+    // untried versions priority, then revisit the oldest failed attempt first.
+    const deferred = scheduleState.deferred ?? {}
+    const current = Object.fromEntries(
+      eligible
+        .filter(item => deferred[item.id]?.version === item.updatedAt)
+        .map(item => [item.id, deferred[item.id]])
+    )
+    if (Object.keys(current).length) scheduleState.deferred = current
+    else delete scheduleState.deferred
+    if (Object.keys(current).length !== Object.keys(deferred).length) await persistSchedule()
+    const defer = async (id: string, version: number) => {
+      current[id] = { version, attemptedAt: runStartedAt }
+      scheduleState.deferred = current
+      await persistSchedule()
+    }
+    eligible.sort((a, b) => (current[a.id]?.attemptedAt ?? 0) - (current[b.id]?.attemptedAt ?? 0))
+
     for (const item of eligible.slice(0, cap)) {
       await pacer.waitForTurn(signal)
       throwIfExportCancelled(signal)
@@ -143,7 +157,7 @@ export async function runRecentChatGptExport(
       status.recentChatGpt = { ...status.recentChatGpt, pending: status.recentChatGpt.pending - 1 }
       void reporter.persist()
 
-      const detail: RecentResponse<Conversation> | undefined = await chrome.tabs.sendMessage(
+      const detail: RecentResponse<Conversation | null> | undefined = await chrome.tabs.sendMessage(
         tabId,
         {
           type: 'FETCH_RECENT_CHATGPT_DETAIL',
@@ -152,9 +166,15 @@ export async function runRecentChatGptExport(
       )
       if (await stopOnRestriction(detail?.meta?.restriction)) break
       throwIfExportCancelled(signal)
-      if (detail?.error || !detail?.data) {
+      if (detail?.error || detail?.data === undefined) {
+        reporter.markPlatformStatus('chatgpt', 'error')
         fail('detail_unavailable')
         break
+      }
+      if (detail.data === null) {
+        fail('detail_unavailable')
+        await defer(item.id, item.updatedAt)
+        continue
       }
 
       const conversation = detail.data
@@ -178,6 +198,7 @@ export async function runRecentChatGptExport(
         )
       ) {
         fail('detail_incomplete')
+        await defer(item.id, item.updatedAt)
         continue
       }
 
@@ -188,7 +209,7 @@ export async function runRecentChatGptExport(
         const markdown = conversationToMarkdown(
           { ...conversation, title, url: item.url },
           {
-            ...buildScheduledExportOptions('markdown', settings),
+            ...buildScheduledExportOptions('markdown'),
             exportedAt,
             providerUpdatedAt: version,
             locale: 'en',
@@ -197,6 +218,7 @@ export async function runRecentChatGptExport(
             includeCodeBlocks: true,
             includeImages: true,
             includeUploadedFiles: true,
+            referenceExportMode: 'titles',
             mergeProgressUpdates: false,
             exportArtifacts: false,
             assistantDisplayName: undefined

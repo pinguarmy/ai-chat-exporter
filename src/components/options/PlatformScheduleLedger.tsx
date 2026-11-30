@@ -72,7 +72,8 @@ export function PlatformScheduleLedger({
           const pConfig = scheduleSettings.platforms[platform]
           const recentChangedOnly = platform === 'chatgpt' && pConfig.recentChangedOnly === true
           const recentStatus = recentChangedOnly ? scheduleStatus?.recentChatGpt : undefined
-          const retryAfterUntil = recentStatus?.retryAfterUntil
+          const retryAfterUntil =
+            platform === 'chatgpt' ? scheduleStatus?.recentChatGpt?.retryAfterUntil : undefined
           const usesTimeOfDay = pConfig.frequency === 'daily' || pConfig.frequency === 'weekly'
           const isWeekly = pConfig.frequency === 'weekly'
           const isCustom = pConfig.frequency === 'custom'
@@ -87,6 +88,7 @@ export function PlatformScheduleLedger({
               ? storedPlatformStatus.checkedAt
               : undefined
           const platformNextRun = nextRunAt[platform]
+          const showScheduleControls = pConfig.enabled && scheduleSettings.enabled
           const updatePlatform = (patch: Partial<typeof pConfig>) => {
             const newPlatforms = {
               ...scheduleSettings.platforms,
@@ -106,7 +108,33 @@ export function PlatformScheduleLedger({
                 />
               </div>
 
-              {pConfig.enabled && (
+              {platform === 'chatgpt' && (
+                <Toggle
+                  id="scheduled-recent-chatgpt"
+                  label={T('Stage recently changed chats')}
+                  checked={recentChangedOnly}
+                  onChange={enabled =>
+                    updatePlatform(
+                      enabled
+                        ? { recentChangedOnly: true }
+                        : { recentChangedOnly: false, enabled: false }
+                    )
+                  }
+                  description={T(
+                    'Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.'
+                  )}
+                />
+              )}
+
+              {recentChangedOnly && (
+                <p className="platform-hint">
+                  {T(
+                    'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.'
+                  )}
+                </p>
+              )}
+
+              {showScheduleControls && (
                 <div className="platform-row-meta">
                   <div
                     className={`platform-status-chip${platformState ? ` is-${platformState}` : ''}`}
@@ -133,7 +161,7 @@ export function PlatformScheduleLedger({
                 </div>
               )}
 
-              {pConfig.enabled && (
+              {showScheduleControls && (
                 <>
                   <div className="platform-row-controls">
                     <label className="platform-field">
@@ -161,44 +189,30 @@ export function PlatformScheduleLedger({
                     </label>
                   </div>
 
-                  {platform === 'chatgpt' && (
-                    <Toggle
-                      id="scheduled-recent-chatgpt"
-                      label={T('Stage recently changed chats')}
-                      checked={recentChangedOnly}
-                      onChange={recentChangedOnly => updatePlatform({ recentChangedOnly })}
-                      description={T(
-                        'Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.'
-                      )}
-                    />
-                  )}
-
-                  {recentStatus && (
+                  {recentStatus && recentStatus.partialCoverage !== undefined && (
                     <div className="platform-hint" role="status">
-                      {recentStatus.partialCoverage === true && (
+                      {recentStatus.partialCoverage && (
                         <p>{T('The first list page may not cover the full activity window.')}</p>
                       )}
-                      {recentStatus.partialCoverage !== undefined && (
-                        <p>
-                          {t(
-                            '{0} pending on this page, {1} with no known saved version, {2} already up to date.',
-                            locale,
-                            recentStatus.pending,
-                            recentStatus.unknownVersions,
-                            recentStatus.upToDate
-                          )}
-                        </p>
-                      )}
-                      {retryAfterUntil && retryAfterUntil > Date.now() && (
-                        <p>
-                          {t(
-                            'Provider requested a wait until {0}.',
-                            locale,
-                            nextRunFormatter.format(retryAfterUntil)
-                          )}
-                        </p>
-                      )}
+                      <p>
+                        {t(
+                          '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.',
+                          locale,
+                          recentStatus.pending,
+                          recentStatus.unknownVersions,
+                          recentStatus.upToDate
+                        )}
+                      </p>
                     </div>
+                  )}
+                  {!!retryAfterUntil && retryAfterUntil > Date.now() && (
+                    <p className="platform-hint" role="status">
+                      {t(
+                        'Provider requested a wait until {0}.',
+                        locale,
+                        nextRunFormatter.format(retryAfterUntil)
+                      )}
+                    </p>
                   )}
 
                   {!recentChangedOnly && (

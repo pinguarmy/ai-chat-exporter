@@ -148,17 +148,16 @@ async function checkAndRunScheduledExports(
     const platformConfig = config.platforms[platform]
     if (!platformConfig?.enabled) continue
 
-    if (platform === 'chatgpt' && platformConfig.recentChangedOnly) {
-      if (force) continue
+    if (platform === 'chatgpt') {
       const stored = await chrome.storage.local.get(RECENT_CHATGPT_SCHEDULE_KEY)
       const state = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
-      if (
-        now >= (state?.retryAfterUntil ?? 0) &&
-        isDueForSchedule(platformConfig, state?.lastAttemptAt ?? 0, now)
-      ) {
-        duePlatforms.push(platform)
+      if (now < (state?.retryAfterUntil ?? 0)) continue
+      if (platformConfig.recentChangedOnly) {
+        if (!force && isDueForSchedule(platformConfig, state?.lastAttemptAt ?? 0, now)) {
+          duePlatforms.push(platform)
+        }
+        continue
       }
-      continue
     }
 
     const lastRunKey = `scheduledExport-lastRun-${platform}`

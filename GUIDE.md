@@ -225,11 +225,15 @@ Provider requests are paced/bounded, run state is persisted, completed exports a
 
 Archive-once and repeat use provider list metadata to decide whether to advance the existing last-run checkpoint after an export attempt.
 
-ChatGPT has an opt-in mode, **Stage recently changed chats**. It reads one page ordered by activity on each due alarm. The activity window starts at midnight yesterday in America/Toronto and ends when the run starts. The check consumes its slot before opening ChatGPT, including when the page is empty or the window is partly covered. The manual run button skips this mode.
+ChatGPT has an opt-in mode, **Stage recently changed chats**. You can choose it while the ChatGPT or global schedule is paused. Turning this mode off pauses the ChatGPT schedule in the same settings change. To return to archive-once or repeat, turn the ChatGPT schedule on again. The manual run button runs only the standard modes.
 
-Each run filters out chats with missing activity times and versions already saved. It attempts up to three remaining chats in order, one at a time, and stops on a provider restriction. A provider's `Retry-After` survives worker restarts. The schedule shows any remaining candidates on the page and reports when the page may omit eligible chats.
+On each due alarm, the extension reads one page ordered by activity. The window starts at midnight yesterday in America/Toronto and ends when the run starts. The check consumes its slot before opening ChatGPT, including when the page is empty or the window is partly covered. Chats outside the window, beyond the first page or beyond the run limit can go unsaved. A weekly schedule can miss several days of activity.
 
-The mode stages verified, timestamped English Markdown in `AI Chat Exports/ChatGPT Recent` under the browser downloads folder. Each version has its own filename. The browser reports completion before the extension records the provider's activity timestamp from the detail response. This mode has its own saved-version records. Existing exports with no matching record start with an unknown version.
+The extension filters out missing activity times and versions already saved. It makes up to three detail requests, one at a time. If ChatGPT explicitly reports a chat missing or the response cannot verify its transcript, the extension can try the next chat within that limit. The next due check gives untried versions priority while they remain on the first page and within the time window. If a request fails ambiguously or the provider restricts access, the run stops. A recurring ambiguous error can leave later chats unsaved. A provider's `Retry-After` survives worker restarts and mode changes, including a return to standard ChatGPT scheduling.
+
+The mode stages verified, timestamped English Markdown in `AI Chat Exports/ChatGPT Recent` under the browser downloads folder. The export retains source titles and omits link targets from provider citation metadata. Each version has its own filename. The browser reports completion before the extension records the provider's activity timestamp from the detail response.
+
+Version records are separate from the standard export history. **Clear Logs & History** and deleting a staged file keep these records. An earlier export with no record starts with an unknown version. A stopped worker can recover a download after the download ID is recorded. A crash before that write can leave a copy that the next export may download again with a unique filename. Before restoring an older extension build, pause ChatGPT and let active downloads settle. Older builds cannot interpret pending records from this mode.
 
 ### 11. Retry Behavior
 

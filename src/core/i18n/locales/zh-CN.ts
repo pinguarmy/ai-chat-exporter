@@ -45,12 +45,14 @@ export const exportOptions = {
   'Apply these rules to select conversations. Manual selections can exceed this limit.':
     '点击应用后按条件勾选。手动勾选可以超过此数量。',
   'Stage recently changed chats': '暂存最近有变动的对话',
-  'Scheduled only. Reads one ChatGPT list page for today and yesterday in Toronto. Saves up to three complete English Markdown versions in AI Chat Exports/ChatGPT Recent.':
-    '仅在定时检查时运行。读取一页 ChatGPT 列表，查找多伦多当地今天和昨天有活动的对话。最多将三个完整版本以英文 Markdown 保存到 AI Chat Exports/ChatGPT Recent。',
+  'Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.':
+    '最多将三个已验证版本以英文 Markdown 保存到 AI Chat Exports/ChatGPT Recent。',
+  'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.':
+    '每次定时检查读取一页，查找多伦多当地今天和昨天有活动的对话。对话可能在下次检查前超出时间范围。每周检查可能漏掉几天的对话。关闭此模式会暂停 ChatGPT 定时导出。',
   'The first list page may not cover the full activity window.':
     '第一页列表可能未覆盖整个活动时间范围。',
-  '{0} pending on this page, {1} with no known saved version, {2} already up to date.':
-    '本页还有 {0} 个待处理对话、{1} 个对话没有已知的保存版本、{2} 个对话已是最新。',
+  '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.':
+    '本页有 {0} 个对话未尝试导出、{1} 个没有已知的保存版本、{2} 个已是最新。',
   'Provider requested a wait until {0}.': '服务提供方要求等待至 {0}。'
 } satisfies Partial<Record<MessageKey, string>>
 

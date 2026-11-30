@@ -331,6 +331,80 @@ describe('Options page layout isolation', () => {
       expect(screen.queryByText(/^Next run: /)).toBeNull()
     })
 
+    it('can opt in before enabling the schedules', async () => {
+      await renderOptions({
+        scheduledExport: scheduleWith({ enabled: false }, { enabled: false })
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+      const mode = await screen.findByRole('switch', { name: 'Stage recently changed chats' })
+      expect(mode).toHaveProperty('checked', false)
+      fireEvent.click(mode)
+      await waitFor(() => {
+        expect(patches).toEqual([
+          { scheduledExport: { platforms: { chatgpt: { recentChangedOnly: true } } } }
+        ])
+      })
+      expect(screen.getByRole('switch', { name: 'Enable schedule for ChatGPT' })).toHaveProperty(
+        'checked',
+        false
+      )
+      expect(screen.getByRole('switch', { name: 'Enable Scheduled Export' })).toHaveProperty(
+        'checked',
+        false
+      )
+      expect(screen.getByText(/A weekly schedule can miss several days/)).toBeTruthy()
+    })
+
+    it('turns recent mode off and pauses ChatGPT in one settings patch', async () => {
+      const scheduledExport = scheduleWith(
+        {},
+        {
+          enabled: true,
+          recentChangedOnly: true,
+          maxPerRun: 80,
+          skipAlreadyExported: false,
+          overwriteExistingFiles: true
+        }
+      )
+      scheduledExport.platforms.claude.enabled = true
+      await renderOptions({ scheduledExport })
+
+      const mode = await screen.findByRole('switch', { name: 'Stage recently changed chats' })
+      expect(mode).toHaveProperty('checked', true)
+      expect(screen.getByText(/Turning this off pauses the ChatGPT schedule/)).toBeTruthy()
+      fireEvent.click(mode)
+      await waitFor(() => {
+        expect(patches).toEqual([
+          {
+            scheduledExport: {
+              platforms: { chatgpt: { recentChangedOnly: false, enabled: false } }
+            }
+          }
+        ])
+      })
+      expect(screen.getByRole('switch', { name: 'Enable schedule for Claude' })).toHaveProperty(
+        'checked',
+        true
+      )
+      expect(screen.queryByLabelText('ChatGPT: Skip Already Archived')).toBeNull()
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Enable schedule for ChatGPT' }))
+      await waitFor(() => {
+        expect(patches[1]).toEqual({
+          scheduledExport: { platforms: { chatgpt: { enabled: true } } }
+        })
+      })
+      expect(screen.getByLabelText('ChatGPT: Skip Already Archived')).toHaveProperty(
+        'checked',
+        false
+      )
+      expect(screen.getByLabelText('ChatGPT: Overwrite same-name scheduled files')).toHaveProperty(
+        'checked',
+        true
+      )
+      expect(screen.getByLabelText('Max limit for ChatGPT')).toHaveProperty('value', '80')
+    })
+
     it('exposes a per-platform skip-archived switch with a unique accessible control', async () => {
       const claude = {
         enabled: true,

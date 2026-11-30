@@ -296,6 +296,7 @@ export class ChatGPTParser implements ProviderParser {
 
     const response = await fetch(`${this.apiOrigin}/api/auth/session`, {
       credentials: 'include',
+      ...(recent ? { redirect: 'error' as const } : {}),
       signal: AbortSignal.timeout(15_000),
       headers: { Accept: 'application/json' }
     })
@@ -413,7 +414,7 @@ export class ChatGPTParser implements ProviderParser {
   /** Fetch one metadata page for the bounded schedule; never paginate or use the sidebar. */
   async fetchRecentChatGptPage(): Promise<RecentChatGptPage> {
     const token = await this.getAccessToken(true)
-    const response = await this.fetchConversationPage(0, RECENT_CHATGPT_PAGE_SIZE, token)
+    const response = await this.fetchConversationPage(0, RECENT_CHATGPT_PAGE_SIZE, token, true)
     this.checkRecentResponse(response)
     const data = await response.json()
     const items = data.items ?? data.conversations
@@ -432,11 +433,12 @@ export class ChatGPTParser implements ProviderParser {
     }
   }
 
-  private fetchConversationPage(offset: number, limit: number, token: string) {
+  private fetchConversationPage(offset: number, limit: number, token: string, recent = false) {
     return fetch(
       `${this.apiOrigin}/backend-api/conversations?offset=${offset}&limit=${limit}&order=updated`,
       {
         credentials: 'include',
+        ...(recent ? { redirect: 'error' as const } : {}),
         signal: AbortSignal.timeout(15_000),
         headers: {
           Accept: 'application/json',
@@ -469,7 +471,7 @@ export class ChatGPTParser implements ProviderParser {
     }
   }
 
-  private checkRecentResponse(response: Response): void {
+  private checkRecentResponse(response: Response, missingDetailAllowed = false): void {
     const retryAfterUntil = retryAfterDeadline(response.headers?.get('Retry-After'), Date.now())
     if (response.status === 401 || response.status === 403) {
       throw new RecentChatGptRestrictionError({
@@ -484,6 +486,7 @@ export class ChatGPTParser implements ProviderParser {
     ) {
       throw new RecentChatGptRestrictionError({ reason: 'rate_limited', retryAfterUntil })
     }
+    if (missingDetailAllowed && (response.status === 404 || response.status === 410)) return
     if (!response.ok) throw new Error('ChatGPT request failed')
   }
 
@@ -512,6 +515,7 @@ export class ChatGPTParser implements ProviderParser {
           `${this.apiOrigin}/backend-api/conversation/${encodeURIComponent(id)}`,
           {
             credentials: 'include',
+            ...(recent ? { redirect: 'error' as const } : {}),
             signal: AbortSignal.timeout(15_000),
             headers: {
               Accept: 'application/json',
@@ -524,7 +528,10 @@ export class ChatGPTParser implements ProviderParser {
           }
         )
 
-        if (recent) this.checkRecentResponse(response)
+        if (recent) {
+          this.checkRecentResponse(response, true)
+          if (!response.ok) return null
+        }
 
         if (response.status === 401 && attempt === 0) {
           await this.resetAccessToken()
@@ -546,9 +553,19 @@ export class ChatGPTParser implements ProviderParser {
         break
       }
 
+      const detailId = recent ? (data?.conversation_id ?? data?.id) : data?.id
+      if (
+        recent &&
+        (!isRecentChatGptId(detailId) ||
+          detailId !== id ||
+          !(
+            (data?.mapping && typeof data.mapping === 'object' && !Array.isArray(data.mapping)) ||
+            Array.isArray(data?.messages)
+          ))
+      ) {
+        throw new Error('ChatGPT returned invalid recent conversation detail')
+      }
       if (!data) return null
-      const detailId = recent ? (data.conversation_id ?? data.id) : data.id
-      if (recent && !isRecentChatGptId(detailId)) return null
       const messages: ChatMessage[] = []
       let sourceCompleteness: Conversation['sourceCompleteness'] = 'unverified'
       let verification = createVerificationEvidence({

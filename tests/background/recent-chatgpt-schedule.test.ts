@@ -52,12 +52,14 @@ let activityOverrides: Record<string, number>
 let missingMessageTime: boolean
 let missingIdentity: boolean
 let brokenParentChain: boolean
+let unverifiedIds: Set<string>
 let completeImmediately: boolean
 
 function detailResponse(chatId: string) {
   const item = items.find(item => item.id === chatId)
   if (!item?.update_time) throw new Error('Unexpected synthetic detail request')
   const detailTime = activityOverrides[chatId] ?? Date.parse(item.update_time)
+  const citationMarker = '\uE200cite\uE202turn0search0\uE201'
   return Response.json({
     conversation_id: missingIdentity ? undefined : chatId,
     title: 'Synthetic title\ncontinued',
@@ -67,7 +69,7 @@ function detailResponse(chatId: string) {
     mapping: {
       root: { parent: null, children: ['question'] },
       question: {
-        parent: brokenParentChain ? 'missing' : 'root',
+        parent: brokenParentChain || unverifiedIds.has(chatId) ? 'missing' : 'root',
         children: ['answer'],
         message: {
           id: 'question',
@@ -82,7 +84,19 @@ function detailResponse(chatId: string) {
         message: {
           id: 'answer',
           author: { role: 'assistant' },
-          content: { parts: ['Synthetic answer\n\n```python\nprint(1)\n```'] },
+          content: {
+            parts: ['Synthetic answer ' + citationMarker + '\n\n```python\nprint(1)\n```']
+          },
+          metadata: {
+            content_references: [
+              {
+                matched_text: citationMarker,
+                title: 'Synthetic cited source',
+                type: 'web',
+                url: 'https://docs.google.com/synthetic-private-source'
+              }
+            ]
+          },
           create_time: missingMessageTime ? undefined : detailTime / 1000
         }
       }
@@ -111,6 +125,7 @@ beforeEach(() => {
       includeMetadata: false,
       showMessageTimestamps: false,
       includeCodeBlocks: false,
+      referenceExportMode: 'off',
       downloadFolder: 'custom',
       customFolderName: 'Legacy'
     },
@@ -132,6 +147,7 @@ beforeEach(() => {
   missingMessageTime = false
   missingIdentity = false
   brokenParentChain = false
+  unverifiedIds = new Set()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (rawUrl: string) => {
@@ -290,6 +306,8 @@ it('reads one activity page, filters before the cap and waits for each complete 
   expect(markdown).toContain('- **provider_updated_at:** 2026-03-08T11:59:59.980Z')
   expect(markdown).toContain('### 👤 User')
   expect(markdown).toContain('### 🤖 Assistant')
+  expect(markdown).toContain('Synthetic answer [Synthetic cited source]')
+  expect(markdown).not.toContain('synthetic-private-source')
   expect(markdown).toContain('```python\nprint(1)\n```')
 })
 
@@ -389,6 +407,101 @@ it.each(['list', 'detail'] as const)(
     expect(openedTabs).toEqual(['https://chatgpt.com/', 'https://chatgpt.com/'])
   }
 )
+
+it.each([404, 410])(
+  'continues after an explicit detail %s within the request cap',
+  async status => {
+    items = Array.from({ length: 5 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+    detailError = { id: id(1), response: new Response(null, { status }) }
+    unverifiedIds.add(id(2))
+    await startWorker()
+    await wake(3_000)
+
+    expect(detailReads).toEqual([id(1), id(2), id(3)])
+    expect(downloadCalls).toHaveLength(1)
+    expect(storage.scheduledExportStatus).toMatchObject({
+      lastRunFailureBreakdown: { detail_unavailable: 1, detail_incomplete: 1 },
+      recentChatGpt: { pending: 2 }
+    })
+  }
+)
+
+it.each([
+  ['server error', () => new Response(null, { status: 500 })],
+  ['invalid JSON', () => new Response('{', { status: 200 })],
+  ['invalid payload', () => Response.json({ id: id(1) })]
+] as const)('stops at a detail %s without another request', async (_type, response) => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  detailError = { id: id(1), response: response() }
+  await startWorker()
+  await wake(2_000)
+
+  expect(detailReads).toEqual([id(1)])
+  expect(openedTabs).toEqual(['https://chatgpt.com/'])
+  expect(downloadCalls).toHaveLength(0)
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({ detail_unavailable: 1 })
+})
+
+it('defers known rejected versions behind untried versions at the next due slot after restart', async () => {
+  items = Array.from({ length: 6 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  unverifiedIds = new Set([id(1), id(2), id(3)])
+  await startWorker()
+  await wake(3_000)
+
+  expect(detailReads).toEqual([id(1), id(2), id(3)])
+  expect(downloadCalls).toHaveLength(0)
+  await startWorker()
+  await wake()
+  expect(detailReads).toHaveLength(3)
+
+  vi.setSystemTime(startedAt + hour)
+  await wake(3_000)
+  expect(detailReads.slice(3)).toEqual([id(4), id(5), id(6)])
+  expect(downloadCalls).toHaveLength(3)
+
+  vi.setSystemTime(startedAt + 3 * 24 * hour)
+  await wake()
+  expect(detailReads).toHaveLength(6)
+  expect(storage[RECENT_CHATGPT_SCHEDULE_KEY]).toEqual({
+    lastAttemptAt: startedAt + 3 * 24 * hour
+  })
+})
+
+it('honors Retry-After even for an explicitly unavailable item after turning recent mode off', async () => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
+  detailError = {
+    id: id(1),
+    response: new Response(null, { status: 404, headers: { 'Retry-After': '7200' } })
+  }
+  await startWorker()
+  await wake(2_000)
+  expect(detailReads).toEqual([id(1)])
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({ rate_limited: 1 })
+
+  Object.assign(schedule.platforms.chatgpt, { recentChangedOnly: false, enabled: false })
+  await startWorker()
+  vi.setSystemTime(startedAt + hour)
+  await wake()
+  expect(openedTabs).toHaveLength(1)
+
+  // An explicit legacy re-enable or manual scheduled run also respects this wait.
+  schedule.platforms.chatgpt.enabled = true
+  await wake()
+  await new Promise(resolve =>
+    messageListener({ type: 'SCHEDULED_EXPORT_RUN' }, { id: 'recent-test' }, resolve)
+  )
+  await vi.advanceTimersByTimeAsync(0)
+  expect(openedTabs).toHaveLength(1)
+  expect(storage[RECENT_CHATGPT_SCHEDULE_KEY]).toMatchObject({
+    retryAfterUntil: startedAt + 2 * hour
+  })
+
+  schedule.platforms.chatgpt.recentChangedOnly = true
+  vi.setSystemTime(startedAt + 2 * hour)
+  detailError = undefined
+  await wake(2_000)
+  expect(detailReads).toEqual([id(1), id(1), id(2)])
+})
 
 it('stops on authentication restriction without refreshing the token or opening a fallback page', async () => {
   items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]

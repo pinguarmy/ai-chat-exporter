@@ -8,6 +8,7 @@ export const RECENT_CHATGPT_PAGE_SIZE = 100
 export interface RecentChatGptScheduleState {
   lastAttemptAt: number
   retryAfterUntil?: number
+  deferred?: Record<string, { version: number; attemptedAt: number }>
 }
 
 export interface RecentChatGptRunStatus {
