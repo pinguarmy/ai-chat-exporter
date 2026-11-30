@@ -29,7 +29,11 @@ import type {
   ScheduledExportSettings
 } from '../core/types'
 import { downloadAndWait } from '../platform/download-completion'
-import { completePendingDownload, retainPendingDownload } from '../platform/pending-downloads'
+import {
+  RecentChatGptStagingPathError,
+  completePendingDownload,
+  retainPendingDownload
+} from '../platform/pending-downloads'
 import {
   registerScheduledRunDownload,
   registerScheduledRunTab,
@@ -227,6 +231,7 @@ export async function runRecentChatGptExport(
         url = textToDataUrl(markdown, 'text/markdown')
       } catch {
         fail('serialization_failed')
+        await defer(item.id, item.updatedAt)
         continue
       }
 
@@ -253,8 +258,11 @@ export async function runRecentChatGptExport(
         )
         try {
           await completePendingDownload(id)
-        } catch {
+        } catch (error) {
           fail('history_write_failed')
+          if (error instanceof RecentChatGptStagingPathError) {
+            await defer(item.id, item.updatedAt)
+          }
           break
         }
         status.lastRunExported += 1

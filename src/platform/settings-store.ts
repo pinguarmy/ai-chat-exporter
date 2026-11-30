@@ -37,6 +37,13 @@ export function persistSettingsPatch(patch: unknown): Promise<ExtensionSettings>
         throw new Error('Unknown settings field')
       const stored = await chrome.storage.local.get<SettingsStorage>('settings')
       const settings = mergeExtensionSettings(mergePatch(stored.settings || {}, patch))
+      const priorChatGpt = stored.settings?.scheduledExport?.platforms?.chatgpt
+      const nextChatGpt = settings.scheduledExport?.platforms?.chatgpt
+      // A stale settings page can omit enabled from its patch. Apply the
+      // pause to any explicit opt-out from the current stored mode.
+      if (priorChatGpt?.recentChangedOnly === true && nextChatGpt?.recentChangedOnly === false) {
+        nextChatGpt.enabled = false
+      }
       await chrome.storage.local.set({ settings })
       return settings
     })

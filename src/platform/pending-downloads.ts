@@ -9,6 +9,12 @@ interface RecentChatGptPendingDownload {
   providerUpdatedAt: number
 }
 
+export class RecentChatGptStagingPathError extends Error {
+  constructor() {
+    super('Recent ChatGPT download completed outside its staging folder or format')
+  }
+}
+
 type PendingDownload = ExportedConversationRecord | RecentChatGptPendingDownload
 type PendingDownloads = Record<string, PendingDownload>
 let writes: Promise<unknown> = Promise.resolve()
@@ -35,6 +41,12 @@ export function retainPendingDownload(id: number, record: PendingDownload): Prom
   })
 }
 
+function isRecentStagingPath(filename: string | undefined): boolean {
+  const path = filename?.replace(/\\/g, '/')
+  const parent = path?.slice(0, path.lastIndexOf('/'))
+  return !!path?.endsWith('.md') && !!parent?.endsWith(`/${RECENT_CHATGPT_STAGING_FOLDER}`)
+}
+
 async function recordCompletion(
   record: PendingDownload,
   download?: chrome.downloads.DownloadItem
@@ -44,13 +56,10 @@ async function recordCompletion(
     return true
   }
 
-  const normalizedPath = download?.filename?.replace(/\\/g, '/')
-  const parent = normalizedPath?.slice(0, normalizedPath.lastIndexOf('/'))
   if (
     download?.state !== 'complete' ||
     download.exists === false ||
-    !normalizedPath?.endsWith('.md') ||
-    !parent?.endsWith(`/${RECENT_CHATGPT_STAGING_FOLDER}`)
+    !isRecentStagingPath(download.filename)
   ) {
     return false
   }
@@ -74,6 +83,13 @@ export function completePendingDownload(id: number): Promise<void> {
     if (!record) throw new Error('Download history registration is missing')
     const download = 'kind' in record ? (await chrome.downloads.search({ id }))[0] : undefined
     if (!(await recordCompletion(record, download))) {
+      if (
+        download?.state === 'complete' &&
+        download.filename &&
+        !isRecentStagingPath(download.filename)
+      ) {
+        throw new RecentChatGptStagingPathError()
+      }
       throw new Error('Recent ChatGPT staging completion could not be verified')
     }
     delete pending[id]

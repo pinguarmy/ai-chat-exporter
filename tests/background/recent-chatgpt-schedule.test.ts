@@ -568,16 +568,55 @@ it('preserves the saved version after interruption and reconciles a completed fi
   expect(storage['scheduledExport-pendingDownloads']).toEqual({})
 })
 
-it('does not advance a version when the browser moves the completed file outside staging', async () => {
-  items = [mockListItem(1, startedAt - 100)]
+it('defers a deterministically unserializable version without trying another beyond the cap', async () => {
+  items = Array.from({ length: 4 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  await startWorker()
+  const markdown = await import('../../src/core/export-markdown')
+  const render = markdown.conversationToMarkdown
+  const serialize = vi
+    .spyOn(markdown, 'conversationToMarkdown')
+    .mockImplementation((conversation, options) => {
+      if (conversation.id === id(1))
+        throw new Error('Synthetic serialization failure for this chat')
+      return render(conversation, options)
+    })
+
+  await wake(3_000)
+  expect(detailReads).toEqual([id(1), id(2), id(3)])
+  expect(downloadCalls).toHaveLength(2)
+  expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({
+    serialization_failed: 1
+  })
+
+  vi.setSystemTime(startedAt + hour)
+  await wake(2_000)
+  expect(detailReads.slice(3)).toEqual([id(4), id(1)])
+  expect(storage[recentChatGptVersionKey(id(1))]).toBeUndefined()
+  expect(storage[recentChatGptVersionKey(id(4))]).toBe(startedAt - 4)
+  serialize.mockRestore()
+})
+
+it('halts on a completed file outside staging and defers that version to the end of later slots', async () => {
+  items = [mockListItem(1, startedAt - 100), mockListItem(2, startedAt - 200)]
   completeImmediately = false
   await startWorker()
   await wake()
   browserDownloads[0].filename = '/tmp/synthetic-downloads/Legacy/chat.md'
   downloadChanged(1, 'complete')
-  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(detailReads).toEqual([id(1)])
   expect(storage[recentChatGptVersionKey(id(1))]).toBeUndefined()
   expect(storage.scheduledExportStatus?.lastRunFailureBreakdown).toEqual({
     history_write_failed: 1
   })
+
+  await startWorker()
+  vi.setSystemTime(startedAt + hour)
+  await wake()
+  expect(detailReads).toEqual([id(1), id(2)])
+  downloadChanged(2, 'complete')
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(detailReads).toEqual([id(1), id(2), id(1)])
+  expect(storage[recentChatGptVersionKey(id(2))]).toBe(startedAt - 200)
+  expect(storage[recentChatGptVersionKey(id(1))]).toBeUndefined()
 })
