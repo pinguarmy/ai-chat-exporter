@@ -13,8 +13,7 @@ import { conversationToMarkdown } from '../core/export-markdown'
 import { loadLocale } from '../core/i18n'
 import { generateFilename } from '../core/filename'
 import { buildDownloadFilename } from '../core/download-path'
-import { textToDataUrl } from '../core/download-url'
-import { downloadAndWait } from '../platform/download-completion'
+import { downloadBackgroundPayload } from '../platform/download-completion'
 import { getExportedIds } from '../platform/export-history'
 import { retainPendingDownload, completePendingDownload } from '../platform/pending-downloads'
 import {
@@ -223,13 +222,11 @@ export async function runScheduledExportForPlatform(
 
       let downloadId: number | null = null
       try {
-        // Build a service-worker-safe URL and wait for Chrome to report that
-        // the file actually completed before recording it in history.
-        const url = textToDataUrl(prepared.markdown, 'text/markdown')
         try {
-          await downloadAndWait(
+          await downloadBackgroundPayload(
+            prepared.markdown,
+            'text/markdown',
             {
-              url,
               filename: prepared.filename,
               saveAs: false,
               // Scheduled-only opt-in. Leave the browser's original conflict
@@ -238,8 +235,6 @@ export async function runScheduledExportForPlatform(
                 ? { conflictAction: 'overwrite' as const }
                 : {})
             },
-            60_000,
-            chrome.downloads,
             {
               signal,
               onStarted: async id => {
@@ -262,8 +257,10 @@ export async function runScheduledExportForPlatform(
         }
       } catch (error) {
         if (isExportCancelledError(error)) throw error
-        log.error('Browser download did not complete')
-        recordFailure(classifyScheduledDownloadFailure(error))
+        // Firefox can include the rejected payload URL in its raw error.
+        const reason = classifyScheduledDownloadFailure(error)
+        log.error(`Browser download did not complete (${reason})`)
+        recordFailure(reason)
         return
       }
 

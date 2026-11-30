@@ -7,7 +7,7 @@ import type {
 } from '../core/types'
 import { mergeExtensionSettings } from '../core/types'
 import { diagnoseExport } from '../core/export-archive'
-import { downloadAndWait, resolveDownloadedFilename } from './download-completion'
+import { downloadBackgroundPayload, resolveDownloadedFilename } from './download-completion'
 import { isConversationExportable } from '../core/conversation-integrity'
 import { categorizeBulkError } from '../core/bulk-retry'
 import { isExportCancelledError, throwIfExportCancelled } from '../core/export-cancel'
@@ -179,17 +179,17 @@ async function run(job: ManualExportJob, abort: AbortController): Promise<void> 
         diagnoseExport(conversation)
           .filter(d => d.code === 'unresolved_references' || d.code === 'duplicate_message_ids')
           .reduce((n, d) => n + d.count, 0)
-      const { filename, url } = await buildManualExportPayload(
+      const { filename, content, mimeType } = await buildManualExportPayload(
         conversation,
         options,
         settings,
         index,
         () => chrome.runtime.getManifest().version
       )
-      const downloadId = await downloadAndWait(
-        { url, filename, saveAs: false },
-        60_000,
-        chrome.downloads,
+      const downloadId = await downloadBackgroundPayload(
+        content,
+        mimeType,
+        { filename, saveAs: false },
         {
           signal: abort.signal,
           onStarted: async id => {
