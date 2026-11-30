@@ -21,6 +21,7 @@ import {
   removeInlineMarkdownImages
 } from './inline-media'
 import { isTranscriptVerified } from './conversation-integrity'
+import { splitFencedCode } from './markdown-fence'
 import { localeTag, t, type Locale } from './i18n'
 import { sanitizePreviewHtml } from './preview-sanitize'
 import { snapshotNotice } from './snapshot-notice'
@@ -739,11 +740,8 @@ export function formatHtmlContent(content: string, staticChatGptUi = false): str
   for (const segment of segments) {
     if (segment.type === 'code') {
       // Preserve code blocks
-      const langMatch = segment.content.match(/```(\w*)\n/)
-      const lang = langMatch ? langMatch[1] : ''
-      const code = segment.content.replace(/```\w*\n?/, '').replace(/\n?```$/, '')
-      const langAttr = lang ? ` data-language="${escapeHtml(lang)}"` : ''
-      html += `<pre${langAttr}><code>${escapeHtml(code)}</code></pre>\n`
+      const langAttr = segment.lang ? ` data-language="${escapeHtml(segment.lang)}"` : ''
+      html += `<pre${langAttr}><code>${escapeHtml(segment.content)}</code></pre>\n`
     } else if (segment.type === 'latex') {
       html += renderLatexSegment(segment.content)
     } else {
@@ -807,21 +805,42 @@ function renderLatexSegment(value: string): string {
   }
 }
 
-/**
- * Split content into code, LaTeX, and text segments for HTML generation
- */
-function splitHtmlContentSegments(
-  content: string
-): Array<{ type: 'text' | 'code' | 'latex'; content: string }> {
-  const segments: Array<{ type: 'text' | 'code' | 'latex'; content: string }> = []
+type HtmlContentSegment =
+  { type: 'text' | 'latex'; content: string } | { type: 'code'; content: string; lang: string }
 
-  // Match code blocks, display LaTeX ($$...$$), and inline LaTeX ($...$ or \(...\) or \[...\])
+/**
+ * Split content into code, LaTeX, and text segments for HTML generation. Fences
+ * are recognized line by line first, so LaTeX and Markdown rules never run inside
+ * code, and longer or tilde fences keep nested fences as code.
+ */
+function splitHtmlContentSegments(content: string): HtmlContentSegment[] {
+  const segments: HtmlContentSegment[] = []
+  for (const part of splitFencedCode(content)) {
+    if (part.type === 'code') {
+      const lang = /^\w*/.exec(part.info)?.[0] ?? ''
+      segments.push({ type: 'code', content: part.code, lang })
+    } else {
+      pushLatexAndTextSegments(part.content, segments)
+    }
+  }
+
+  // If no segments found, treat as text
+  if (segments.length === 0 && content.trim()) {
+    segments.push({ type: 'text', content })
+  }
+
+  return segments
+}
+
+/** Split prose into display LaTeX, inline LaTeX and text segments. */
+function pushLatexAndTextSegments(content: string, segments: HtmlContentSegment[]): void {
+  // Match display LaTeX ($$...$$), and inline LaTeX ($...$ or \(...\) or \[...\])
   // Do not treat currency such as `$60M / $40M` as LaTeX. Requiring the
   // opening dollar sign to be followed by a non-digit/non-space is a small
   // heuristic, but it preserves ordinary scientific notation (`$x^2$`,
   // `\\alpha`) while keeping financial prose in one paragraph.
   const combinedRegex =
-    /(```[\s\S]*?```|\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$(?![\d\s])[^$\n]+?\$(?!\d))/g
+    /(\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$(?![\d\s])[^$\n]+?\$(?!\d))/g
   let lastIndex = 0
   let match: RegExpExecArray | null
 
@@ -834,14 +853,9 @@ function splitHtmlContentSegments(
       }
     }
 
-    // Determine type of match
+    // LaTeX: $...$, $$...$$, \(...\), \[...\]
     const matched = match[1]
-    if (matched.startsWith('```')) {
-      segments.push({ type: 'code', content: matched })
-    } else {
-      // LaTeX: $...$, $$...$$, \(...\), \[...\]
-      segments.push({ type: 'latex', content: matched })
-    }
+    segments.push({ type: 'latex', content: matched })
 
     lastIndex = match.index + matched.length
   }
@@ -853,13 +867,6 @@ function splitHtmlContentSegments(
       segments.push({ type: 'text', content: text })
     }
   }
-
-  // If no segments found, treat as text
-  if (segments.length === 0 && content.trim()) {
-    segments.push({ type: 'text', content })
-  }
-
-  return segments
 }
 
 /**
