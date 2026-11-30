@@ -719,8 +719,11 @@ export const en = {
   ...onboarding,
   ...providerErrors,
   'Stage recently changed chats': 'Stage recently changed chats',
-  'Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.':
-    'Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.',
+  'Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.':
+    'Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.',
+  'Recent ChatGPT detail requests per run': 'Recent ChatGPT detail requests per run',
+  'The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.':
+    'The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.',
   'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.':
     'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.',
   'The first list page may not cover the full activity window.':

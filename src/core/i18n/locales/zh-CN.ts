@@ -45,8 +45,11 @@ export const exportOptions = {
   'Apply these rules to select conversations. Manual selections can exceed this limit.':
     '点击应用后按条件勾选。手动勾选可以超过此数量。',
   'Stage recently changed chats': '暂存最近有变动的对话',
-  'Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.':
-    '最多将三个已验证版本以英文 Markdown 保存到 AI Chat Exports/ChatGPT Recent。',
+  'Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.':
+    '将已验证的版本以英文 Markdown 保存到 AI Chat Exports/ChatGPT Recent。',
+  'Recent ChatGPT detail requests per run': 'ChatGPT 最近变更模式每次详情请求上限',
+  'The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.':
+    '每次运行的总上限和共享请求间隔仍适用。调高上限并不能保证下载更多对话或持续访问服务。',
   'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.':
     '每次定时检查读取一页，查找多伦多当地今天和昨天有活动的对话。对话可能在下次检查前超出时间范围。每周检查可能漏掉几天的对话。关闭此模式会暂停 ChatGPT 定时导出。',
   'The first list page may not cover the full activity window.':

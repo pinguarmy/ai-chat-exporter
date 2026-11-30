@@ -3,7 +3,7 @@ import { hasUsableConversation } from '../core/bulk-conversation'
 import { conversationToMarkdown } from '../core/export-markdown'
 import { textToDataUrl } from '../core/download-url'
 import {
-  RECENT_CHATGPT_MAX_PER_RUN,
+  recentChatGptMaxPerRun,
   RECENT_CHATGPT_PAGE_SIZE,
   RECENT_CHATGPT_SCHEDULE_KEY,
   RECENT_CHATGPT_STAGING_FOLDER,
@@ -54,7 +54,7 @@ interface RecentResponse<T> {
   meta?: { restriction?: RecentChatGptRestriction }
 }
 
-/** One due slot, one list page and serial end-to-end staging for at most three items. */
+/** One due slot, one list page and serial staging within the configured cap. */
 export async function runRecentChatGptExport(
   runStartedAt: number,
   config: ScheduledExportSettings,
@@ -134,7 +134,7 @@ export async function runRecentChatGptExport(
     status.recentChatGpt = { checkedAt: runStartedAt, ...counts, pending: eligible.length }
     reporter.markPlatformStatus('chatgpt', 'ready')
 
-    const cap = Math.min(config.platforms.chatgpt.maxPerRun, RECENT_CHATGPT_MAX_PER_RUN)
+    const cap = recentChatGptMaxPerRun(config.platforms.chatgpt)
     const pacer = new ScheduledRequestPacer(config.requestDelayMs)
     // Keep only failed versions that are still eligible on this page. Give
     // untried versions priority, then revisit the oldest failed attempt first.

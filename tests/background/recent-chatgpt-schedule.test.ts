@@ -45,6 +45,7 @@ let messageListener: RuntimeMessageListener
 let openedTabs: string[]
 let listReads: string[]
 let detailReads: string[]
+let detailStarts: number[]
 let authReads: number
 let listError: Response | undefined
 let detailError: { id: string; response: Response } | undefined
@@ -137,6 +138,7 @@ beforeEach(() => {
   openedTabs = []
   listReads = []
   detailReads = []
+  detailStarts = []
   authReads = 0
   items = []
   expectedTotal = 0
@@ -163,6 +165,7 @@ beforeEach(() => {
       if (url.pathname.startsWith('/backend-api/conversation/')) {
         const chatId = url.pathname.split('/').at(-1)!
         detailReads.push(chatId)
+        detailStarts.push(Date.now())
         return chatId === detailError?.id ? detailError.response : detailResponse(chatId)
       }
       throw new Error('Unexpected synthetic provider request')
@@ -309,6 +312,64 @@ it('reads one activity page, filters before the cap and waits for each complete 
   expect(markdown).toContain('Synthetic answer [Synthetic cited source]')
   expect(markdown).not.toContain('synthetic-private-source')
   expect(markdown).toContain('```python\nprint(1)\n```')
+})
+
+it('honors a recent limit above three and the shared budget and request delay', async () => {
+  items = Array.from({ length: 10 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  schedule.platforms.chatgpt.recentMaxPerRun = 8
+  schedule.platforms.chatgpt.maxPerRun = 2
+  schedule.maxTotalPerRun = 5
+  schedule.requestDelayMs = 4000
+  await startWorker()
+
+  await wake(4 * 4000 - 1)
+  expect(detailReads).toEqual([id(1), id(2), id(3), id(4)])
+  await vi.advanceTimersByTimeAsync(4001)
+  expect(detailReads).toEqual([id(1), id(2), id(3), id(4), id(5)])
+  expect(detailStarts.map(time => time - startedAt)).toEqual([0, 4000, 8000, 12000, 16000])
+  expect(listReads).toEqual(['?offset=0&limit=100&order=updated'])
+  expect(storage.scheduledExportStatus?.lastRunExported).toBe(5)
+})
+
+it('clamps a large persisted limit to 100 and never reads beyond the first page', async () => {
+  items = Array.from({ length: 105 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  expectedTotal = items.length
+  schedule.platforms.chatgpt.recentMaxPerRun = 900
+  schedule.maxTotalPerRun = 200
+  await startWorker()
+
+  await wake(100_000)
+  expect(detailReads).toEqual(items.slice(0, 100).map(item => item.id))
+  expect(listReads).toEqual(['?offset=0&limit=100&order=updated'])
+  expect(downloadCalls).toHaveLength(100)
+  expect(storage.scheduledExportStatus?.lastRunExported).toBe(100)
+  expect(storage.scheduledExportStatus?.recentChatGpt?.partialCoverage).toBe(true)
+})
+
+it('stops a large run at a provider limit and retains the minimum request spacing and wait', async () => {
+  items = Array.from({ length: 75 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  expectedTotal = items.length
+  schedule.platforms.chatgpt.recentMaxPerRun = 100
+  schedule.requestDelayMs = 0
+  detailError = {
+    id: id(4),
+    response: new Response(null, { status: 429, headers: { 'Retry-After': '7200' } })
+  }
+  await startWorker()
+
+  await wake(10_000)
+  expect(detailReads).toEqual([id(1), id(2), id(3), id(4)])
+  expect(detailStarts.map(time => time - startedAt)).toEqual([0, 1000, 2000, 3000])
+  expect(downloadCalls).toHaveLength(3)
+  expect(storage.scheduledExportStatus?.recentChatGpt).toMatchObject({ pending: 71 })
+  expect(storage[RECENT_CHATGPT_SCHEDULE_KEY]).toMatchObject({
+    retryAfterUntil: startedAt + 3000 + 2 * hour
+  })
+  await startWorker()
+  vi.setSystemTime(startedAt + hour)
+  await wake()
+  expect(listReads).toHaveLength(1)
+  expect(detailReads).toHaveLength(4)
 })
 
 it('uses the completed version across due slots and stages the same ID again when changed', async () => {

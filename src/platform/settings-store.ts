@@ -1,4 +1,5 @@
 import { sendBackgroundMessage } from './background-messages'
+import { mergeScheduledExportSettings } from '../core/scheduled-export'
 import { DEFAULT_SETTINGS, mergeExtensionSettings } from '../core/types'
 import type { ExtensionSettings, SettingsStorage } from '../core/types'
 
@@ -43,6 +44,20 @@ export function persistSettingsPatch(patch: unknown): Promise<ExtensionSettings>
       // pause to any explicit opt-out from the current stored mode.
       if (priorChatGpt?.recentChangedOnly === true && nextChatGpt?.recentChangedOnly === false) {
         nextChatGpt.enabled = false
+      }
+      if (
+        nextChatGpt &&
+        nextChatGpt.recentMaxPerRun === undefined &&
+        (priorChatGpt?.recentChangedOnly === true || nextChatGpt.recentChangedOnly === true) &&
+        isObject(patch.scheduledExport) &&
+        isObject(patch.scheduledExport.platforms) &&
+        isObject(patch.scheduledExport.platforms.chatgpt)
+      ) {
+        // Save the prior effective recent limit before a mode change or a
+        // legacy limit edit can affect an installation from the first pilot.
+        nextChatGpt.recentMaxPerRun = mergeScheduledExportSettings(
+          stored.settings?.scheduledExport
+        ).platforms.chatgpt.recentMaxPerRun
       }
       await chrome.storage.local.set({ settings })
       return settings

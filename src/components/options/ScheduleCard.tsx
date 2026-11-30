@@ -106,7 +106,7 @@ export function ScheduleCard({
               saveScheduleSettings={saveScheduleSettings}
             />
 
-            {scheduleSettings.enabled && (
+            {(scheduleSettings.enabled || scheduleSettings.platforms.chatgpt.recentChangedOnly) && (
               <ScheduleLimits
                 scheduleSettings={scheduleSettings}
                 locale={locale}

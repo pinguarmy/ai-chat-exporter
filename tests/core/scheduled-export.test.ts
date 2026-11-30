@@ -436,6 +436,37 @@ describe('Scheduled Export', () => {
         vi.useRealTimers()
       }
     })
+
+    it('waits the full interval after a timer wakes late', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(0)
+      const readClock = Date.now
+      let timerSkewMs = 0
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => readClock() + timerSkewMs)
+      try {
+        const pacer = new ScheduledRequestPacer(100)
+        await pacer.waitForTurn()
+
+        const second = pacer.waitForTurn()
+        await vi.advanceTimersByTimeAsync(99)
+        timerSkewMs = 155
+        await vi.advanceTimersByTimeAsync(1)
+        await second
+
+        let thirdStarted = false
+        const third = pacer.waitForTurn().then(() => {
+          thirdStarted = true
+        })
+        await vi.advanceTimersByTimeAsync(99)
+        expect(thirdStarted).toBe(false)
+        await vi.advanceTimersByTimeAsync(1)
+        await third
+        expect(thirdStarted).toBe(true)
+      } finally {
+        clock.mockRestore()
+        vi.useRealTimers()
+      }
+    })
   })
 
   describe('run result classification', () => {

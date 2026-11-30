@@ -355,6 +355,48 @@ describe('Options page layout isolation', () => {
       expect(screen.getByText(/A weekly schedule can miss several days/)).toBeTruthy()
     })
 
+    it('preconfigures a larger recent cap and shared limits while paused', async () => {
+      const scheduledExport = scheduleWith(
+        { enabled: false },
+        {
+          enabled: false,
+          recentChangedOnly: true,
+          maxPerRun: 40
+        }
+      )
+      delete scheduledExport.platforms.chatgpt.recentMaxPerRun
+      await renderOptions({ scheduledExport })
+      fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+      const cap = await screen.findByRole('spinbutton', {
+        name: 'Recent ChatGPT detail requests per run'
+      })
+      expect(cap).toHaveProperty('value', '3')
+      expect(cap).toHaveProperty('min', '1')
+      expect(cap).toHaveProperty('max', '100')
+      expect(screen.queryByLabelText('Max limit for ChatGPT')).toBeNull()
+      fireEvent.change(cap, { target: { value: '42' } })
+      await waitFor(() =>
+        expect(patches.at(-1)).toEqual({
+          scheduledExport: { platforms: { chatgpt: { recentMaxPerRun: 42 } } }
+        })
+      )
+
+      const delay = screen.getByRole('slider', { name: 'Request delay range' })
+      fireEvent.change(delay, { target: { value: '5000' } })
+      await waitFor(() =>
+        expect(patches.at(-1)).toEqual({ scheduledExport: { requestDelayMs: 5000 } })
+      )
+      const budget = screen.getByRole('spinbutton', { name: 'Max total conversations per run' })
+      fireEvent.change(budget, { target: { value: '100' } })
+      await waitFor(() =>
+        expect(patches.at(-1)).toEqual({ scheduledExport: { maxTotalPerRun: 100 } })
+      )
+      expect(screen.getByRole('switch', { name: 'Enable Scheduled Export' })).toHaveProperty(
+        'checked',
+        false
+      )
+    })
+
     it('turns recent mode off and pauses ChatGPT in one settings patch', async () => {
       const scheduledExport = scheduleWith(
         {},

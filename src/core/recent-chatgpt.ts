@@ -1,9 +1,25 @@
-import type { ConversationListItem } from './types'
+import type { ConversationListItem, PlatformScheduleConfig } from './types'
 
 export const RECENT_CHATGPT_SCHEDULE_KEY = 'scheduledExport-chatgptRecentSchedule'
 export const RECENT_CHATGPT_STAGING_FOLDER = 'AI Chat Exports/ChatGPT Recent'
-export const RECENT_CHATGPT_MAX_PER_RUN = 3
+export const RECENT_CHATGPT_MAX_PER_RUN = 100
+export const DEFAULT_RECENT_CHATGPT_MAX_PER_RUN = 3
 export const RECENT_CHATGPT_PAGE_SIZE = 100
+
+export function clampRecentChatGptMaxPerRun(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.min(RECENT_CHATGPT_MAX_PER_RUN, Math.max(1, Math.floor(value)))
+}
+
+/** Carry forward a smaller limit from the first version of recent mode. */
+export function recentChatGptMaxPerRun(
+  config: Pick<PlatformScheduleConfig, 'recentChangedOnly' | 'recentMaxPerRun' | 'maxPerRun'>
+): number {
+  const fallback = config.recentChangedOnly
+    ? Math.min(DEFAULT_RECENT_CHATGPT_MAX_PER_RUN, config.maxPerRun)
+    : DEFAULT_RECENT_CHATGPT_MAX_PER_RUN
+  return clampRecentChatGptMaxPerRun(config.recentMaxPerRun) ?? fallback
+}
 
 export interface RecentChatGptScheduleState {
   lastAttemptAt: number

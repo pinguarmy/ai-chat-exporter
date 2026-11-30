@@ -4,6 +4,10 @@ import {
   retryAfterDeadline,
   selectRecentChatGptCandidates
 } from '../../src/core/recent-chatgpt'
+import {
+  getDefaultScheduledExportSettings,
+  mergeScheduledExportSettings
+} from '../../src/core/scheduled-export'
 import type { ConversationListItem } from '../../src/core/types'
 
 it.each([
@@ -46,3 +50,26 @@ it('accepts Retry-After seconds and HTTP dates and ignores expired or invalid va
   expect(retryAfterDeadline('Sun, 08 Mar 2026 11:00:00 GMT', now)).toBeUndefined()
   expect(retryAfterDeadline('Invalid', now)).toBeUndefined()
 })
+
+it.each([
+  [undefined, 1, true, 1],
+  [undefined, 2, true, 2],
+  [undefined, 20, true, 3],
+  [undefined, 1, false, 3],
+  [42.9, 1, true, 42],
+  [-9, 20, true, 1],
+  [101, 20, true, 100],
+  [Number.NaN, 20, true, 3],
+  [Number.POSITIVE_INFINITY, 20, true, 3]
+])(
+  'normalizes recent cap %s with legacy limit %i and prior opt-in %s',
+  (recentMaxPerRun, maxPerRun, recentChangedOnly, expected) => {
+    const settings = getDefaultScheduledExportSettings()
+    Object.assign(settings.platforms.chatgpt, { recentChangedOnly, recentMaxPerRun, maxPerRun })
+    settings.platforms.claude.recentMaxPerRun = 80
+
+    const resolved = mergeScheduledExportSettings(settings)
+    expect(resolved.platforms.chatgpt).toMatchObject({ recentMaxPerRun: expected, maxPerRun })
+    expect(resolved.platforms.claude.recentMaxPerRun).toBeUndefined()
+  }
+)

@@ -3,7 +3,11 @@
  * the frequency/limits controls for each supported platform.
  */
 
-import { RECENT_CHATGPT_MAX_PER_RUN } from '../../core/recent-chatgpt'
+import {
+  RECENT_CHATGPT_MAX_PER_RUN,
+  clampRecentChatGptMaxPerRun,
+  recentChatGptMaxPerRun
+} from '../../core/recent-chatgpt'
 import { Toggle } from '../Toggle'
 import { InfoTooltip } from '../InfoTooltip'
 import { t, localeTag, type Locale, type MessageKey } from '../../core/i18n'
@@ -114,24 +118,53 @@ export function PlatformScheduleLedger({
                   label={T('Stage recently changed chats')}
                   checked={recentChangedOnly}
                   onChange={enabled =>
-                    updatePlatform(
-                      enabled
-                        ? { recentChangedOnly: true }
-                        : { recentChangedOnly: false, enabled: false }
-                    )
+                    updatePlatform({
+                      recentChangedOnly: enabled,
+                      ...(enabled ? {} : { enabled: false })
+                    })
                   }
                   description={T(
-                    'Save up to three verified English Markdown versions in AI Chat Exports/ChatGPT Recent.'
+                    'Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.'
                   )}
                 />
               )}
 
               {recentChangedOnly && (
-                <p className="platform-hint">
-                  {T(
-                    'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.'
-                  )}
-                </p>
+                <>
+                  <p className="platform-hint">
+                    {T(
+                      'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.'
+                    )}
+                  </p>
+                  <div className="platform-row-controls">
+                    <label className="platform-field platform-field-max">
+                      <span>
+                        {T('Recent ChatGPT detail requests per run')}
+                        <InfoTooltip
+                          text={T(
+                            'The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.'
+                          )}
+                        />
+                      </span>
+                      <input
+                        id="scheduled-recent-chatgpt-max-per-run"
+                        type="number"
+                        className="input schedule-control schedule-number-control"
+                        min={1}
+                        max={RECENT_CHATGPT_MAX_PER_RUN}
+                        step={1}
+                        value={recentChatGptMaxPerRun(pConfig)}
+                        onChange={e => {
+                          const recentMaxPerRun = clampRecentChatGptMaxPerRun(
+                            e.target.valueAsNumber
+                          )
+                          if (recentMaxPerRun !== undefined) updatePlatform({ recentMaxPerRun })
+                        }}
+                        aria-label={T('Recent ChatGPT detail requests per run')}
+                      />
+                    </label>
+                  </div>
+                </>
               )}
 
               {showScheduleControls && (
@@ -306,36 +339,31 @@ export function PlatformScheduleLedger({
                         </label>
                       )}
 
-                      <label className="platform-field platform-field-max">
-                        <span>
-                          {T('Per-platform max')}
-                          <InfoTooltip
-                            text={T(
-                              'Most chats to attempt from this platform in one scheduled run.'
-                            )}
+                      {!recentChangedOnly && (
+                        <label className="platform-field platform-field-max">
+                          <span>
+                            {T('Per-platform max')}
+                            <InfoTooltip
+                              text={T(
+                                'Most chats to attempt from this platform in one scheduled run.'
+                              )}
+                            />
+                          </span>
+                          <input
+                            type="number"
+                            className="input schedule-control schedule-number-control"
+                            min={1}
+                            max={100}
+                            value={pConfig.maxPerRun}
+                            onChange={e =>
+                              updatePlatform({
+                                maxPerRun: Math.min(100, Math.max(1, Number(e.target.value)))
+                              })
+                            }
+                            aria-label={t('Max limit for {0}', locale, PLATFORM_LABELS[platform])}
                           />
-                        </span>
-                        <input
-                          type="number"
-                          className="input schedule-control schedule-number-control"
-                          min={1}
-                          max={recentChangedOnly ? RECENT_CHATGPT_MAX_PER_RUN : 100}
-                          value={
-                            recentChangedOnly
-                              ? Math.min(pConfig.maxPerRun, RECENT_CHATGPT_MAX_PER_RUN)
-                              : pConfig.maxPerRun
-                          }
-                          onChange={e =>
-                            updatePlatform({
-                              maxPerRun: Math.min(
-                                recentChangedOnly ? RECENT_CHATGPT_MAX_PER_RUN : 100,
-                                Math.max(1, Number(e.target.value))
-                              )
-                            })
-                          }
-                          aria-label={t('Max limit for {0}', locale, PLATFORM_LABELS[platform])}
-                        />
-                      </label>
+                        </label>
+                      )}
 
                       {!recentChangedOnly && (
                         <label className="platform-field">

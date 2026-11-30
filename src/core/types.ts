@@ -499,6 +499,8 @@ export interface PlatformScheduleConfig {
   skipAlreadyExported: boolean
   /** Opt in to staging recent changed ChatGPT conversations. */
   recentChangedOnly?: boolean
+  /** ChatGPT detail request limit in recent mode. Omitted in older settings. */
+  recentMaxPerRun?: number
   /** Opt in to replacing same-name scheduled downloads; defaults to false. */
   overwriteExistingFiles?: boolean
   /** Max conversations to export per run (prevents runaway exports) */
