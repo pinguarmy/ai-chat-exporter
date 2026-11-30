@@ -52,6 +52,7 @@ export const exportOptions = {
     '每次运行的总上限和共享请求间隔仍适用。调高上限并不能保证下载更多对话或持续访问服务。',
   'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.':
     '每次定时检查读取一页，查找多伦多当地今天和昨天有活动的对话。对话可能在下次检查前超出时间范围。每周检查可能漏掉几天的对话。关闭此模式会暂停 ChatGPT 定时导出。',
+  'Stopped after {0} failed attempts in a row.': '连续 {0} 个对话无法保存，本次检查已停止。',
   'The first list page may not cover the full activity window.':
     '第一页列表可能未覆盖整个活动时间范围。',
   '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.':

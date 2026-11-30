@@ -4,6 +4,7 @@ export const RECENT_CHATGPT_SCHEDULE_KEY = 'scheduledExport-chatgptRecentSchedul
 export const RECENT_CHATGPT_STAGING_FOLDER = 'AI Chat Exports/ChatGPT Recent'
 export const RECENT_CHATGPT_MAX_PER_RUN = 100
 export const DEFAULT_RECENT_CHATGPT_MAX_PER_RUN = 3
+export const RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT = 3
 export const RECENT_CHATGPT_PAGE_SIZE = 100
 
 export function clampRecentChatGptMaxPerRun(value: unknown): number | undefined {
@@ -31,6 +32,7 @@ export interface RecentChatGptRunStatus {
   checkedAt: number
   partialCoverage?: boolean
   retryAfterUntil?: number
+  stoppedAfterConsecutiveFailures?: boolean
   pending: number
   unknownVersions: number
   upToDate: number

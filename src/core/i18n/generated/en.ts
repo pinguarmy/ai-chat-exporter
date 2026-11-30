@@ -538,6 +538,7 @@ export const KEYS: readonly string[] = [
   "Recent ChatGPT detail requests per run",
   "The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.",
   "Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.",
+  "Stopped after {0} failed attempts in a row.",
   "The first list page may not cover the full activity window.",
   "{0} not attempted on this page, {1} with no known saved version, {2} already up to date.",
   "Provider requested a wait until {0}."
@@ -1064,6 +1065,7 @@ export const VALUES: readonly string[] = [
   "",
   "",
   "Destination: {0}",
+  "",
   "",
   "",
   "",

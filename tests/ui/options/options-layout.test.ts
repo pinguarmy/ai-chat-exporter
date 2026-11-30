@@ -397,6 +397,27 @@ describe('Options page layout isolation', () => {
       )
     })
 
+    it('shows why a recent check stopped after consecutive item failures', async () => {
+      await renderOptions(
+        { scheduledExport: scheduleWith({}, { recentChangedOnly: true }) },
+        {
+          scheduledExportStatus: {
+            isRunning: false,
+            recentChatGpt: {
+              checkedAt: Date.now(),
+              partialCoverage: false,
+              pending: 97,
+              stoppedAfterConsecutiveFailures: true,
+              unknownVersions: 100,
+              upToDate: 0
+            }
+          }
+        }
+      )
+      await screen.findByText('Stopped after 3 failed attempts in a row.')
+      expect(screen.getByText(/97 not attempted on this page/)).toBeTruthy()
+    })
+
     it('turns recent mode off and pauses ChatGPT in one settings patch', async () => {
       const scheduledExport = scheduleWith(
         {},

@@ -4,6 +4,7 @@
  */
 
 import {
+  RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT,
   RECENT_CHATGPT_MAX_PER_RUN,
   clampRecentChatGptMaxPerRun,
   recentChatGptMaxPerRun
@@ -226,6 +227,15 @@ export function PlatformScheduleLedger({
                     <div className="platform-hint" role="status">
                       {recentStatus.partialCoverage && (
                         <p>{T('The first list page may not cover the full activity window.')}</p>
+                      )}
+                      {recentStatus.stoppedAfterConsecutiveFailures && (
+                        <p>
+                          {t(
+                            'Stopped after {0} failed attempts in a row.',
+                            locale,
+                            RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT
+                          )}
+                        </p>
                       )}
                       <p>
                         {t(

@@ -372,6 +372,88 @@ it('stops a large run at a provider limit and retains the minimum request spacin
   expect(detailReads).toHaveLength(4)
 })
 
+it('stops 100 incomplete candidates after three and defers those attempts to a later slot', async () => {
+  items = Array.from({ length: 100 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  schedule.platforms.chatgpt.recentMaxPerRun = 100
+  schedule.maxTotalPerRun = 200
+  unverifiedIds = new Set(items.map(item => item.id))
+  await startWorker()
+
+  await wake(10_000)
+  expect(detailReads).toEqual([id(1), id(2), id(3)])
+  expect(downloadCalls).toHaveLength(0)
+  expect(storage.scheduledExportStatus).toMatchObject({
+    isRunning: false,
+    lastRunFailureBreakdown: { detail_incomplete: 3 },
+    recentChatGpt: { pending: 97, stoppedAfterConsecutiveFailures: true }
+  })
+  await startWorker()
+  await wake()
+  expect(listReads).toHaveLength(1)
+  expect(detailReads).toHaveLength(3)
+
+  vi.setSystemTime(startedAt + hour)
+  await wake(10_000)
+  expect(detailReads.slice(3)).toEqual([id(4), id(5), id(6)])
+})
+
+it('counts different item failures together and resets the count after a recorded file', async () => {
+  items = Array.from({ length: 7 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+  schedule.platforms.chatgpt.recentMaxPerRun = 100
+  detailError = { id: id(1), response: new Response(null, { status: 404 }) }
+  unverifiedIds = new Set([id(2), id(4), id(6)])
+  completeImmediately = false
+  await startWorker()
+  const markdown = await import('../../src/core/export-markdown')
+  const render = markdown.conversationToMarkdown
+  const serialize = vi
+    .spyOn(markdown, 'conversationToMarkdown')
+    .mockImplementation((conversation, options) => {
+      if (conversation.id === id(5))
+        throw new Error('Synthetic serialization failure for this chat')
+      return render(conversation, options)
+    })
+
+  try {
+    await wake(10_000)
+    expect(detailReads).toEqual([id(1), id(2), id(3)])
+    expect(storage[recentChatGptVersionKey(id(3))]).toBeUndefined()
+    downloadChanged(1, 'complete')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(detailReads).toEqual([id(1), id(2), id(3), id(4), id(5), id(6)])
+    expect(downloadCalls).toHaveLength(1)
+    expect(storage[recentChatGptVersionKey(id(3))]).toBe(startedAt - 3)
+    expect(storage.scheduledExportStatus).toMatchObject({
+      lastRunExported: 1,
+      lastRunFailureBreakdown: {
+        detail_unavailable: 1,
+        detail_incomplete: 3,
+        serialization_failed: 1
+      },
+      recentChatGpt: { pending: 1, stoppedAfterConsecutiveFailures: true }
+    })
+  } finally {
+    serialize.mockRestore()
+  }
+})
+
+it.each([1, 2])(
+  'keeps an older effective recent limit of %i through a due alarm',
+  async legacyLimit => {
+    items = Array.from({ length: 4 }, (_, index) => mockListItem(index + 1, startedAt - index - 1))
+    delete schedule.platforms.chatgpt.recentMaxPerRun
+    schedule.platforms.chatgpt.maxPerRun = legacyLimit
+    await startWorker()
+
+    await wake(4_000)
+    expect(detailReads).toEqual(items.slice(0, legacyLimit).map(item => item.id))
+    expect(downloadCalls).toHaveLength(legacyLimit)
+    expect(
+      storage.scheduledExportStatus?.recentChatGpt?.stoppedAfterConsecutiveFailures
+    ).toBeUndefined()
+  }
+)
+
 it('uses the completed version across due slots and stages the same ID again when changed', async () => {
   items = [mockListItem(1, yesterday + hour)]
   await startWorker()

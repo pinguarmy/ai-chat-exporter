@@ -3,6 +3,7 @@ import { hasUsableConversation } from '../core/bulk-conversation'
 import { conversationToMarkdown } from '../core/export-markdown'
 import { textToDataUrl } from '../core/download-url'
 import {
+  RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT,
   recentChatGptMaxPerRun,
   RECENT_CHATGPT_PAGE_SIZE,
   RECENT_CHATGPT_SCHEDULE_KEY,
@@ -154,6 +155,21 @@ export async function runRecentChatGptExport(
     }
     eligible.sort((a, b) => (current[a.id]?.attemptedAt ?? 0) - (current[b.id]?.attemptedAt ?? 0))
 
+    let consecutiveItemFailures = 0
+    const stopAfterItemFailure = async (
+      reason: ScheduledExportFailureReason,
+      id: string,
+      version: number
+    ) => {
+      fail(reason)
+      await defer(id, version)
+      consecutiveItemFailures += 1
+      if (consecutiveItemFailures < RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT) return false
+      status.recentChatGpt = { ...status.recentChatGpt!, stoppedAfterConsecutiveFailures: true }
+      reporter.markPlatformStatus('chatgpt', 'error')
+      return true
+    }
+
     for (const item of eligible.slice(0, cap)) {
       await pacer.waitForTurn(signal)
       throwIfExportCancelled(signal)
@@ -176,8 +192,7 @@ export async function runRecentChatGptExport(
         break
       }
       if (detail.data === null) {
-        fail('detail_unavailable')
-        await defer(item.id, item.updatedAt)
+        if (await stopAfterItemFailure('detail_unavailable', item.id, item.updatedAt)) break
         continue
       }
 
@@ -201,8 +216,7 @@ export async function runRecentChatGptExport(
             !isoTimestamp(message.timestamp)
         )
       ) {
-        fail('detail_incomplete')
-        await defer(item.id, item.updatedAt)
+        if (await stopAfterItemFailure('detail_incomplete', item.id, item.updatedAt)) break
         continue
       }
 
@@ -230,8 +244,7 @@ export async function runRecentChatGptExport(
         )
         url = textToDataUrl(markdown, 'text/markdown')
       } catch {
-        fail('serialization_failed')
-        await defer(item.id, item.updatedAt)
+        if (await stopAfterItemFailure('serialization_failed', item.id, item.updatedAt)) break
         continue
       }
 
@@ -265,6 +278,7 @@ export async function runRecentChatGptExport(
           }
           break
         }
+        consecutiveItemFailures = 0
         status.lastRunExported += 1
         void reporter.persist()
       } catch (error) {
