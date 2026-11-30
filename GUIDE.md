@@ -223,7 +223,17 @@ Scheduled export uses the same exportability contract as manual/bulk export. It 
 
 Provider requests are paced/bounded, run state is persisted, completed exports are deduplicated, and safe aggregate failure categories are retained without storing conversation text in diagnostics.
 
-Scheduled runs also consume provider list metadata. An explicit partial API list or sidebar fallback may export eligible items, but it cannot advance the provider `lastRun` checkpoint because unseen conversations must remain eligible on the next run.
+Archive-once and repeat use provider list metadata to decide whether to advance the existing last-run checkpoint after an export attempt.
+
+ChatGPT has an opt-in mode, **Stage recently changed chats**. You can choose it while the ChatGPT or global schedule is paused. Turning this mode off pauses the ChatGPT schedule in the same settings change. To return to archive-once or repeat, turn the ChatGPT schedule on again. The manual run button runs only the standard modes.
+
+On each due alarm, the extension reads one page ordered by activity. The window starts at midnight yesterday in America/Toronto and ends when the run starts. The check consumes its slot before opening ChatGPT, including when the page is empty or the window is partly covered. Chats outside the window, beyond the first page or beyond the run limit can go unsaved. A weekly schedule can miss several days of activity.
+
+The extension filters out missing activity times and versions already saved. Set **Recent ChatGPT detail requests per run** to 1–100. The default is 3. A stored recent-mode limit of 1 or 2 from an older version is kept. The extension reads details one at a time. **Request Rate Limit Delay** sets the minimum gap between detail requests to 1–10 seconds. Each attempt counts against **Max Conversations Per Run**, the shared limit across platforms. A higher limit allows more attempts from the same page. It cannot guarantee more downloads or continued access. The extension can skip a missing chat, an unverified transcript, or a chat it cannot render. If three such failures occur in a row, the check stops. Only a completed, recorded file resets that count. The next due check gives untried versions priority while they remain on the first page and within the time window. If a request fails ambiguously or the provider restricts access, the run stops. A recurring ambiguous error can leave later chats unsaved. A provider's `Retry-After` survives worker restarts and mode changes, including a return to standard ChatGPT scheduling.
+
+The mode stages verified, timestamped English Markdown in `AI Chat Exports/ChatGPT Recent` under the browser downloads folder. The export retains source titles and omits link targets from provider citation metadata. Each version has its own filename. The browser reports completion before the extension records the provider's activity timestamp from the detail response.
+
+Version records are separate from the standard export history. **Clear Logs & History** and deleting a staged file keep these records. An earlier export with no record starts with an unknown version. A stopped worker can recover a download after the download ID is recorded. A crash before that write can leave a copy that the next export may download again with a unique filename. Before restoring an older extension build, pause ChatGPT and let active downloads settle. Older builds cannot interpret pending records from this mode.
 
 ### 11. Retry Behavior
 
@@ -242,6 +252,8 @@ Page-to-provider communication uses `chrome.tabs.sendMessage`; requests to the b
 | `FETCH_CONVERSATION_LIST` | popup → content | `{ data: ConversationListItem[] }` |
 | `FETCH_ALL_CONVERSATIONS` | popup → content | `{ data, meta: { source?, complete?, ... } }` |
 | `FETCH_CONVERSATION_DETAIL` | popup/background → content | `{ data: Conversation, meta? }` or `{ error, meta? }` |
+| `FETCH_RECENT_CHATGPT_PAGE` | background → ChatGPT content | `{ data: { items, hasMore } }` or `{ error, meta? }` |
+| `FETCH_RECENT_CHATGPT_DETAIL` | background → ChatGPT content | `{ data: Conversation }` or `{ error, meta? }` |
 
 Provider-specific metadata is part of the integrity surface; callers should not discard it when the UI needs to distinguish verified, partial, or sidebar-only data.
 

@@ -331,6 +331,143 @@ describe('Options page layout isolation', () => {
       expect(screen.queryByText(/^Next run: /)).toBeNull()
     })
 
+    it('can opt in before enabling the schedules', async () => {
+      await renderOptions({
+        scheduledExport: scheduleWith({ enabled: false }, { enabled: false })
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+      const mode = await screen.findByRole('switch', { name: 'Stage recently changed chats' })
+      expect(mode).toHaveProperty('checked', false)
+      fireEvent.click(mode)
+      await waitFor(() => {
+        expect(patches).toEqual([
+          { scheduledExport: { platforms: { chatgpt: { recentChangedOnly: true } } } }
+        ])
+      })
+      expect(screen.getByRole('switch', { name: 'Enable schedule for ChatGPT' })).toHaveProperty(
+        'checked',
+        false
+      )
+      expect(screen.getByRole('switch', { name: 'Enable Scheduled Export' })).toHaveProperty(
+        'checked',
+        false
+      )
+      expect(screen.getByText(/A weekly schedule can miss several days/)).toBeTruthy()
+    })
+
+    it('preconfigures a larger recent cap and shared limits while paused', async () => {
+      const scheduledExport = scheduleWith(
+        { enabled: false },
+        {
+          enabled: false,
+          recentChangedOnly: true,
+          maxPerRun: 40
+        }
+      )
+      delete scheduledExport.platforms.chatgpt.recentMaxPerRun
+      await renderOptions({ scheduledExport })
+      fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+      const cap = await screen.findByRole('spinbutton', {
+        name: 'Recent ChatGPT detail requests per run'
+      })
+      expect(cap).toHaveProperty('value', '3')
+      expect(cap).toHaveProperty('min', '1')
+      expect(cap).toHaveProperty('max', '100')
+      expect(screen.queryByLabelText('Max limit for ChatGPT')).toBeNull()
+      fireEvent.change(cap, { target: { value: '42' } })
+      await waitFor(() =>
+        expect(patches.at(-1)).toEqual({
+          scheduledExport: { platforms: { chatgpt: { recentMaxPerRun: 42 } } }
+        })
+      )
+
+      const delay = screen.getByRole('slider', { name: 'Request delay range' })
+      fireEvent.change(delay, { target: { value: '5000' } })
+      await waitFor(() =>
+        expect(patches.at(-1)).toEqual({ scheduledExport: { requestDelayMs: 5000 } })
+      )
+      const budget = screen.getByRole('spinbutton', { name: 'Max total conversations per run' })
+      fireEvent.change(budget, { target: { value: '100' } })
+      await waitFor(() =>
+        expect(patches.at(-1)).toEqual({ scheduledExport: { maxTotalPerRun: 100 } })
+      )
+      expect(screen.getByRole('switch', { name: 'Enable Scheduled Export' })).toHaveProperty(
+        'checked',
+        false
+      )
+    })
+
+    it('shows why a recent check stopped after consecutive item failures', async () => {
+      await renderOptions(
+        { scheduledExport: scheduleWith({}, { recentChangedOnly: true }) },
+        {
+          scheduledExportStatus: {
+            isRunning: false,
+            recentChatGpt: {
+              checkedAt: Date.now(),
+              partialCoverage: false,
+              pending: 97,
+              stoppedAfterConsecutiveFailures: true,
+              unknownVersions: 100,
+              upToDate: 0
+            }
+          }
+        }
+      )
+      await screen.findByText('Stopped after 3 failed attempts in a row.')
+      expect(screen.getByText(/97 not attempted on this page/)).toBeTruthy()
+    })
+
+    it('turns recent mode off and pauses ChatGPT in one settings patch', async () => {
+      const scheduledExport = scheduleWith(
+        {},
+        {
+          enabled: true,
+          recentChangedOnly: true,
+          maxPerRun: 80,
+          skipAlreadyExported: false,
+          overwriteExistingFiles: true
+        }
+      )
+      scheduledExport.platforms.claude.enabled = true
+      await renderOptions({ scheduledExport })
+
+      const mode = await screen.findByRole('switch', { name: 'Stage recently changed chats' })
+      expect(mode).toHaveProperty('checked', true)
+      expect(screen.getByText(/Turning this off pauses the ChatGPT schedule/)).toBeTruthy()
+      fireEvent.click(mode)
+      await waitFor(() => {
+        expect(patches).toEqual([
+          {
+            scheduledExport: {
+              platforms: { chatgpt: { recentChangedOnly: false, enabled: false } }
+            }
+          }
+        ])
+      })
+      expect(screen.getByRole('switch', { name: 'Enable schedule for Claude' })).toHaveProperty(
+        'checked',
+        true
+      )
+      expect(screen.queryByLabelText('ChatGPT: Skip Already Archived')).toBeNull()
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Enable schedule for ChatGPT' }))
+      await waitFor(() => {
+        expect(patches[1]).toEqual({
+          scheduledExport: { platforms: { chatgpt: { enabled: true } } }
+        })
+      })
+      expect(screen.getByLabelText('ChatGPT: Skip Already Archived')).toHaveProperty(
+        'checked',
+        false
+      )
+      expect(screen.getByLabelText('ChatGPT: Overwrite same-name scheduled files')).toHaveProperty(
+        'checked',
+        true
+      )
+      expect(screen.getByLabelText('Max limit for ChatGPT')).toHaveProperty('value', '80')
+    })
+
     it('exposes a per-platform skip-archived switch with a unique accessible control', async () => {
       const claude = {
         enabled: true,

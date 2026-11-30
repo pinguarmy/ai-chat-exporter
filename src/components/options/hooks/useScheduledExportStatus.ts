@@ -10,6 +10,10 @@ import type {
   ScheduledExportSettings,
   ScheduledExportStatus
 } from '../../../core/types'
+import {
+  RECENT_CHATGPT_SCHEDULE_KEY,
+  type RecentChatGptScheduleState
+} from '../../../core/recent-chatgpt'
 import { ALL_PLATFORMS, getNextScheduledRunAt } from '../../../core/scheduled-export'
 import { sendBackgroundMessage } from '../../../platform/background-messages'
 import { createLogger, errorName } from '../../../core/logger'
@@ -39,7 +43,11 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
     const loadStatus = async () => {
       try {
         const checkpointKeys = platformKeys.map(platform => `scheduledExport-lastRun-${platform}`)
-        const result = await chrome.storage.local.get(['scheduledExportStatus', ...checkpointKeys])
+        const result = await chrome.storage.local.get([
+          'scheduledExportStatus',
+          RECENT_CHATGPT_SCHEDULE_KEY,
+          ...checkpointKeys
+        ])
         const status = (result.scheduledExportStatus as ScheduledExportStatus | undefined) || null
         setScheduleStatus(status)
 
@@ -53,10 +61,20 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
         for (const platform of platformKeys) {
           const config = scheduleSettings.platforms[platform]
           if (!config?.enabled) continue
-          const lastRunValue = result[`scheduledExport-lastRun-${platform}`]
+          const state =
+            platform === 'chatgpt'
+              ? (result[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined)
+              : undefined
+          const lastRunValue =
+            platform === 'chatgpt' && config.recentChangedOnly
+              ? state?.lastAttemptAt
+              : result[`scheduledExport-lastRun-${platform}`]
           const lastRun =
             typeof lastRunValue === 'number' && Number.isFinite(lastRunValue) ? lastRunValue : 0
-          nextRuns[platform] = getNextScheduledRunAt(config, lastRun, now)
+          nextRuns[platform] = Math.max(
+            getNextScheduledRunAt(config, lastRun, now),
+            state?.retryAfterUntil ?? 0
+          )
         }
         setNextRunAt(nextRuns)
       } catch {

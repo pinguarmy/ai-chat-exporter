@@ -71,9 +71,11 @@ export interface ChatGptPayloadNode {
 }
 
 export interface ChatGptConversationPayload {
+  conversation_id?: string
   id?: string
   title?: string
   create_time?: number | null
+  update_time?: number | string | null
   current_node?: unknown
   default_model_slug?: string
   model_slug?: string

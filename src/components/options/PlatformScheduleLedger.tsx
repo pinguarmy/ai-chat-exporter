@@ -3,6 +3,12 @@
  * the frequency/limits controls for each supported platform.
  */
 
+import {
+  RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT,
+  RECENT_CHATGPT_MAX_PER_RUN,
+  clampRecentChatGptMaxPerRun,
+  recentChatGptMaxPerRun
+} from '../../core/recent-chatgpt'
 import { Toggle } from '../Toggle'
 import { InfoTooltip } from '../InfoTooltip'
 import { t, localeTag, type Locale, type MessageKey } from '../../core/i18n'
@@ -69,6 +75,10 @@ export function PlatformScheduleLedger({
       <div className="platform-ledger">
         {platformKeys.map(platform => {
           const pConfig = scheduleSettings.platforms[platform]
+          const recentChangedOnly = platform === 'chatgpt' && pConfig.recentChangedOnly === true
+          const recentStatus = recentChangedOnly ? scheduleStatus?.recentChatGpt : undefined
+          const retryAfterUntil =
+            platform === 'chatgpt' ? scheduleStatus?.recentChatGpt?.retryAfterUntil : undefined
           const usesTimeOfDay = pConfig.frequency === 'daily' || pConfig.frequency === 'weekly'
           const isWeekly = pConfig.frequency === 'weekly'
           const isCustom = pConfig.frequency === 'custom'
@@ -83,6 +93,7 @@ export function PlatformScheduleLedger({
               ? storedPlatformStatus.checkedAt
               : undefined
           const platformNextRun = nextRunAt[platform]
+          const showScheduleControls = pConfig.enabled && scheduleSettings.enabled
           const updatePlatform = (patch: Partial<typeof pConfig>) => {
             const newPlatforms = {
               ...scheduleSettings.platforms,
@@ -102,7 +113,62 @@ export function PlatformScheduleLedger({
                 />
               </div>
 
-              {pConfig.enabled && (
+              {platform === 'chatgpt' && (
+                <Toggle
+                  id="scheduled-recent-chatgpt"
+                  label={T('Stage recently changed chats')}
+                  checked={recentChangedOnly}
+                  onChange={enabled =>
+                    updatePlatform({
+                      recentChangedOnly: enabled,
+                      ...(enabled ? {} : { enabled: false })
+                    })
+                  }
+                  description={T(
+                    'Save verified English Markdown versions in AI Chat Exports/ChatGPT Recent.'
+                  )}
+                />
+              )}
+
+              {recentChangedOnly && (
+                <>
+                  <p className="platform-hint">
+                    {T(
+                      'Each scheduled check looks at one page for today and yesterday in Toronto. Chats can age out before the next check. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.'
+                    )}
+                  </p>
+                  <div className="platform-row-controls">
+                    <label className="platform-field platform-field-max">
+                      <span>
+                        {T('Recent ChatGPT detail requests per run')}
+                        <InfoTooltip
+                          text={T(
+                            'The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.'
+                          )}
+                        />
+                      </span>
+                      <input
+                        id="scheduled-recent-chatgpt-max-per-run"
+                        type="number"
+                        className="input schedule-control schedule-number-control"
+                        min={1}
+                        max={RECENT_CHATGPT_MAX_PER_RUN}
+                        step={1}
+                        value={recentChatGptMaxPerRun(pConfig)}
+                        onChange={e => {
+                          const recentMaxPerRun = clampRecentChatGptMaxPerRun(
+                            e.target.valueAsNumber
+                          )
+                          if (recentMaxPerRun !== undefined) updatePlatform({ recentMaxPerRun })
+                        }}
+                        aria-label={T('Recent ChatGPT detail requests per run')}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+
+              {showScheduleControls && (
                 <div className="platform-row-meta">
                   <div
                     className={`platform-status-chip${platformState ? ` is-${platformState}` : ''}`}
@@ -129,7 +195,7 @@ export function PlatformScheduleLedger({
                 </div>
               )}
 
-              {pConfig.enabled && (
+              {showScheduleControls && (
                 <>
                   <div className="platform-row-controls">
                     <label className="platform-field">
@@ -157,27 +223,68 @@ export function PlatformScheduleLedger({
                     </label>
                   </div>
 
-                  <Toggle
-                    id={`scheduled-skip-archived-${platform}`}
-                    label={T('Skip Already Archived')}
-                    checked={pConfig.skipAlreadyExported}
-                    onChange={skipAlreadyExported => updatePlatform({ skipAlreadyExported })}
-                    description={T(
-                      'Turn off to re-export up to Per-platform max chats on every run without clearing export history.'
-                    )}
-                    ariaLabel={`${PLATFORM_LABELS[platform]}: ${T('Skip Already Archived')}`}
-                  />
+                  {recentStatus && recentStatus.partialCoverage !== undefined && (
+                    <div className="platform-hint" role="status">
+                      {recentStatus.partialCoverage && (
+                        <p>{T('The first list page may not cover the full activity window.')}</p>
+                      )}
+                      {recentStatus.stoppedAfterConsecutiveFailures && (
+                        <p>
+                          {t(
+                            'Stopped after {0} failed attempts in a row.',
+                            locale,
+                            RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT
+                          )}
+                        </p>
+                      )}
+                      <p>
+                        {t(
+                          '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.',
+                          locale,
+                          recentStatus.pending,
+                          recentStatus.unknownVersions,
+                          recentStatus.upToDate
+                        )}
+                      </p>
+                    </div>
+                  )}
+                  {!!retryAfterUntil && retryAfterUntil > Date.now() && (
+                    <p className="platform-hint" role="status">
+                      {t(
+                        'Provider requested a wait until {0}.',
+                        locale,
+                        nextRunFormatter.format(retryAfterUntil)
+                      )}
+                    </p>
+                  )}
 
-                  <Toggle
-                    id={`scheduled-overwrite-existing-${platform}`}
-                    label={T('Overwrite same-name scheduled files')}
-                    checked={pConfig.overwriteExistingFiles ?? false}
-                    onChange={overwriteExistingFiles => updatePlatform({ overwriteExistingFiles })}
-                    description={T(
-                      'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.'
-                    )}
-                    ariaLabel={`${PLATFORM_LABELS[platform]}: ${T('Overwrite same-name scheduled files')}`}
-                  />
+                  {!recentChangedOnly && (
+                    <>
+                      <Toggle
+                        id={`scheduled-skip-archived-${platform}`}
+                        label={T('Skip Already Archived')}
+                        checked={pConfig.skipAlreadyExported}
+                        onChange={skipAlreadyExported => updatePlatform({ skipAlreadyExported })}
+                        description={T(
+                          'Turn off to re-export up to Per-platform max chats on every run without clearing export history.'
+                        )}
+                        ariaLabel={`${PLATFORM_LABELS[platform]}: ${T('Skip Already Archived')}`}
+                      />
+
+                      <Toggle
+                        id={`scheduled-overwrite-existing-${platform}`}
+                        label={T('Overwrite same-name scheduled files')}
+                        checked={pConfig.overwriteExistingFiles ?? false}
+                        onChange={overwriteExistingFiles =>
+                          updatePlatform({ overwriteExistingFiles })
+                        }
+                        description={T(
+                          'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.'
+                        )}
+                        ariaLabel={`${PLATFORM_LABELS[platform]}: ${T('Overwrite same-name scheduled files')}`}
+                      />
+                    </>
+                  )}
 
                   <details className="platform-advanced">
                     <summary>{T('Advanced options')}</summary>
@@ -242,68 +349,72 @@ export function PlatformScheduleLedger({
                         </label>
                       )}
 
-                      <label className="platform-field platform-field-max">
-                        <span>
-                          {T('Per-platform max')}
-                          <InfoTooltip
-                            text={T(
-                              'Most chats to attempt from this platform in one scheduled run.'
-                            )}
+                      {!recentChangedOnly && (
+                        <label className="platform-field platform-field-max">
+                          <span>
+                            {T('Per-platform max')}
+                            <InfoTooltip
+                              text={T(
+                                'Most chats to attempt from this platform in one scheduled run.'
+                              )}
+                            />
+                          </span>
+                          <input
+                            type="number"
+                            className="input schedule-control schedule-number-control"
+                            min={1}
+                            max={100}
+                            value={pConfig.maxPerRun}
+                            onChange={e =>
+                              updatePlatform({
+                                maxPerRun: Math.min(100, Math.max(1, Number(e.target.value)))
+                              })
+                            }
+                            aria-label={t('Max limit for {0}', locale, PLATFORM_LABELS[platform])}
                           />
-                        </span>
-                        <input
-                          type="number"
-                          className="input schedule-control schedule-number-control"
-                          min={1}
-                          max={100}
-                          value={pConfig.maxPerRun}
-                          onChange={e =>
-                            updatePlatform({
-                              maxPerRun: Math.min(100, Math.max(1, Number(e.target.value)))
-                            })
-                          }
-                          aria-label={t('Max limit for {0}', locale, PLATFORM_LABELS[platform])}
-                        />
-                      </label>
+                        </label>
+                      )}
 
-                      <label className="platform-field">
-                        <span>
-                          {T(COPY.conversationConcurrency)}
-                          <InfoTooltip
-                            text={t(
-                              COPY.conversationConcurrencyHint,
+                      {!recentChangedOnly && (
+                        <label className="platform-field">
+                          <span>
+                            {T(COPY.conversationConcurrency)}
+                            <InfoTooltip
+                              text={t(
+                                COPY.conversationConcurrencyHint,
+                                locale,
+                                pConfig.maxConcurrentConversations,
+                                PLATFORM_LABELS[platform]
+                              )}
+                            />
+                          </span>
+                          <select
+                            className="input select schedule-control"
+                            value={pConfig.maxConcurrentConversations}
+                            onChange={e =>
+                              updatePlatform({
+                                maxConcurrentConversations: Math.min(
+                                  3,
+                                  Math.max(1, Number(e.target.value))
+                                )
+                              })
+                            }
+                            aria-label={t(
+                              'Conversation concurrency for {0}',
                               locale,
-                              pConfig.maxConcurrentConversations,
                               PLATFORM_LABELS[platform]
                             )}
-                          />
-                        </span>
-                        <select
-                          className="input select schedule-control"
-                          value={pConfig.maxConcurrentConversations}
-                          onChange={e =>
-                            updatePlatform({
-                              maxConcurrentConversations: Math.min(
-                                3,
-                                Math.max(1, Number(e.target.value))
-                              )
-                            })
-                          }
-                          aria-label={t(
-                            'Conversation concurrency for {0}',
-                            locale,
-                            PLATFORM_LABELS[platform]
-                          )}
-                        >
-                          {[1, 2, 3].map(value => (
-                            <option key={value} value={value}>
-                              {value === 1
-                                ? T(COPY.recommendedChoice)
-                                : t(COPY.concurrentChoice, locale, value)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                          >
+                            {[1, 2, 3].map(value => (
+                              <option key={value} value={value}>
+                                {value === 1
+                                  ? T(COPY.recommendedChoice)
+                                  : t(COPY.concurrentChoice, locale, value)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                     </div>
                   </details>
 

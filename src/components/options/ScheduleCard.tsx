@@ -96,25 +96,25 @@ export function ScheduleCard({
 
           <p className="schedule-note">{T(COPY.markdownOnly)}</p>
 
-          {scheduleSettings.enabled && (
-            <div className="schedule-panel">
-              <PlatformScheduleLedger
-                scheduleSettings={scheduleSettings}
-                scheduleStatus={scheduleStatus}
-                nextRunAt={nextRunAt}
-                locale={locale}
-                T={T}
-                saveScheduleSettings={saveScheduleSettings}
-              />
+          <div className="schedule-panel">
+            <PlatformScheduleLedger
+              scheduleSettings={scheduleSettings}
+              scheduleStatus={scheduleStatus}
+              nextRunAt={nextRunAt}
+              locale={locale}
+              T={T}
+              saveScheduleSettings={saveScheduleSettings}
+            />
 
+            {(scheduleSettings.enabled || scheduleSettings.platforms.chatgpt.recentChangedOnly) && (
               <ScheduleLimits
                 scheduleSettings={scheduleSettings}
                 locale={locale}
                 T={T}
                 saveScheduleSettings={saveScheduleSettings}
               />
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Scheduled Export Status and History panel */}
           <ScheduleStatusPanel

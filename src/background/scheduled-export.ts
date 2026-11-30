@@ -26,6 +26,11 @@ import {
   runWithConcurrency,
   throwIfExportCancelled
 } from '../core/scheduled-export'
+import {
+  RECENT_CHATGPT_SCHEDULE_KEY,
+  type RecentChatGptScheduleState
+} from '../core/recent-chatgpt'
+import { runRecentChatGptExport } from './recent-chatgpt-run'
 import { runScheduledExportForPlatform } from './scheduled-platform-run'
 import { getScheduledExportSettings } from './scheduled-settings'
 import { createScheduledStatusReporter } from './scheduled-status'
@@ -143,6 +148,18 @@ async function checkAndRunScheduledExports(
     const platformConfig = config.platforms[platform]
     if (!platformConfig?.enabled) continue
 
+    if (platform === 'chatgpt') {
+      const stored = await chrome.storage.local.get(RECENT_CHATGPT_SCHEDULE_KEY)
+      const state = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
+      if (now < (state?.retryAfterUntil ?? 0)) continue
+      if (platformConfig.recentChangedOnly) {
+        if (!force && isDueForSchedule(platformConfig, state?.lastAttemptAt ?? 0, now)) {
+          duePlatforms.push(platform)
+        }
+        continue
+      }
+    }
+
     const lastRunKey = `scheduledExport-lastRun-${platform}`
     const result = await chrome.storage.local.get(lastRunKey)
     const lastRun = (result[lastRunKey] as number) || 0
@@ -165,6 +182,7 @@ async function checkAndRunScheduledExports(
     lastRunFallbackRecovered: 0,
     lastRunRateLimitedPlatforms: [],
     platformStatuses: currentStatus?.platformStatuses,
+    recentChatGpt: currentStatus?.recentChatGpt,
     activePlatforms: [],
     lastRunCancelled: false,
     stopRequested: false
@@ -181,6 +199,10 @@ async function checkAndRunScheduledExports(
 
       reporter.markProviderActive(platform)
       try {
+        if (platform === 'chatgpt' && config.platforms.chatgpt.recentChangedOnly) {
+          await runRecentChatGptExport(now, config, budget, reporter, signal, runId)
+          return
+        }
         const runResult = await runScheduledExportForPlatform(
           platform,
           config,

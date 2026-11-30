@@ -17,6 +17,11 @@ import {
 } from '../core/conversation-integrity'
 import { mergeRenderedImageAttachments, preferMoreCompleteConversation } from './parser-fallback'
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import {
+  isRecentChatGptId,
+  RecentChatGptRestrictionError,
+  type RecentChatGptPage
+} from '../core/recent-chatgpt'
 import { requestPreviewSnapshot } from '../platform/preview-snapshots'
 import {
   PageSnapshotCaptureError,
@@ -38,6 +43,8 @@ export type ParserRequest =
   | ParseRequest
   | DetailRequest
   | ListRequest
+  | { type: 'FETCH_RECENT_CHATGPT_PAGE' }
+  | { type: 'FETCH_RECENT_CHATGPT_DETAIL'; data: { id: string } }
   | CaptureSnapshotRequest
   | { type: 'DETECT_PLATFORM' }
   | { type: 'FETCH_CONVERSATION_LIST' }
@@ -46,6 +53,7 @@ export interface ParserResponse {
   data?:
     | Conversation
     | ConversationListItem[]
+    | RecentChatGptPage
     | null
     | PageSnapshot
     | { platform: string; isConversationPage: boolean; title: string | null }
@@ -63,6 +71,8 @@ const REQUEST_TYPES = new Set([
   'PARSE_CONVERSATION',
   'FETCH_CONVERSATION_DETAIL',
   'FETCH_ALL_CONVERSATIONS',
+  'FETCH_RECENT_CHATGPT_PAGE',
+  'FETCH_RECENT_CHATGPT_DETAIL',
   'DETECT_PLATFORM',
   'FETCH_CONVERSATION_LIST',
   'CAPTURE_PAGE_SNAPSHOT'
@@ -77,6 +87,11 @@ function isParserRequest(message: { type: unknown; data?: unknown }): message is
       typeof detail.id === 'string' &&
       Boolean(detail.id.trim()) &&
       (detail.title === undefined || typeof detail.title === 'string')
+    )
+  }
+  if (message.type === 'FETCH_RECENT_CHATGPT_DETAIL') {
+    return Boolean(
+      data && typeof data === 'object' && isRecentChatGptId((data as { id?: unknown }).id)
     )
   }
   if (message.type === 'CAPTURE_PAGE_SNAPSHOT') {
@@ -197,6 +212,31 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
       return
     }
     const message = candidate as ParserRequest
+    if (
+      message.type === 'FETCH_RECENT_CHATGPT_PAGE' ||
+      message.type === 'FETCH_RECENT_CHATGPT_DETAIL'
+    ) {
+      const request =
+        message.type === 'FETCH_RECENT_CHATGPT_PAGE'
+          ? parser.fetchRecentChatGptPage?.()
+          : parser.fetchRecentChatGptDetail?.(message.data.id)
+      if (!request) {
+        sendResponse({ error: 'Recent export requests are unavailable for this provider.' })
+        return
+      }
+      request
+        .then(data => sendResponse({ data }))
+        .catch(error => {
+          sendResponse({
+            error: 'ChatGPT recent export request failed.',
+            ...(error instanceof RecentChatGptRestrictionError
+              ? { meta: { restriction: error.restriction } }
+              : {})
+          })
+        })
+      return true
+    }
+
     if (message.type === 'CAPTURE_PAGE_SNAPSHOT') {
       // Deliberately separate from PARSE_CONVERSATION: no provider detail/list
       // API, no handleParseConversation override, no detail-failure cache.

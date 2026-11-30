@@ -3,6 +3,7 @@
  */
 
 import type { Locale, MessageKey } from './i18n'
+import type { RecentChatGptRunStatus } from './recent-chatgpt'
 
 /**
  * Represents a single message in a conversation
@@ -199,6 +200,8 @@ export interface Conversation {
   messages: ChatMessage[]
   /** Optional creation timestamp */
   createdAt?: number
+  /** Provider activity timestamp verified on a recent ChatGPT detail response. */
+  providerUpdatedAt?: number
   /** Optional model identifier supplied by the provider API */
   modelName?: string
   /** Platform where the conversation originates */
@@ -233,6 +236,8 @@ export type ReferenceExportMode = 'off' | 'titles' | 'safe-links' | 'all-links'
  * Options for exporting a conversation
  */
 export interface ExportOptions {
+  /** Provider activity time to include in metadata for a staged version. */
+  providerUpdatedAt?: number
   /** Fixed export instant shared across an archive manifest and renderers. */
   exportedAt?: number
   archiveBundle?: boolean
@@ -492,6 +497,10 @@ export interface PlatformScheduleConfig {
   frequency: ScheduleFrequency
   /** Skip conversations already in this platform's export history (default: true). */
   skipAlreadyExported: boolean
+  /** Opt in to staging recent changed ChatGPT conversations. */
+  recentChangedOnly?: boolean
+  /** ChatGPT detail request limit in recent mode. Omitted in older settings. */
+  recentMaxPerRun?: number
   /** Opt in to replacing same-name scheduled downloads; defaults to false. */
   overwriteExistingFiles?: boolean
   /** Max conversations to export per run (prevents runaway exports) */
@@ -596,6 +605,8 @@ export interface ScheduledExportStatus {
   lastRunRateLimitedPlatforms?: ExportablePlatform[]
   /** Last safe authentication/request state for each provider. */
   platformStatuses?: Partial<Record<ExportablePlatform, ScheduledExportPlatformStatus>>
+  /** Aggregate results from the last recent ChatGPT check. */
+  recentChatGpt?: RecentChatGptRunStatus
   /** Any error message from the last run */
   lastRunError?: string
   /** Currently running? */

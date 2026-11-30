@@ -9,6 +9,7 @@ import type {
   ScheduleFrequency,
   ScheduledExportSettings
 } from './types'
+import { DEFAULT_RECENT_CHATGPT_MAX_PER_RUN, recentChatGptMaxPerRun } from './recent-chatgpt'
 import { EXPORT_CANCELLED_MESSAGE, throwIfExportCancelled } from './export-cancel'
 
 export {
@@ -248,10 +249,10 @@ export class ScheduledRequestPacer {
 
     try {
       throwIfExportCancelled(signal)
-      const now = Date.now()
-      const startAt = Math.max(now, this.nextStartAt)
-      this.nextStartAt = startAt + this.intervalMs
-      if (startAt > now) await delay(startAt - now, signal)
+      const waitMs = this.nextStartAt - Date.now()
+      if (waitMs > 0) await delay(waitMs, signal)
+      // A late timer must not shorten the interval for the next request.
+      this.nextStartAt = Date.now() + this.intervalMs
     } finally {
       release()
     }
@@ -481,6 +482,7 @@ export function getDefaultScheduledExportSettings(): ScheduledExportSettings {
         skipAlreadyExported: true,
         overwriteExistingFiles: false,
         maxPerRun: 20,
+        recentMaxPerRun: DEFAULT_RECENT_CHATGPT_MAX_PER_RUN,
         maxConcurrentConversations: 1
       },
       claude: {
@@ -545,6 +547,12 @@ export function mergeScheduledExportSettings(
     (result, platform) => {
       const platformDefaults = defaults.platforms[platform]
       const storedPlatform = storedPlatforms[platform] ?? {}
+      const maxPerRun = clampScheduledPlatformLimit(
+        storedPlatform.maxPerRun,
+        platformDefaults.maxPerRun
+      )
+      const recentChangedOnly =
+        platform === 'chatgpt' && storedPlatform.recentChangedOnly === true ? true : undefined
       result[platform] = {
         ...platformDefaults,
         ...storedPlatform,
@@ -556,12 +564,18 @@ export function mergeScheduledExportSettings(
           ? storedPlatform.frequency
           : platformDefaults.frequency,
         skipAlreadyExported: storedPlatform.skipAlreadyExported !== false,
+        recentChangedOnly,
+        recentMaxPerRun:
+          platform === 'chatgpt'
+            ? recentChatGptMaxPerRun({
+                maxPerRun,
+                recentChangedOnly,
+                recentMaxPerRun: storedPlatform.recentMaxPerRun
+              })
+            : undefined,
         // Replacing a user's existing file must be an explicit boolean opt-in.
         overwriteExistingFiles: storedPlatform.overwriteExistingFiles === true,
-        maxPerRun: clampScheduledPlatformLimit(
-          storedPlatform.maxPerRun,
-          platformDefaults.maxPerRun
-        ),
+        maxPerRun,
         maxConcurrentConversations: clampScheduledConversationConcurrency(
           storedPlatform.maxConcurrentConversations ?? platformDefaults.maxConcurrentConversations
         ),

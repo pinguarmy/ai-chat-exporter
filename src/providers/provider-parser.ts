@@ -14,6 +14,7 @@
  *   so in its verification evidence;
  * - failures never log private conversation content.
  */
+import type { RecentChatGptPage } from '../core/recent-chatgpt'
 import type { Conversation, ConversationListItem, PageSnapshot } from '../core/types'
 
 export interface ProviderParser {
@@ -44,6 +45,10 @@ export interface ProviderParser {
 
   /** Absent on parsers that override FETCH_ALL_CONVERSATIONS (e.g. Gemini). */
   fetchAllConversations?: () => Promise<ConversationListItem[]>
+
+  /** Bounded ChatGPT schedule capabilities with no provider fallback or retries. */
+  fetchRecentChatGptPage?: () => Promise<RecentChatGptPage>
+  fetchRecentChatGptDetail?: (id: string) => Promise<Conversation | null>
 
   /** Optional source/completeness metadata for the latest list fetch. */
   getConversationListMeta?: () => Record<string, unknown>
