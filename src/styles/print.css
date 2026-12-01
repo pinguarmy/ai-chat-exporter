@@ -358,6 +358,22 @@ body {
   font-size: 1.08em;
 }
 
+.chat-bubble .latex.latex-inline {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 0.14em;
+  overflow: visible;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.chat-bubble .latex-inline math {
+  display: block;
+  display: block math;
+  math-style: compact;
+  font-size: 1.04em;
+}
+
 .chat-bubble img {
   max-width: 100%;
   max-height: 720px;

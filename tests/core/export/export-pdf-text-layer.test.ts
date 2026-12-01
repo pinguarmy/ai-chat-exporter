@@ -237,13 +237,16 @@ describe('math in the PDF page', () => {
     expect(latexSearchText(String.raw`\left( \sum_{i=1}^n i \right)`)).toBe('( ∑_i=1^n i )')
   })
 
-  it('renders inline formulas as block MathML so the rasterizer paints them', () => {
+  it('keeps inline formulas in the sentence as block-level math boxes the rasterizer paints', () => {
     const html = conversationToHtml(
       simpleConversation('Euler: $e^{i\\pi}+1=0$ and $$x^2$$'),
       baseOptions
     )
-    expect(html.match(/<math[^>]*display="block"/g)).toHaveLength(2)
-    expect(html).not.toMatch(/<math(?![^>]*display="block")/)
+    expect(html.match(/<math[^>]*display="block"/g)).toHaveLength(1)
+    expect(html).toMatch(/<span class="latex latex-inline" data-latex-source="e\^\{i\\pi\}\+1=0">/)
+    // html2canvas paints only block-level MathML, so the stylesheet makes the
+    // inline formula's math box block-level inside an inline-block wrapper.
+    expect(html).toMatch(/\.latex-inline math \{[^}]*display: block math;/)
     expect(html).toContain('data-latex-source="e^{i\\pi}+1=0"')
   })
 })

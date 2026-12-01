@@ -733,8 +733,11 @@ export function formatHtmlContent(content: string, staticChatGptUi = false): str
   // wrapper), so provider-only citation markup must be removed here as well.
   content = stripProviderArtifacts(content)
 
-  // Split into segments: code blocks, LaTeX, and regular text
-  const segments = splitHtmlContentSegments(content)
+  // Split into segments: code blocks, display LaTeX, and regular text. Inline
+  // formulas stay in their sentence as placeholders and are rendered after the
+  // Markdown pass, so their source is never HTML-escaped or reformatted.
+  const inlineMath: string[] = []
+  const segments = splitHtmlContentSegments(content, inlineMath)
   let html = ''
 
   for (const segment of segments) {
@@ -749,6 +752,7 @@ export function formatHtmlContent(content: string, staticChatGptUi = false): str
       html += markdownTextToHtml(segment.content)
     }
   }
+  html = html.replace(/§§AI_MATH_(\d+)§§/g, (_match, index) => inlineMath[Number(index)] ?? '')
 
   // Single sanitization point for provider text turned into HTML. Both
   // consumers — the preview page's innerHTML and the offscreen PDF render
@@ -788,9 +792,7 @@ function renderLatexSegment(value: string): string {
     // MathML keeps the result self-contained: it does not depend on a remote
     // stylesheet or a bundled webfont, and Chrome/Preview can still expose
     // the equation as selectable/searchable semantic text.
-    // Always `display="block"` MathML, even for $...$: the page rasterizer
-    // (html2canvas) paints nothing for inline MathML, so inline formulas came
-    // out blank. They already sit in their own block here.
+    // Display formulas only; inline ones go through renderInlineLatex.
     const rendered = renderLatexToString(source, {
       displayMode: true,
       output: 'mathml',
@@ -805,6 +807,27 @@ function renderLatexSegment(value: string): string {
   }
 }
 
+/**
+ * Inline formula inside a sentence. html2canvas paints nothing for inline-level
+ * MathML, so the math box itself is block-level (see `.latex-inline math`) in an
+ * inline-block wrapper that keeps it on the line of text.
+ */
+function renderInlineLatex(value: string): string {
+  const { source } = unwrapLatexSegment(value)
+  if (!source) return ''
+  try {
+    const rendered = renderLatexToString(source, {
+      displayMode: false,
+      output: 'mathml',
+      throwOnError: false,
+      errorColor: '#374151'
+    })
+    return `<span class="latex latex-inline" data-latex-source="${escapeHtml(source)}">${rendered}</span>`
+  } catch {
+    return `<span class="latex latex-inline">${escapeHtml(source)}</span>`
+  }
+}
+
 type HtmlContentSegment =
   { type: 'text' | 'latex'; content: string } | { type: 'code'; content: string; lang: string }
 
@@ -813,14 +836,14 @@ type HtmlContentSegment =
  * are recognized line by line first, so LaTeX and Markdown rules never run inside
  * code, and longer or tilde fences keep nested fences as code.
  */
-function splitHtmlContentSegments(content: string): HtmlContentSegment[] {
+function splitHtmlContentSegments(content: string, inlineMath: string[]): HtmlContentSegment[] {
   const segments: HtmlContentSegment[] = []
   for (const part of splitFencedCode(content)) {
     if (part.type === 'code') {
       const lang = /^\w*/.exec(part.info)?.[0] ?? ''
       segments.push({ type: 'code', content: part.code, lang })
     } else {
-      pushLatexAndTextSegments(part.content, segments)
+      pushLatexAndTextSegments(part.content, segments, inlineMath)
     }
   }
 
@@ -832,41 +855,48 @@ function splitHtmlContentSegments(content: string): HtmlContentSegment[] {
   return segments
 }
 
-/** Split prose into display LaTeX, inline LaTeX and text segments. */
-function pushLatexAndTextSegments(content: string, segments: HtmlContentSegment[]): void {
-  // Match display LaTeX ($$...$$), and inline LaTeX ($...$ or \(...\) or \[...\])
+/**
+ * Split prose into display LaTeX blocks and text. Inline formulas become
+ * `§§AI_MATH_n§§` placeholders in the text, rendered into `inlineMath`.
+ * Delimiters inside inline code spans are ignored, so `$HOME` stays code.
+ */
+function pushLatexAndTextSegments(
+  content: string,
+  segments: HtmlContentSegment[],
+  inlineMath: string[]
+): void {
+  // Match display LaTeX ($$...$$ or \[...\]) and inline LaTeX ($...$ or \(...\)).
   // Do not treat currency such as `$60M / $40M` as LaTeX. Requiring the
   // opening dollar sign to be followed by a non-digit/non-space is a small
   // heuristic, but it preserves ordinary scientific notation (`$x^2$`,
   // `\\alpha`) while keeping financial prose in one paragraph.
   const combinedRegex =
     /(\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$(?![\d\s])[^$\n]+?\$(?!\d))/g
+  // Same-length mask of inline code spans, so match positions still index into
+  // `content`. A span never crosses a blank line.
+  const masked = content.replace(/(`+)(?:(?!\n[ \t]*\n)[\s\S])*?[^`]\1(?!`)/g, span =>
+    ' '.repeat(span.length)
+  )
+  let text = ''
   let lastIndex = 0
   let match: RegExpExecArray | null
 
-  while ((match = combinedRegex.exec(content)) !== null) {
-    // Add text before match
-    if (match.index > lastIndex) {
-      const text = content.slice(lastIndex, match.index)
-      if (text.trim()) {
-        segments.push({ type: 'text', content: text })
-      }
+  while ((match = combinedRegex.exec(masked)) !== null) {
+    const matched = content.slice(match.index, match.index + match[1].length)
+    text += content.slice(lastIndex, match.index)
+    if (matched.startsWith('$$') || matched.startsWith('\\[')) {
+      if (text.trim()) segments.push({ type: 'text', content: text })
+      text = ''
+      segments.push({ type: 'latex', content: matched })
+    } else {
+      text += `§§AI_MATH_${inlineMath.length}§§`
+      inlineMath.push(renderInlineLatex(matched))
     }
-
-    // LaTeX: $...$, $$...$$, \(...\), \[...\]
-    const matched = match[1]
-    segments.push({ type: 'latex', content: matched })
-
     lastIndex = match.index + matched.length
   }
 
-  // Add remaining text
-  if (lastIndex < content.length) {
-    const text = content.slice(lastIndex)
-    if (text.trim()) {
-      segments.push({ type: 'text', content: text })
-    }
-  }
+  text += content.slice(lastIndex)
+  if (text.trim()) segments.push({ type: 'text', content: text })
 }
 
 /**
@@ -1098,6 +1128,22 @@ function getPrintStyles(_pdfStyle: PdfStyle = 'minimal'): string {
     .latex math {
       font-size: 1.08em;
       max-width: 100%;
+    }
+
+    .latex.latex-inline {
+      display: inline-block;
+      max-width: 100%;
+      margin: 0 0.14em;
+      overflow: visible;
+      line-height: 1;
+      vertical-align: middle;
+    }
+
+    .latex-inline math {
+      display: block;
+      display: block math;
+      math-style: compact;
+      font-size: 1.04em;
     }
 
     .image {
