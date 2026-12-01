@@ -26,7 +26,7 @@ English | [简体中文](README.zh-CN.md)
 
 ## Install
 
-Latest release: **v1.5.0**. See [GitHub Releases](https://github.com/pinguarmy/ai-chat-exporter/releases) for downloads and [1.5.0 store rollout status](docs/releases/1.5.0-status.md) for which store listings have the update yet; store review can lag behind GitHub.
+Latest release: **v1.6.0**. See [GitHub Releases](https://github.com/pinguarmy/ai-chat-exporter/releases) for downloads and [release notes](docs/releases/1.6.0.md); store review can lag behind GitHub, so a store may still offer the previous version for a few days.
 
 | Browser | Get it |
 | --- | --- |
