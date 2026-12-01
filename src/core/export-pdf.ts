@@ -3,6 +3,10 @@ import type { jsPDF } from 'jspdf'
 import type { Conversation, ExportOptions, PdfStyle } from './types'
 import { conversationToHtml, safePdfLinkTarget } from './export-html'
 import { throwIfExportCancelled } from './export-cancel'
+import { paintMathForRaster } from './pdf-math-paint'
+
+/** Text blocks that hold inline formulas; see hidePdfTextForVectorOverlay. */
+const INLINE_MATH_TEXT_BLOCKS = 'p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, dt, dd'
 export {
   platformDisplayName,
   formatModelDisplayName,
@@ -292,16 +296,33 @@ export function searchablePdfText(value: string): string {
  * zoom blur without changing the existing HTML pagination model.
  */
 function hidePdfTextForVectorOverlay(container: HTMLElement): () => void {
+  // Text blocks with inline formulas stay browser-drawn and their runs are
+  // search-only: the base-14 vector font has other metrics than the page font
+  // and would run into the formula, which is always part of the raster.
+  const rasterBlocks = Array.from(
+    container.querySelectorAll<HTMLElement>(INLINE_MATH_TEXT_BLOCKS)
+  ).filter(block => block.querySelector('.latex-inline'))
+  const restoreBlocks = rasterBlocks.map(block => {
+    const previous = block.style.getPropertyValue('color')
+    const priority = block.style.getPropertyPriority('color')
+    block.style.setProperty('color', getComputedStyle(block).color, 'important')
+    block.classList.add('pdf-raster-text')
+    return () => {
+      block.classList.remove('pdf-raster-text')
+      if (previous) block.style.setProperty('color', previous, priority)
+      else block.style.removeProperty('color')
+    }
+  })
   const style = document.createElement('style')
   style.textContent = `
-    .pdf-vector-base, .pdf-vector-base * {
+    .pdf-vector-base, .pdf-vector-base *:not(.pdf-raster-text, .pdf-raster-text *) {
       color: transparent !important;
       text-shadow: none !important;
     }
-    .pdf-vector-base a {
+    .pdf-vector-base a:not(.pdf-raster-text a) {
       text-decoration-color: transparent !important;
     }
-    .pdf-vector-base ::marker {
+    .pdf-vector-base *:not(.pdf-raster-text)::marker {
       color: transparent !important;
     }
     /* MathML has its own glyph painting path. Keep the browser-rendered
@@ -316,6 +337,7 @@ function hidePdfTextForVectorOverlay(container: HTMLElement): () => void {
   return () => {
     style.remove()
     container.classList.remove('pdf-vector-base')
+    restoreBlocks.forEach(restore => restore())
   }
 }
 
@@ -616,6 +638,10 @@ export function collectPdfTextRuns(container: HTMLElement): PdfTextRun[] {
     const fontSize = Math.max(1, Number.parseFloat(style?.fontSize || '16') || 16)
     const fontWeight = pdfFontWeight(style?.fontWeight)
     const fontStyle = style?.fontStyle || 'normal'
+    // Must match hidePdfTextForVectorOverlay: these blocks stay in the raster.
+    const searchOnly = Boolean(
+      parent.closest(INLINE_MATH_TEXT_BLOCKS)?.querySelector('.latex-inline')
+    )
     const lineRuns = new Map<number, PdfTextRun>()
     const range = document.createRange()
     let pendingSpaces = 0
@@ -707,7 +733,8 @@ export function collectPdfTextRuns(container: HTMLElement): PdfTextRun[] {
             fontSize,
             fontWeight,
             fontStyle,
-            glyphs: [lastGlyph]
+            glyphs: [lastGlyph],
+            ...(searchOnly ? { searchOnly: true } : {})
           }
           lineRuns.set(lineKey, lastRun)
         }
@@ -1606,6 +1633,7 @@ export async function exportToPdfBlob(
   applyAutoTextDirection(container)
   document.body.appendChild(container)
   let restoreVectorBase: (() => void) | null = null
+  let restoreMathPaint: (() => void) | null = null
 
   try {
     await waitForPdfImages(container, 6000, signal)
@@ -1641,6 +1669,9 @@ export async function exportToPdfBlob(
 
     const maxPageHeightPx = (contentWidth * pageHeight) / imgWidth
     fitPdfImages(container, maxPageHeightPx)
+    // After the final layout: fraction bars, radicals and stretched delimiters
+    // are drawn by the MathML engine, which the rasterizer cannot see.
+    restoreMathPaint = paintMathForRaster(container)
     const contentHeight = measurePdfContentHeight(container)
     const textRuns = options.pdfTextLayer === false ? [] : collectPdfTextRuns(container)
     const linkRegions = collectPdfLinkRegions(container)
@@ -1790,6 +1821,7 @@ export async function exportToPdfBlob(
     return pdf.output('blob')
   } finally {
     // Clean up temporary DOM elements
+    restoreMathPaint?.()
     restoreVectorBase?.()
     document.body.removeChild(container)
   }

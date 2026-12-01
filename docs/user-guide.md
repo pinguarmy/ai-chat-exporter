@@ -163,12 +163,15 @@ covered by it.
   full-width run after the lines below it (`pdftotext -raw` keeps the order).
   Bullets of right-to-left lists are drawn on the left (the page renderer draws
   markers itself). Equations are
-  typeset from LaTeX as MathML and rasterized by `html2canvas`, which paints the
-  glyphs but not fraction bars or radical signs (`\\frac{\\sqrt{\\pi}}{2}` looks
-  like a bare "π over 2"); inline `$...$` formulas are drawn as their own
-  centred line. The LaTeX source stays in the PDF's hidden text and in
-  Markdown, so nothing is lost from the archive; check formulas in the
-  Markdown/ZIP export.
+  typeset from LaTeX as MathML. The page rasterizer (`html2canvas`) paints
+  glyphs only, so fraction bars, radical signs and stretched brackets are drawn
+  from the browser's layout before each page is rendered, and inline `$...$`
+  formulas stay in their sentence. A paragraph that holds an inline formula is
+  drawn by the browser in the page font, not as PDF vector text, so it can look
+  different from the paragraphs around it. Over- and underbraces, accents
+  stretched over several letters and `\boxed`/`\cancel` are not drawn. The LaTeX
+  source stays in the PDF's hidden text and in Markdown, so nothing is lost from
+  the archive; check formulas in the Markdown/ZIP export.
 
 ## Download folders
 
