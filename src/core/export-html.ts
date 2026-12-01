@@ -423,14 +423,35 @@ export function generateArtifactsHtml(conversation: Conversation, options: Expor
  * Handles bold, italic, inline code, links, and inline LaTeX.
  */
 function inlineMarkdownToHtml(line: string): string {
-  // Inline code `code`
-  let result = line.replace(/`([^`]+)`/g, '<code>$1</code>')
+  // Code spans first, as placeholders: their content is literal, so emphasis,
+  // links and backslash escapes never run inside them (`*args, **kwargs`).
+  const codeTokens: string[] = []
+  let result = line.replace(
+    /(?<!`)(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g,
+    (_match, _ticks, code: string) => {
+      const content =
+        code.length > 2 && code.startsWith(' ') && code.endsWith(' ') && code.trim()
+          ? code.slice(1, -1)
+          : code
+      codeTokens.push(`<code>${content}</code>`)
+      return `§§AI_CODE_${codeTokens.length - 1}§§`
+    }
+  )
+  // A backslash before ASCII punctuation stands for the character itself.
+  const escapedTokens: string[] = []
+  result = result.replace(
+    /\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g,
+    (_match, character: string) => {
+      escapedTokens.push(character)
+      return `§§AI_ESC_${escapedTokens.length - 1}§§`
+    }
+  )
   const autoLinkTokens: string[] = []
   // Plain URLs are common in provider transcripts. Reserve them before the
   // Markdown emphasis pass so underscores in a URL cannot become formatting,
   // and so the later Markdown-link pass cannot create nested anchors.
   result = result.replace(
-    /(^|[\s>])((?:https?:\/\/|mailto:)[^\s<>"'()]+)/g,
+    /(^|[\s>])((?:https?:\/\/|mailto:)[^\s<>"'()§]+)/g,
     (_match, prefix, url) => {
       const token = `§§AI_URL_${autoLinkTokens.length}§§`
       autoLinkTokens.push(url)
@@ -447,6 +468,8 @@ function inlineMarkdownToHtml(line: string): string {
   // Bold **text** or __text__
   result = result.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   result = result.replace(/__(.+?)__/g, '<strong>$1</strong>')
+  // Strikethrough ~~text~~
+  result = result.replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>')
   // Italic *text* or _text_ (but not inside ** or __). Require a non-word
   // boundary before underscore emphasis so URL slugs such as
   // `crescendo_heres_the_sources` cannot italicize the remainder of a page.
@@ -467,6 +490,11 @@ function inlineMarkdownToHtml(line: string): string {
       ? `<a href="${escapeHtml(safeUrl)}">${escapeHtml(unescapeHtmlAttribute(url))}</a>`
       : ''
   })
+  result = result.replace(
+    /§§AI_ESC_(\d+)§§/g,
+    (_match, index) => escapedTokens[Number(index)] ?? ''
+  )
+  result = result.replace(/§§AI_CODE_(\d+)§§/g, (_match, index) => codeTokens[Number(index)] ?? '')
   return result
 }
 
@@ -576,30 +604,38 @@ function renderMarkdownTable(lines: string[], start: number): { html: string; ne
   return { html, nextIndex: index }
 }
 
+/** GitHub task-list items: `[ ]` and `[x]` become ballot boxes. */
+function taskListMarker(text: string): string {
+  return text
+    .trim()
+    .replace(/^\[([ xX])\]\s+/, (_match, mark: string) => (mark === ' ' ? '☐ ' : '☑ '))
+}
+
 /**
  * Convert markdown text segment to HTML, handling headings, lists, blockquotes, HRs, paragraphs.
  */
 function markdownTextToHtml(text: string): string {
   const lines = text.split('\n')
   let html = ''
-  let inList = false
-  let listType: 'ul' | 'ol' | null = null
+  // Open lists, innermost last; `indent` is the column of their item markers.
+  // Each open list has an open <li>, so a nested list stays inside its item.
+  const listStack: Array<{ type: 'ul' | 'ol'; indent: number }> = []
   let inBlockquote = false
   let blockquoteLines: string[] = []
 
   function closeBlockquote() {
-    if (inBlockquote && blockquoteLines.length > 0) {
-      html += `<blockquote>${blockquoteLines.map(l => `<p>${inlineMarkdownToHtml(escapeHtml(l))}</p>`).join('\n')}</blockquote>\n`
+    if (inBlockquote) {
+      // Quoted content is Markdown too, so nested quotes, lists and blank `>`
+      // lines (paragraph breaks) render inside the quote.
+      html += `<blockquote>${markdownTextToHtml(blockquoteLines.join('\n'))}</blockquote>\n`
       blockquoteLines = []
       inBlockquote = false
     }
   }
 
-  function closeList() {
-    if (inList) {
-      html += listType === 'ol' ? '</ol>\n' : '</ul>\n'
-      inList = false
-      listType = null
+  function closeList(depth = 0) {
+    while (listStack.length > depth) {
+      html += listStack.pop()?.type === 'ol' ? '</li>\n</ol>\n' : '</li>\n</ul>\n'
     }
   }
 
@@ -663,39 +699,43 @@ function markdownTextToHtml(text: string): string {
       continue
     }
 
-    // Blockquote: > text
-    if (trimmed.startsWith('> ')) {
+    // Blockquote: `> text`, also `>` alone and `>text`
+    const quoteMatch = line.match(/^\s*>\s?(.*)$/)
+    if (quoteMatch) {
       closeList()
-      if (!inBlockquote) inBlockquote = true
-      blockquoteLines.push(trimmed.slice(2))
+      inBlockquote = true
+      blockquoteLines.push(quoteMatch[1])
       continue
     }
 
-    // Unordered list: - item, * item, + item
-    const ulMatch = trimmed.match(/^[-*+]\s+(.+)$/)
-    if (ulMatch) {
+    // List items: `-` `*` `+` bullets and `1.` / `1)` numbers; indentation nests.
+    const listMatch = line.match(/^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+(\S.*)$/)
+    const indent = (line.match(/^\s*/)?.[0] ?? '').replace(/\t/g, '    ').length
+    if (listMatch) {
       closeBlockquote()
-      if (!inList || listType !== 'ul') {
-        closeList()
-        html += '<ul>\n'
-        inList = true
-        listType = 'ul'
+      const type = listMatch[2] ? 'ul' : 'ol'
+      while (listStack.length > 0 && listStack[listStack.length - 1].indent > indent) {
+        closeList(listStack.length - 1)
       }
-      html += `<li>${inlineMarkdownToHtml(escapeHtml(ulMatch[1]))}</li>\n`
+      const top = listStack[listStack.length - 1]
+      if (top && top.indent === indent && top.type !== type) closeList(listStack.length - 1)
+      const current = listStack[listStack.length - 1]
+      if (current && current.indent === indent) {
+        html += '</li>\n'
+      } else {
+        // Keep the source number: a list split by a code block or a nested
+        // list must not restart at 1.
+        const start = type === 'ol' ? Number(listMatch[3]) : 1
+        html += type === 'ul' ? '<ul>\n' : start === 1 ? '<ol>\n' : `<ol start="${start}">\n`
+        listStack.push({ type, indent })
+      }
+      html += `<li>${inlineMarkdownToHtml(escapeHtml(taskListMarker(listMatch[4])))}`
       continue
     }
 
-    // Ordered list: 1. item
-    const olMatch = trimmed.match(/^\d+\.\s+(.+)$/)
-    if (olMatch) {
-      closeBlockquote()
-      if (!inList || listType !== 'ol') {
-        closeList()
-        html += '<ol>\n'
-        inList = true
-        listType = 'ol'
-      }
-      html += `<li>${inlineMarkdownToHtml(escapeHtml(olMatch[1]))}</li>\n`
+    // An indented line under a list item continues that item.
+    if (listStack.length > 0 && indent > listStack[listStack.length - 1].indent) {
+      html += `<br>\n${inlineMarkdownToHtml(escapeHtml(trimmed))}`
       continue
     }
 
@@ -874,9 +914,9 @@ function pushLatexAndTextSegments(
     /(\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$(?![\d\s])[^$\n]+?\$(?!\d))/g
   // Same-length mask of inline code spans, so match positions still index into
   // `content`. A span never crosses a blank line.
-  const masked = content.replace(/(`+)(?:(?!\n[ \t]*\n)[\s\S])*?[^`]\1(?!`)/g, span =>
-    ' '.repeat(span.length)
-  )
+  const masked = content
+    .replace(/(`+)(?:(?!\n[ \t]*\n)[\s\S])*?[^`]\1(?!`)/g, span => ' '.repeat(span.length))
+    .replace(/\\\$/g, '  ') // an escaped dollar is a literal one
   let text = ''
   let lastIndex = 0
   let match: RegExpExecArray | null
