@@ -135,15 +135,16 @@ describe('ChatGPT parser regression: extractParts', () => {
 
 describe('ChatGPT parser regression: timestamp (*1000)', () => {
   it('should convert Unix seconds to correct date (not 1970)', () => {
-    // Jan 21, 2026 ~10:00 UTC in Unix seconds
+    // 2026-01-21 13:20:00 UTC in Unix seconds; read back in UTC so the
+    // assertion does not depend on the machine's time zone.
     const createTime = 1769001600 // seconds
     const result = parseTimestamp(createTime)
-    expect(result).toBeDefined()
+    expect(result).toBe(Date.UTC(2026, 0, 21, 13, 20))
 
     const date = new Date(result!)
-    expect(date.getFullYear()).toBe(2026)
-    expect(date.getMonth()).toBe(0) // January
-    expect(date.getDate()).toBe(21)
+    expect(date.getUTCFullYear()).toBe(2026)
+    expect(date.getUTCMonth()).toBe(0) // January
+    expect(date.getUTCDate()).toBe(21)
   })
 
   it('should NOT return Jan 1970 (the original bug)', () => {
@@ -169,15 +170,18 @@ describe('ChatGPT parser regression: timestamp (*1000)', () => {
   })
 
   it('should handle typical ChatGPT create_time range (2024-2026)', () => {
-    // 2024-06-01 00:00:00 UTC ≈ 1717200000 seconds
+    // The seconds are UTC instants; read them back in UTC so the assertion
+    // checks the *1000 conversion, not the machine's time zone.
+    // 2024-06-01 00:00:00 UTC = 1717200000 seconds
     const ts2024 = parseTimestamp(1717200000)
+    expect(ts2024).toBe(Date.UTC(2024, 5, 1))
     const d2024 = new Date(ts2024!)
-    expect(d2024.getFullYear()).toBe(2024)
-    expect(d2024.getMonth()).toBe(5) // June
+    expect(d2024.getUTCFullYear()).toBe(2024)
+    expect(d2024.getUTCMonth()).toBe(5) // June
 
-    // 2026-07-09 00:00:00 UTC ≈ 1783555200 seconds
+    // 2026-07-09 00:00:00 UTC = 1783555200 seconds
     const ts2026 = parseTimestamp(1783555200)
-    const d2026 = new Date(ts2026!)
-    expect(d2026.getFullYear()).toBe(2026)
+    expect(ts2026).toBe(Date.UTC(2026, 6, 9))
+    expect(new Date(ts2026!).getUTCFullYear()).toBe(2026)
   })
 })

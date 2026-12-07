@@ -248,9 +248,17 @@ describe('multilingual filename truncation', () => {
       title: '很长的标题'.repeat(60)
     }
     const name = generateFilename('{date}-{title}-{id}', conversation)
+    // {date} is the device-local calendar date of the earliest message, so
+    // derive it the same way instead of assuming a UTC-adjacent time zone.
+    const at = new Date(conversation.createdAt!)
+    const localDate = [
+      at.getFullYear(),
+      String(at.getMonth() + 1).padStart(2, '0'),
+      String(at.getDate()).padStart(2, '0')
+    ].join('-')
     expect(utf8ByteLength(name)).toBeLessThanOrEqual(200)
     expect(name.endsWith('-abcdef12')).toBe(true)
-    expect(name.startsWith('2026-01-02-很长的标题')).toBe(true)
+    expect(name.startsWith(`${localDate}-很长的标题`)).toBe(true)
     expect(name.isWellFormed()).toBe(true)
   })
 
