@@ -48,6 +48,10 @@ export const exportOptions = {
 
 /** Popup */
 export const popup = {
+  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
+    'Der Anbieter begrenzt Anfragen. Export pausiert; einige Minuten warten und dann „Fehlgeschlagene wiederholen“ verwenden.',
+  'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
+    'Mehrere Gespräche sind nacheinander fehlgeschlagen. Export pausiert; Anbieterseite prüfen und dann „Fehlgeschlagene wiederholen“ verwenden.',
   'AI Chat Exporter': 'KI-Chat-Exporter',
   'Open Settings': 'Einstellungen öffnen',
   'Toggle Theme': 'Darstellung wechseln',

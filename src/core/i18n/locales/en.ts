@@ -146,6 +146,10 @@ export const popup = {
   'Bulk export completed!': 'Bulk export completed!',
   'Bulk export completed with some failures.': 'Bulk export completed with some failures.',
   'Bulk export failed': 'Bulk export failed',
+  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
+    'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.',
+  'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
+    'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.',
   'No conversations selected': 'No conversations selected',
   selected: 'selected',
   'Stop Export': 'Stop Export',

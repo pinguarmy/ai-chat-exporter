@@ -116,6 +116,8 @@
 "",
 "",
 "",
+"Der Anbieter begrenzt Anfragen. Export pausiert; einige Minuten warten und dann „Fehlgeschlagene wiederholen“ verwenden.",
+"Mehrere Gespräche sind nacheinander fehlgeschlagen. Export pausiert; Anbieterseite prüfen und dann „Fehlgeschlagene wiederholen“ verwenden.",
 "",
 "ausgewählt",
 "",

@@ -237,3 +237,43 @@ it('preserves a download that cannot be cancelled and blocks duplicate work unti
   expect(record).toHaveBeenCalledTimes(1)
   expect(api.downloads.download).not.toHaveBeenCalled()
 })
+it('stops at the first provider throttle instead of failing every remaining conversation', async () => {
+  const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const { PROVIDER_RATE_LIMITED_ERROR } = await import('../../src/core/provider-rate-limit')
+  const items = ['a', 'b', 'c', 'd'].map(id => ({ ...item, id }))
+  const read = vi.fn(async () => ({ error: PROVIDER_RATE_LIMITED_ERROR }))
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  await startManualJob(items, DEFAULT_SETTINGS)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('interrupted'))
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(jobOf(MANUAL_JOB_KEY)).toMatchObject({
+    completedIds: [],
+    failed: [{ id: 'a', category: 'rate_limited' }]
+  })
+})
+it('stops after five consecutive non-content failures and keeps earlier exports', async () => {
+  const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(id => ({ ...item, id }))
+  const read = vi.fn(async (target: { id: string }) =>
+    target.id === 'a'
+      ? {
+          data: {
+            ...item,
+            id: 'a',
+            source: 'api' as const,
+            sourceCompleteness: 'verified' as const,
+            messages: [{ id: 'm', role: 'assistant' as const, content: 'answer' }]
+          }
+        }
+      : { error: 'Claude did not return a verifiably complete conversation.' }
+  )
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  await startManualJob(items, DEFAULT_SETTINGS)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('interrupted'))
+  expect(read).toHaveBeenCalledTimes(6)
+  expect(jobOf(MANUAL_JOB_KEY).completedIds).toEqual(['a'])
+})

@@ -10,6 +10,7 @@ import {
   reconcileFailedItems,
   type BulkFailedItem
 } from '../../../core/bulk-selection'
+import { shouldStopBulkRun } from '../../../core/provider-rate-limit'
 import { exportConversationFile } from '../../../platform/export-download'
 import { buildExportOptions } from '../../../core/export-options'
 import { isExportCancelledError } from '../../../core/export-cancel'
@@ -194,6 +195,8 @@ export function useBulkExport({
         let completed = 0
         let failed = 0
         let cancelled = false
+        let stoppedCategory: BulkFailedItem['category'] | null = null
+        let consecutiveFailures = 0
         for (let i = 0; i < eligibleConversations.length; i++) {
           if (controller.signal.aborted) {
             cancelled = true
@@ -235,6 +238,7 @@ export function useBulkExport({
 
             setBulkProgress(prev => ({ ...prev, completed: prev.completed + 1 }))
             completed++
+            consecutiveFailures = 0
             newlyCompletedIds.push(conv.id)
             setExportedConversationIds(previous =>
               previous.includes(conv.id) ? previous : [...previous, conv.id]
@@ -249,6 +253,15 @@ export function useBulkExport({
             newlyFailedItems.push({ id: convItem.id, category })
             setBulkProgress(prev => ({ ...prev, failed: prev.failed + 1 }))
             failed++
+            consecutiveFailures++
+            if (shouldStopBulkRun(category, consecutiveFailures)) {
+              // Stop adding provider pressure. Keep the untried items retryable
+              // through the normal retry flow instead of hammering the provider.
+              stoppedCategory = category
+              for (const rest of eligibleConversations.slice(i + 1))
+                newlyFailedItems.push({ id: rest.id, category })
+              break
+            }
             currentConversationFetch =
               nextConversationFetch ??
               (i + 1 < eligibleConversations.length
@@ -268,6 +281,17 @@ export function useBulkExport({
         if (cancelled) {
           setBulkProgress(prev => ({ ...prev, status: 'cancelled', current: '' }))
           setExportNotice(T('Export stopped. Completed files were kept.'))
+        } else if (stoppedCategory) {
+          setBulkProgress(prev => ({ ...prev, status: 'error', current: '' }))
+          setError(
+            stoppedCategory === 'rate_limited'
+              ? T(
+                  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.'
+                )
+              : T(
+                  'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.'
+                )
+          )
         } else if (completed === 0 && failed > 0) {
           setBulkProgress(prev => ({ ...prev, status: 'error' }))
           setError(T('Bulk export failed'))

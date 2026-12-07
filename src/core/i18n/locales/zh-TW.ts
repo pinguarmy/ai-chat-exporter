@@ -157,6 +157,10 @@ export const popup = {
   'Bulk export completed!': '批次匯出完成！',
   'Bulk export completed with some failures.': '批次匯出完成，但部分失敗。',
   'Bulk export failed': '批次匯出失敗',
+  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
+    '服務商正在限制請求。匯出已暫停；請等待幾分鐘後點選「重試失敗項目」。',
+  'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
+    '連續多個對話失敗。匯出已暫停；請檢查服務商頁面後點選「重試失敗項目」。',
   'No conversations selected': '未選擇任何對話',
   selected: '已選擇',
   'Stop Export': '停止匯出',

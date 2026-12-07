@@ -10,6 +10,7 @@ import { diagnoseExport } from '../core/export-archive'
 import { downloadBackgroundPayload, resolveDownloadedFilename } from './download-completion'
 import { isConversationExportable } from '../core/conversation-integrity'
 import { categorizeBulkError } from '../core/bulk-retry'
+import { shouldStopBulkRun } from '../core/provider-rate-limit'
 import { isExportCancelledError, throwIfExportCancelled } from '../core/export-cancel'
 import {
   MANUAL_JOB_KEY,
@@ -162,6 +163,7 @@ export async function stopManualJob(): Promise<void> {
 async function run(job: ManualExportJob, abort: AbortController): Promise<void> {
   const settings = job.settings
   const options: ExportOptions = { ...settings, format: 'markdown' }
+  let consecutiveFailures = 0
   for (const [index, item] of job.items.entries()) {
     if (job.completedIds.includes(item.id)) continue
     try {
@@ -173,7 +175,7 @@ async function run(job: ManualExportJob, abort: AbortController): Promise<void> 
       throwIfExportCancelled(abort.signal)
       const conversation = result.data
       if (!conversation || conversation.id !== item.id || !isConversationExportable(conversation))
-        throw new Error('Conversation verification failed')
+        throw new Error(result.error || 'Conversation verification failed')
       job.diagnosticCount =
         (job.diagnosticCount || 0) +
         diagnoseExport(conversation)
@@ -212,6 +214,7 @@ async function run(job: ManualExportJob, abort: AbortController): Promise<void> 
       })
       job.completedIds.push(item.id)
       job.activeDownload = undefined
+      consecutiveFailures = 0
       await save(job)
     } catch (error) {
       if (isExportCancelledError(error)) {
@@ -225,7 +228,15 @@ async function run(job: ManualExportJob, abort: AbortController): Promise<void> 
         await save(job)
         return
       }
-      job.failed.push({ id: item.id, category: categorizeBulkError(error) })
+      const category = categorizeBulkError(error)
+      job.failed.push({ id: item.id, category })
+      consecutiveFailures++
+      if (shouldStopBulkRun(category, consecutiveFailures)) {
+        // Stop adding provider pressure. Resume re-reads only unfinished items.
+        job.status = 'interrupted'
+        await save(job)
+        return
+      }
       await save(job)
     }
   }
