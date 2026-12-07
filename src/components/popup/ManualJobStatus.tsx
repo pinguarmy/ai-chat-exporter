@@ -3,9 +3,28 @@
  * and the failed-items list.
  */
 
+import { useEffect, useState } from 'react'
 import { t, type Locale } from '../../core/i18n'
 import type { ManualExportJob } from '../../platform/manual-export-job'
-import { getCategoryLabel, type Translate } from './popup-utils'
+import { getCategoryLabel, getPlatformLabel, type Translate } from './popup-utils'
+
+/** m:ss for a countdown; never negative. */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  const minutes = Math.floor(total / 60)
+  return `${minutes}:${String(total % 60).padStart(2, '0')}`
+}
+
+function useCountdown(target: number | undefined): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!target) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [target])
+  return target ? Math.max(0, target - now) : 0
+}
 
 interface ManualJobStatusProps {
   manualJob: ManualExportJob
@@ -26,6 +45,31 @@ export function ManualJobStatus({
   onResume,
   onRetryFailed
 }: ManualJobStatusProps) {
+  const remainingMs = useCountdown(manualJob.resumeAt)
+  const provider =
+    getPlatformLabel(manualJob.waitingPlatform ?? manualJob.items[0]?.platform ?? null) ||
+    T('Background export')
+  const waiting = manualJob.status === 'waiting'
+  const autoPause =
+    manualJob.status === 'interrupted' &&
+    manualJob.interruptReason === 'rate_limited' &&
+    manualJob.autoResumes === 1 &&
+    remainingMs > 0
+  const rateLimitNote =
+    waiting || autoPause
+      ? t(
+          '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.',
+          locale,
+          provider,
+          formatCountdown(remainingMs)
+        )
+      : manualJob.status === 'interrupted' && manualJob.interruptReason === 'rate_limited'
+        ? t(
+            '{0} is limiting requests. Resume remaining to continue. Completed files are kept.',
+            locale,
+            provider
+          )
+        : null
   return (
     <div className="manual-job-status" role="status">
       <div className="manual-job-summary">
@@ -39,15 +83,17 @@ export function ManualJobStatus({
           {T(
             manualJob.status === 'running'
               ? 'Running'
-              : manualJob.status === 'done'
-                ? 'Finished'
-                : manualJob.status === 'cancelled'
-                  ? 'Cancelled'
-                  : 'Interrupted'
+              : manualJob.status === 'waiting'
+                ? 'Waiting'
+                : manualJob.status === 'done'
+                  ? 'Finished'
+                  : manualJob.status === 'cancelled'
+                    ? 'Cancelled'
+                    : 'Interrupted'
           )}
         </span>
         <span className="manual-job-actions">
-          {manualJob.status === 'running' ? (
+          {manualJob.status === 'running' || waiting ? (
             <button type="button" className="link-btn" onClick={onStop}>
               {T('Stop Export')}
             </button>
@@ -73,9 +119,10 @@ export function ManualJobStatus({
           )}
         </span>
       </div>
+      {rateLimitNote && <div className="manual-job-note">{rateLimitNote}</div>}
       {/* Reuse the foreground bulk failed panel: titles come from the job's
           own items, ids/categories from manualJob.failed. */}
-      {manualJob.status !== 'running' && manualJob.failed.length > 0 && (
+      {manualJob.status !== 'running' && !waiting && manualJob.failed.length > 0 && (
         <div className="bulk-failed-list">
           <span className="section-label">{T('Failed items:')}</span>
           <div className="bulk-failed-items">

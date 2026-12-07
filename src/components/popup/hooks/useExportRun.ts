@@ -17,14 +17,15 @@ interface Options {
 
 export function useExportRun({ T, manualJob, setError }: Options) {
   const [localLoading, setLoading] = useState(false)
-  const loading = localLoading || manualJob?.status === 'running'
+  const manualActive = manualJob?.status === 'running' || manualJob?.status === 'waiting'
+  const loading = localLoading || manualActive
   const [stoppingExport, setStoppingExport] = useState(false)
   const activeExportControllerRef = useRef<AbortController | null>(null)
   const activeBackgroundFetchIdsRef = useRef(new Set<string>())
   const backgroundFetchSequenceRef = useRef(0)
 
   const stopActiveExport = () => {
-    if (manualJob?.status === 'running') {
+    if (manualActive) {
       void sendBackgroundMessage({ type: 'STOP_MANUAL_EXPORT' }).catch(() =>
         setError(T('Export failed'))
       )

@@ -9,6 +9,11 @@ export const exportOptions = {
   duplicate_message_ids: '중복 메시지 ID',
   tool_calls_without_observed_result: '결과가 확인되지 않은 도구 호출',
   'Failed: {0}': '실패: {0}',
+  Waiting: '대기 중',
+  '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.':
+    '{0}에서 요청을 제한하고 있습니다. {1} 후 자동으로 다시 시작합니다. 완료된 파일은 유지됩니다.',
+  '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
+    '{0}에서 요청을 제한하고 있습니다. 나머지를 다시 시작하여 계속할 수 있습니다. 완료된 파일은 유지됩니다.',
   'Conversation ID': '대화 ID',
   'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
     'PDF 또는 다른 이름으로 저장 시 페이지를 열어 두세요. 긴 작업에는 전체 작업 페이지를 사용하세요.',

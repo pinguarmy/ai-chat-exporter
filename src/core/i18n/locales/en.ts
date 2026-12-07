@@ -17,6 +17,11 @@ export const exportOptions = {
   Finished: 'Finished',
   Running: 'Running',
   'Background export': 'Background export',
+  Waiting: 'Waiting',
+  '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.':
+    '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.',
+  '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
+    '{0} is limiting requests. Resume remaining to continue. Completed files are kept.',
   'Redacts common credentials. Review private content before sharing.':
     'Automatically redacts common passwords, keys, and tokens before packaging. Review private content before sharing.',
   'Create share copy': 'Create shareable redacted copy',

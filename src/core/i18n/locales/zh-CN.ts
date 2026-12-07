@@ -9,6 +9,11 @@ export const exportOptions = {
   duplicate_message_ids: '重复消息 ID',
   tool_calls_without_observed_result: '未观察到对应结果的工具调用',
   'Failed: {0}': '失败 {0}',
+  Waiting: '等待中',
+  '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.':
+    '{0} 正在限制请求。将在 {1} 后自动继续。已完成的文件会保留。',
+  '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
+    '{0} 正在限制请求。可点击“继续剩余”继续。已完成的文件会保留。',
   'Conversation ID': '会话 ID',
   'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
     'PDF 或另存为导出需要保持页面打开，长任务请使用完整工作页。',

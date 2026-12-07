@@ -9,6 +9,11 @@ export const exportOptions = {
   duplicate_message_ids: 'Doppelte Nachrichten-IDs',
   tool_calls_without_observed_result: 'Werkzeugaufrufe ohne beobachtetes Ergebnis',
   'Failed: {0}': 'Fehlgeschlagen: {0}',
+  Waiting: 'Wartet',
+  '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.':
+    '{0} begrenzt die Anfragen. Wird automatisch in {1} fortgesetzt. Fertige Dateien bleiben erhalten.',
+  '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
+    '{0} begrenzt die Anfragen. Mit „Verbleibende fortsetzen“ geht es weiter. Fertige Dateien bleiben erhalten.',
   'Conversation ID': 'Gesprächs-ID',
   'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
     'Für PDF oder Speichern unter diese Seite offen lassen. Für lange Vorgänge den Arbeitsbereich verwenden.',

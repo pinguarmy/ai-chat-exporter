@@ -9,6 +9,11 @@ export const exportOptions = {
   duplicate_message_ids: '重複メッセージ ID',
   tool_calls_without_observed_result: '結果が確認できないツール呼び出し',
   'Failed: {0}': '失敗: {0}',
+  Waiting: '待機中',
+  '{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.':
+    '{0} がリクエストを制限しています。{1} 後に自動的に再開します。完了したファイルは保持されます。',
+  '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
+    '{0} がリクエストを制限しています。「残りを再開」で続行できます。完了したファイルは保持されます。',
   'Conversation ID': '会話 ID',
   'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
     'PDF や名前を付けて保存ではページを開いたままにしてください。長い処理には作業ページを使用してください。',

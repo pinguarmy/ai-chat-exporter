@@ -15,6 +15,9 @@ export const KEYS: readonly string[] = [
   "Finished",
   "Running",
   "Background export",
+  "Waiting",
+  "{0} is limiting requests. Resuming automatically in {1}. Completed files are kept.",
+  "{0} is limiting requests. Resume remaining to continue. Completed files are kept.",
   "Redacts common credentials. Review private content before sharing.",
   "Create share copy",
   "Tool arguments and results may contain private data. Only provider-exposed events are available.",
@@ -567,6 +570,9 @@ export const KEYS: readonly string[] = [
 
 /** English copy by key index; '' means the copy equals the key. */
 export const VALUES: readonly string[] = [
+  "",
+  "",
+  "",
   "",
   "",
   "",
