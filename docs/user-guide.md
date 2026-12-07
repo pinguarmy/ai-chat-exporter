@@ -206,6 +206,17 @@ rather than failed, finished files are kept, and unfinished chats are retried
 in the next window. **Trigger Run Now** ignores these limits. See
 [GUIDE.md](../GUIDE.md) for the exact rules.
 
+**Rate limits.** If a provider starts throttling, scheduled runs slow down on
+their own and wait out short throttles (honouring the provider's own wait time)
+before retrying the same chat. Your **Request Rate Limit Delay** is the minimum
+gap and is never shortened. When the provider needs longer, that provider is
+paused and the platform list shows "Rate limited. Resumes automatically after
+HH:MM". The extension then picks up where it left off at that time without
+marking any chat as failed; the other providers keep running. Repeated
+throttling makes the pause longer, and a clean run resets it. A throttled
+provider is not re-checked in the meantime, even if checks happen every minute.
+**Trigger Run Now** ignores the pause if you want to try anyway.
+
 **Overwrite same-name scheduled files** is a separate, per-provider opt-in;
 it is off by default. When enabled, scheduled downloads request replacement
 only at the same full download path rather than numbered duplicates. Manual

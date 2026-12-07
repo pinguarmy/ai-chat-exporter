@@ -227,6 +227,18 @@ Provider requests are paced/bounded, run state is persisted, completed exports a
 
 Archive-once and repeat use provider list metadata to decide whether to advance the existing last-run checkpoint after an export attempt.
 
+#### Adaptive pacing and provider cooldown
+
+Scheduled detail reads go through `AdaptiveThrottle` (`src/core/adaptive-throttle.ts`) instead of a fixed delay. The base spacing is `max(Request Rate Limit Delay, BASE_REQUEST_INTERVAL_MS[provider])`, so the user's setting is a floor. The throttle serializes read starts, which keeps **Max concurrent conversations** overlap semantics: slow reads overlap, starts stay spaced. Spacing doubles after a throttle, relaxes after steady success, and a provider `Retry-After` is honoured.
+
+- A throttled read (`readRateLimit` on the response: `meta.rateLimited`, optional `meta.retryAfterMs`) **never triggers the page fallback**. `resolveScheduledConversation` returns `rate_limited` directly with the `retryAfterMs`, because opening a whole provider page adds load when the provider is pushing back.
+- A short throttle is waited out inside the run (`SCHEDULED_THROTTLE_LIMITS`: single wait at most 5 minutes, 4 consecutive throttles, 20 minutes of waiting in total) and the same conversation is retried. The retry reuses its run-budget claim and records no failure. A wait that would end at or after the automatic-run deadline is not taken: the window never leaks past its end.
+- A longer throttle stops new reads for that provider only. Remaining conversations are untried, not failed, and stay eligible.
+- The run then persists a per-provider **cooldown** (`scheduledExport-rateLimit-<platform>` = `{ until, streak }`, numbers only). The due scan in `scheduled-export.ts` skips that provider until `until`, so the one-minute window wake-ups cannot hammer it. `lastRun` is not advanced, not even repeat mode's attempt cadence, so the provider retries as soon as the cooldown ends instead of waiting a full interval. A throttled list fetch (including a list cut short by a throttle, which is never exported from) gets the same treatment.
+- The cooldown is the longest of Retry-After, the in-run back-off and a streak step (2, 5, 10, 20, 40, 60 minutes). Each consecutive throttled run lengthens it; a run that reads without being throttled clears the record. A missing or malformed record means no cooldown, so older installs need no migration.
+- **Run now** ignores the cooldown (explicit user action), and a success then clears it. Recent-ChatGPT mode keeps its own `retryAfterUntil` (which still applies even to Run now); Options shows the later of the two.
+- Options shows "Rate limited. Resumes automatically after HH:MM" under the provider and the next-run estimate is never earlier than the cooldown.
+
 #### Optional days and hours for automatic runs
 
 Optional global **Automatic export days & hours** restricts all automatic runs while preserving each platform's frequency. Both restrictions are off by default, including migrated settings. Select any weekdays, or use **Weekdays (Mon-Fri)**; public holidays are not excluded. Times use the device's current local time zone, shown in Settings, not a fixed UTC offset.

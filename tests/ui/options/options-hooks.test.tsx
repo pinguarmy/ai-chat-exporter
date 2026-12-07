@@ -65,6 +65,27 @@ describe('useScheduledExportStatus', () => {
     )
   })
 
+  it('exposes each provider cooldown and pushes the next run past it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW })
+    const schedule = enabledSchedule()
+    schedule.platforms.claude = { ...schedule.platforms.claude, enabled: true, frequency: 'hourly' }
+    stored = {
+      'scheduledExport-lastRun-chatgpt': NOW - 2 * 60 * 60_000,
+      'scheduledExport-lastRun-claude': NOW - 2 * 60 * 60_000,
+      'scheduledExport-rateLimit-claude': { until: NOW + 25 * 60_000, streak: 2 },
+      // An expired or malformed record is not a cooldown.
+      'scheduledExport-rateLimit-chatgpt': { until: NOW - 1000, streak: 1 },
+      'scheduledExport-rateLimit-gemini': { until: 'soon' }
+    }
+
+    const { result } = renderHook(() => useScheduledExportStatus(schedule))
+
+    await waitFor(() => expect(result.current.nextRunAt.claude).toBeDefined())
+    expect(result.current.rateLimitedUntil).toEqual({ claude: NOW + 25 * 60_000 })
+    expect(result.current.nextRunAt.claude).toBe(NOW + 25 * 60_000)
+    expect(result.current.nextRunAt.chatgpt).toBe(NOW)
+  })
+
   it('reports no next runs while the schedule is disabled and polls every 5s', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW })
     const schedule = { ...enabledSchedule(), enabled: false }
