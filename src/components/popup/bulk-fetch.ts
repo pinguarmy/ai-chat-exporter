@@ -6,6 +6,7 @@
 import type { MutableRefObject } from 'react'
 import { hasUsableConversation } from '../../core/bulk-conversation'
 import { throwIfExportCancelled } from '../../core/export-cancel'
+import { ProviderRateLimitError, readRateLimit } from '../../core/provider-rate-limit'
 import type { Conversation, ConversationListItem } from '../../core/types'
 import { sendBackgroundMessage } from '../../platform/background-messages'
 
@@ -25,6 +26,7 @@ export function createConversationFetcher({
   return async (convItem: ConversationListItem): Promise<Conversation> => {
     throwIfExportCancelled(signal)
     let directError: string | null
+    let directRateLimit: ReturnType<typeof readRateLimit>
     try {
       const response = await chrome.tabs.sendMessage(tabId, {
         type: 'FETCH_CONVERSATION_DETAIL',
@@ -34,9 +36,15 @@ export function createConversationFetcher({
         return response.data as Conversation
       }
       directError = typeof response?.error === 'string' ? response.error : null
+      directRateLimit = readRateLimit(response)
     } catch (error) {
       directError = error instanceof Error ? error.message : null
+      directRateLimit = readRateLimit(error)
     }
+
+    // A throttled direct read must never open the background-tab fallback: that
+    // adds provider load. Let the bulk loop back off and retry this item.
+    if (directRateLimit.rateLimited) throw new ProviderRateLimitError(directRateLimit.retryAfterMs)
 
     // Claude's page uses the same authoritative API path and its live DOM
     // is virtualized, so opening another tab cannot safely recover detail.
@@ -58,6 +66,9 @@ export function createConversationFetcher({
         data: { item: convItem, requestId }
       })
       throwIfExportCancelled(signal)
+      const backgroundRateLimit = readRateLimit(backgroundResponse)
+      if (backgroundRateLimit.rateLimited)
+        throw new ProviderRateLimitError(backgroundRateLimit.retryAfterMs)
       if (
         hasUsableConversation(
           backgroundResponse?.data as Conversation | null | undefined,
