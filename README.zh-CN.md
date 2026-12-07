@@ -26,7 +26,7 @@
 
 ## 安装
 
-最新版本：**v1.6.0**。安装包见 [GitHub Releases](https://github.com/pinguarmy/ai-chat-exporter/releases)，改动见[更新说明](docs/releases/1.6.0.md)。商店审核通常比 GitHub 慢，几天内商店里可能还是上一个版本。
+最新版本：**v1.7.0**。安装包见 [GitHub Releases](https://github.com/pinguarmy/ai-chat-exporter/releases)，改动见[更新说明](docs/releases/1.7.0.md)。商店审核通常比 GitHub 慢，几天内商店里可能还是上一个版本。
 
 | 浏览器 | 获取方式 |
 | --- | --- |

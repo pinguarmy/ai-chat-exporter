@@ -123,6 +123,8 @@ gh run list --workflow release.yml --limit 3
 
 Chrome上传`SUCCESS`后若提审返回HTTP400，要求在新版开发者后台填写mandatory privacy information，这不是OAuth失效，也不需要重配Google Cloud。新增可选权限同样需要用途说明，1.5.0实际缺项是`unlimitedStorage`，填写范本见[商店检查表](checklists/CHROME_STORE_CHECKLIST.md)。声明通常只在权限/数据用途改变或商店新增要求时更新，不是每个版本重填。当前公开API没有隐私声明写接口，不得试图用上传重试或跳过审核绕过。在该扩展Privacy practices页按实际行为补齐并保存后，用`npm run publish:cws -- --submit-only`通过API提交已有草稿。脚本先确认草稿版本与当前package.json一致，不上传包；不要重建同版本tag或用空泛的“不收集数据”绕过声明。[1.5.0 发布记录](releases/1.5.0-status.md)保留了该部分失败和恢复结果。
 
+Firefox身份验证通过、上传却返回`Please read and accept our Firefox Add-on Distribution Agreement…`时，是AMO要求账号所有者接受最新的分发协议和审核政策，不是API密钥失效。由账号所有者登录AMO，在开发者API密钥页面接受协议；接受协议本身不需要重新生成密钥，若页面要求重新生成，须同步更新本地配置和GitHub Secrets。这时上传在拿到UUID前就被拒绝，AMO不会创建该版本；按第5节取已发布Release的原始包，只执行`npm run publish:firefox`。[1.7.0 发布记录](releases/1.7.0-status.md)保留了这次结果。
+
 更新说明的去向也要分别确认：
 
 - GitHub：自动读取 `docs/releases/<版本>.md` 作为 Release 正文。
