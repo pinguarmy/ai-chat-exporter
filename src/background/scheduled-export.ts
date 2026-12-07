@@ -21,11 +21,15 @@ import { reconcilePendingDownloads } from '../platform/pending-downloads'
 import {
   ALL_PLATFORMS,
   ScheduledRunBudget,
-  isDueForSchedule,
   isExportCancelledError,
   runWithConcurrency,
   throwIfExportCancelled
 } from '../core/scheduled-export'
+import {
+  canStartScheduledWork,
+  getAutomaticRunDeadline,
+  isDueForWindowedSchedule
+} from '../core/scheduled-window'
 import {
   RECENT_CHATGPT_SCHEDULE_KEY,
   type RecentChatGptScheduleState
@@ -143,6 +147,8 @@ async function checkAndRunScheduledExports(
   }
 
   const now = Date.now()
+  // Automatic runs honor the optional days/hours restriction; Run now never does.
+  if (!canStartScheduledWork(config, now, force)) return
   const duePlatforms: ExportablePlatform[] = []
   for (const platform of ALL_PLATFORMS) {
     const platformConfig = config.platforms[platform]
@@ -153,7 +159,10 @@ async function checkAndRunScheduledExports(
       const state = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
       if (now < (state?.retryAfterUntil ?? 0)) continue
       if (platformConfig.recentChangedOnly) {
-        if (!force && isDueForSchedule(platformConfig, state?.lastAttemptAt ?? 0, now)) {
+        if (
+          !force &&
+          isDueForWindowedSchedule(platformConfig, state?.lastAttemptAt ?? 0, now, config)
+        ) {
           duePlatforms.push(platform)
         }
         continue
@@ -164,7 +173,7 @@ async function checkAndRunScheduledExports(
     const result = await chrome.storage.local.get(lastRunKey)
     const lastRun = (result[lastRunKey] as number) || 0
 
-    if (force || isDueForSchedule(platformConfig, lastRun, now)) {
+    if (force || isDueForWindowedSchedule(platformConfig, lastRun, now, config)) {
       duePlatforms.push(platform)
     }
   }
@@ -185,6 +194,7 @@ async function checkAndRunScheduledExports(
     recentChatGpt: currentStatus?.recentChatGpt,
     activePlatforms: [],
     lastRunCancelled: false,
+    lastRunWindowClosed: false,
     stopRequested: false
   })
   await reporter.persist()
@@ -197,10 +207,27 @@ async function checkAndRunScheduledExports(
         return
       }
 
+      // A queued provider can start long after the first one: it needs its own
+      // window check, start time and deadline.
+      const platformStartedAt = config.dailyWindow != null ? Date.now() : now
+      if (!canStartScheduledWork(config, Date.now(), force)) {
+        reporter.status.lastRunWindowClosed = true
+        return
+      }
+      const runDeadline = getAutomaticRunDeadline(config, Date.now(), force)
+
       reporter.markProviderActive(platform)
       try {
         if (platform === 'chatgpt' && config.platforms.chatgpt.recentChangedOnly) {
-          await runRecentChatGptExport(now, config, budget, reporter, signal, runId)
+          await runRecentChatGptExport(
+            platformStartedAt,
+            config,
+            budget,
+            reporter,
+            signal,
+            runId,
+            runDeadline
+          )
           return
         }
         const runResult = await runScheduledExportForPlatform(
@@ -209,8 +236,15 @@ async function checkAndRunScheduledExports(
           budget,
           reporter,
           signal,
-          runId
+          runId,
+          runDeadline
         )
+        if (runResult.pausedReason === 'windowClosed') {
+          // Paused by the allowed window, not failed: no checkpoint of any kind
+          // (the repeat-mode attempt cadence below must not consume this slot).
+          reporter.status.lastRunWindowClosed = true
+          return
+        }
         // Repeat mode honors cadence after an actual attempt, even on failure,
         // so retries cannot download the same successful prefix every wake-up.
         // Archive-once retains its existing retry policy; diagnostics stay separate.
@@ -218,7 +252,9 @@ async function checkAndRunScheduledExports(
           !config.platforms[platform].skipAlreadyExported && runResult.attempted > 0
         if ((runResult.succeeded || repeatAttempted) && !runResult.cancelled && !signal?.aborted) {
           try {
-            await chrome.storage.local.set({ [`scheduledExport-lastRun-${platform}`]: now })
+            await chrome.storage.local.set({
+              [`scheduledExport-lastRun-${platform}`]: platformStartedAt
+            })
           } catch {
             // A checkpoint failure must not leave the visible task stuck in
             // “running”. The dedup index still prevents duplicate files, and

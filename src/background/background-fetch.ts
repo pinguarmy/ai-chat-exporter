@@ -5,6 +5,7 @@
 import type { BackgroundConversationDetailRequest } from '../platform/background-messages'
 import type { Conversation, ConversationListItem, ExportablePlatform } from '../core/types'
 import { hasUsableConversation } from '../core/bulk-conversation'
+import type { RunDeadline } from '../core/run-deadline'
 import { delay, isExportCancelledError, throwIfExportCancelled } from '../core/scheduled-export'
 import {
   registerScheduledRunTab,
@@ -53,8 +54,12 @@ export async function handleFetchConversationDetailInBackgroundTab(
   item: ConversationListItem,
   signal?: AbortSignal,
   scheduledRunId?: string,
-  onManualTab?: (id?: number) => Promise<void>
-): Promise<{ data?: Conversation; error?: string }> {
+  onManualTab?: (id?: number) => Promise<void>,
+  /** Automatic scheduled runs only: no tab or provider read may start at/after this instant. */
+  runDeadline?: RunDeadline
+): Promise<{ data?: Conversation; error?: string; meta?: { windowClosed?: boolean } }> {
+  const windowClosed = () => (runDeadline ? Date.now() >= runDeadline.notAfter : false)
+  const paused = { meta: { windowClosed: true } }
   if (!item?.url || !item?.id) {
     return { error: 'Conversation URL is unavailable' }
   }
@@ -65,6 +70,7 @@ export async function handleFetchConversationDetailInBackgroundTab(
   let tabId: number | null = null
   try {
     throwIfExportCancelled(signal)
+    if (windowClosed()) return paused
     const tab = await chrome.tabs.create({ url: item.url, active: false })
     tabId = tab.id ?? null
     if (!tabId) return { error: 'Failed to open the selected conversation' }
@@ -77,8 +83,13 @@ export async function handleFetchConversationDetailInBackgroundTab(
     const deadline = Date.now() + 20000
     while (Date.now() < deadline) {
       throwIfExportCancelled(signal)
+      if (windowClosed()) return paused
       try {
-        const response = await chrome.tabs.sendMessage(tabId, { type: 'PARSE_CONVERSATION' })
+        const response = await chrome.tabs.sendMessage(tabId, {
+          type: 'PARSE_CONVERSATION',
+          ...(runDeadline ? { data: { deadline: runDeadline } } : {})
+        })
+        if (response?.meta?.windowClosed === true) return paused
         const conversation = response?.data as Conversation | null | undefined
         if (hasUsableConversation(conversation, item.id)) {
           return { data: conversation }

@@ -30,6 +30,7 @@ import {
   throwIfExportCancelled
 } from '../core/scheduled-export'
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import type { RunDeadline } from '../core/run-deadline'
 import {
   registerScheduledRunDownload,
   registerScheduledRunTab,
@@ -48,7 +49,8 @@ import {
   recordScheduledRateLimit,
   resolveScheduledConversation,
   scheduledFilenameConversation,
-  type ScheduledConversationFetchResult
+  type ScheduledConversationFetchResult,
+  type ScheduledPauseReason
 } from './scheduled-policy'
 import { getResolvedExtensionSettings } from './scheduled-settings'
 import type { ScheduledStatusReporter } from './scheduled-status'
@@ -66,6 +68,12 @@ export interface ScheduledExportRunResult {
   cancelled?: boolean
   /** A provider told us to slow down; queued items remain eligible for retry. */
   rateLimited?: boolean
+  /**
+   * The allowed days/hours window closed mid-run. This is NOT a provider
+   * failure: it never advances the checkpoint (not even repeat mode's
+   * attempt-based cadence), because the unfinished work must stay eligible.
+   */
+  pausedReason?: ScheduledPauseReason
 }
 
 export async function runScheduledExportForPlatform(
@@ -74,7 +82,13 @@ export async function runScheduledExportForPlatform(
   budget: ScheduledRunBudget,
   reporter: ScheduledStatusReporter,
   signal?: AbortSignal,
-  runId?: string
+  runId?: string,
+  /**
+   * Automatic runs only (absent for Run now): no new tab or provider request
+   * may start at or after `notAfter`. Sent to the content scripts too, which
+   * check it before every HTTP request, including pagination and retries.
+   */
+  runDeadline?: RunDeadline
 ): Promise<ScheduledExportRunResult> {
   let tabId: number | null = null
   let exported = 0
@@ -83,6 +97,20 @@ export async function runScheduledExportForPlatform(
   const status = reporter.status
   let authenticationFailureRecorded = false
   const outputTasks: Promise<void>[] = []
+  let windowPaused = false
+  // Checked immediately before each new tab, provider message and download.
+  const windowOpen = (): boolean => {
+    if (!runDeadline || Date.now() < runDeadline.notAfter) return true
+    windowPaused = true
+    status.lastRunWindowClosed = true
+    return false
+  }
+  const pausedResult = (): ScheduledExportRunResult => ({
+    attempted,
+    processed: exported + failed,
+    succeeded: false,
+    pausedReason: 'windowClosed'
+  })
 
   const recordFailure = (reason: ScheduledExportFailureReason) => {
     failed += 1
@@ -97,6 +125,7 @@ export async function runScheduledExportForPlatform(
     // If storage is unavailable, this resolves to the documented defaults.
     const settings = await getResolvedExtensionSettings()
 
+    if (!windowOpen()) return pausedResult()
     // 1. Open a tab to the platform
     const tab = await chrome.tabs.create({
       url: PLATFORM_URLS[platform],
@@ -127,8 +156,25 @@ export async function runScheduledExportForPlatform(
 
     // 4. Fetch conversation list
     throwIfExportCancelled(signal)
-    const listResponse = await fetchScheduledConversationList(tabId, signal)
+    if (!windowOpen()) return pausedResult()
+    const listResponse = await fetchScheduledConversationList(
+      tabId,
+      signal,
+      undefined,
+      undefined,
+      undefined,
+      runDeadline
+    )
     throwIfExportCancelled(signal)
+    // A paused list is incomplete by definition: never export from it (the
+    // content script's sidebar fallback is not evidence of anything) and never
+    // let it advance the checkpoint.
+    if (listResponse?.meta?.windowClosed === true) {
+      windowPaused = true
+      status.lastRunWindowClosed = true
+      void reporter.persist()
+      return pausedResult()
+    }
 
     if (isProviderRateLimitError(listResponse?.error)) {
       reporter.markPlatformStatus(platform, 'rate_limited')
@@ -193,6 +239,8 @@ export async function runScheduledExportForPlatform(
       convItem: ConversationListItem,
       conversation: Conversation
     ): Promise<void> => {
+      // Local work, but still new work: queued output waits for the next window.
+      if (!windowOpen()) return
       let prepared: { markdown: string; filename: string }
       try {
         // Scheduled PDF export is deliberately unsupported: the MV3 worker
@@ -225,6 +273,7 @@ export async function runScheduledExportForPlatform(
       }
 
       let downloadId: number | null = null
+      if (!windowOpen()) return
       try {
         try {
           await downloadBackgroundPayload(
@@ -288,11 +337,12 @@ export async function runScheduledExportForPlatform(
       toExport,
       platformConfig.maxConcurrentConversations,
       async convItem => {
-        if (rateLimited) return
+        if (rateLimited || !windowOpen()) return
         await requestPacer.waitForTurn(signal)
         // An earlier concurrent request may have reported a limit while this
         // worker waited for its paced turn. Do not add more provider traffic.
-        if (rateLimited) return
+        // The pacer can also wait past the closing minute.
+        if (rateLimited || !windowOpen()) return
         throwIfExportCancelled(signal)
         // A shared claim counts a request only when it is about to start,
         // preserving the total-run ceiling across parallel providers.
@@ -302,15 +352,35 @@ export async function runScheduledExportForPlatform(
         const resolution = await resolveScheduledConversation(
           convItem,
           async () => {
+            // The paced wait and any earlier await may have crossed the close.
+            if (!windowOpen()) return { meta: { windowClosed: true } }
             const response = await chrome.tabs.sendMessage(tabId!, {
               type: 'FETCH_CONVERSATION_DETAIL',
-              data: { id: convItem.id, title: convItem.title }
+              data: {
+                id: convItem.id,
+                title: convItem.title,
+                ...(runDeadline ? { deadline: runDeadline } : {})
+              }
             })
             return response as ScheduledConversationFetchResult
           },
-          item => handleFetchConversationDetailInBackgroundTab(item, signal, runId),
+          item =>
+            handleFetchConversationDetailInBackgroundTab(
+              item,
+              signal,
+              runId,
+              undefined,
+              runDeadline
+            ),
           signal
         )
+
+        if (resolution.pausedReason === 'windowClosed') {
+          windowPaused = true
+          status.lastRunWindowClosed = true
+          void reporter.persist()
+          return
+        }
 
         if (resolution.directFailureReason === 'rate_limited') {
           rateLimited = true
@@ -341,6 +411,10 @@ export async function runScheduledExportForPlatform(
     )
 
     await Promise.allSettled(outputTasks)
+
+    // A window that closed (even after the last request) leaves the run
+    // paused: skipped queue entries were never attempted or counted.
+    if (windowPaused) return pausedResult()
 
     return {
       attempted,

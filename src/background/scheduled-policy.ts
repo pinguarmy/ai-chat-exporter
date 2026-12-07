@@ -22,6 +22,7 @@ import {
 } from '../core/scheduled-export'
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
 import { prepareShareCopy } from '../core/share-copy'
+import type { RunDeadline } from '../core/run-deadline'
 
 /**
  * Build the same Markdown export policy used by interactive exports.
@@ -81,7 +82,12 @@ function stableHash(text: string, seed: number): string {
 export type ScheduledConversationFetchResult = {
   data?: Conversation | null
   error?: string
+  /** `windowClosed`: the allowed-hours deadline passed before a provider request started. */
+  meta?: { windowClosed?: boolean; [key: string]: unknown }
 }
+
+/** Why a run stopped without being a provider failure. */
+export type ScheduledPauseReason = 'windowClosed'
 
 export interface ScheduledConversationResolution {
   conversation: Conversation | null
@@ -91,6 +97,11 @@ export interface ScheduledConversationResolution {
   fallbackRecovered: boolean
   /** Final failure category when neither direct detail nor page fallback is usable. */
   failureReason?: ScheduledExportFailureReason
+  /**
+   * The allowed window closed before the detail could be read. Not a failure:
+   * no failure is recorded and the conversation stays eligible next time.
+   */
+  pausedReason?: ScheduledPauseReason
 }
 
 /**
@@ -114,6 +125,13 @@ export async function resolveScheduledConversation(
     if (isExportCancelledError(error)) throw error
     directResult = { error: 'detail request failed' }
   }
+
+  const paused = (): ScheduledConversationResolution => ({
+    conversation: null,
+    fallbackRecovered: false,
+    pausedReason: 'windowClosed'
+  })
+  if (directResult.meta?.windowClosed === true) return paused()
 
   const directConversation = directResult.data ?? null
   if (hasUsableConversation(directConversation, item.id)) {
@@ -146,6 +164,7 @@ export async function resolveScheduledConversation(
     if (isExportCancelledError(error)) throw error
     fallbackResult = { error: 'page fallback failed' }
   }
+  if (fallbackResult.meta?.windowClosed === true) return paused()
 
   const fallbackConversation = fallbackResult.data ?? null
   if (hasUsableConversation(fallbackConversation, item.id)) {
@@ -221,7 +240,7 @@ export function classifyScheduledDownloadFailure(error: unknown): ScheduledExpor
 export interface ScheduledListResponse {
   data?: ConversationListItem[]
   error?: string
-  meta?: { authRequired?: boolean; [key: string]: unknown }
+  meta?: { authRequired?: boolean; windowClosed?: boolean; [key: string]: unknown }
 }
 
 export async function fetchScheduledConversationList(
@@ -232,13 +251,25 @@ export async function fetchScheduledConversationList(
   sendMessage: (tabId: number, message: unknown) => Promise<ScheduledListResponse | undefined> = (
     id,
     message
-  ) => chrome.tabs.sendMessage(id, message)
+  ) => chrome.tabs.sendMessage(id, message),
+  /**
+   * Automatic runs: checked before every attempt (including retries) and sent to
+   * the content script, which checks it before every provider request. A closed
+   * window answers `meta.windowClosed` instead of an empty/partial list.
+   */
+  runDeadline?: RunDeadline
 ): Promise<ScheduledListResponse | undefined> {
   let lastResponse: ScheduledListResponse | undefined
   for (let attempt = 0; attempt < attempts; attempt++) {
     throwIfExportCancelled(signal)
+    if (runDeadline && Date.now() >= runDeadline.notAfter) {
+      return { meta: { windowClosed: true, complete: false } }
+    }
     try {
-      lastResponse = await sendMessage(tabId, { type: 'FETCH_ALL_CONVERSATIONS' })
+      lastResponse = await sendMessage(tabId, {
+        type: 'FETCH_ALL_CONVERSATIONS',
+        ...(runDeadline ? { data: { deadline: runDeadline } } : {})
+      })
     } catch (error) {
       if (isExportCancelledError(error)) throw error
       lastResponse = undefined
@@ -247,6 +278,7 @@ export async function fetchScheduledConversationList(
     const settled =
       lastResponse?.error ||
       lastResponse?.meta?.authRequired ||
+      lastResponse?.meta?.windowClosed ||
       (Array.isArray(lastResponse?.data) && lastResponse.data.length > 0)
     if (settled) return lastResponse
 

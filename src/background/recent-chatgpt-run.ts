@@ -24,6 +24,7 @@ import {
   isLikelyProviderLoginUrl,
   throwIfExportCancelled
 } from '../core/scheduled-export'
+import type { RunDeadline } from '../core/run-deadline'
 import type {
   Conversation,
   ScheduledExportFailureReason,
@@ -70,7 +71,7 @@ async function readActiveRecentSettings() {
 interface RecentResponse<T> {
   data?: T
   error?: string
-  meta?: { restriction?: RecentChatGptRestriction }
+  meta?: { restriction?: RecentChatGptRestriction; windowClosed?: boolean }
 }
 
 /** One due slot, one list page and serial staging within the configured cap. */
@@ -80,9 +81,18 @@ export async function runRecentChatGptExport(
   budget: ScheduledRunBudget,
   reporter: ScheduledStatusReporter,
   signal?: AbortSignal,
-  runId?: string
+  runId?: string,
+  /** Automatic runs only: no tab, provider request or staged download may start at/after this. */
+  runDeadline?: RunDeadline
 ): Promise<void> {
   const { status } = reporter
+  // Not a failure: stop starting work. The slot is still the one this attempt
+  // consumed when it began (recent mode is attempt-based by design).
+  const windowOpen = (): boolean => {
+    if (!runDeadline || Date.now() < runDeadline.notAfter) return true
+    status.lastRunWindowClosed = true
+    return false
+  }
   status.recentChatGpt = { checkedAt: runStartedAt, pending: 0, unknownVersions: 0, upToDate: 0 }
   let tabId: number | undefined
   const scheduleState: RecentChatGptScheduleState = { lastAttemptAt: runStartedAt }
@@ -122,10 +132,13 @@ export async function runRecentChatGptExport(
       }
     >(['settings', RECENT_CHATGPT_SCHEDULE_KEY])
     if (!activeRecentSettings(stored.settings)) return
+    // Checked before the slot is consumed, so a closed window leaves it unused.
+    if (!windowOpen()) return
     const previous = stored[RECENT_CHATGPT_SCHEDULE_KEY]
     if (previous?.deferred) scheduleState.deferred = previous.deferred
     await persistSchedule()
     throwIfExportCancelled(signal)
+    if (!windowOpen()) return
     const tab = await chrome.tabs.create({ url: PLATFORM_URLS.chatgpt, active: false })
     tabId = tab.id
     if (tabId === undefined) throw new Error('Could not open the ChatGPT tab')
@@ -139,10 +152,18 @@ export async function runRecentChatGptExport(
     await waitForContentScript(tabId, 'chatgpt', 10_000, signal)
     throwIfExportCancelled(signal)
 
+    if (!windowOpen()) return
     const list: RecentResponse<RecentChatGptPage> | undefined = await chrome.tabs.sendMessage(
       tabId,
-      { type: 'FETCH_RECENT_CHATGPT_PAGE' }
+      {
+        type: 'FETCH_RECENT_CHATGPT_PAGE',
+        ...(runDeadline ? { data: { deadline: runDeadline } } : {})
+      }
     )
+    if (list?.meta?.windowClosed === true) {
+      status.lastRunWindowClosed = true
+      return
+    }
     if (await stopOnRestriction(list?.meta?.restriction)) return
     throwIfExportCancelled(signal)
     if (list?.error || !Array.isArray(list?.data?.items)) {
@@ -204,6 +225,7 @@ export async function runRecentChatGptExport(
       await pacer.waitForTurn(signal)
       if (!(await readActiveRecentSettings())) break
       throwIfExportCancelled(signal)
+      if (!windowOpen()) break
       if (!budget.tryClaim()) break
       status.recentChatGpt = { ...status.recentChatGpt, pending: status.recentChatGpt.pending - 1 }
       void reporter.persist()
@@ -212,9 +234,13 @@ export async function runRecentChatGptExport(
         tabId,
         {
           type: 'FETCH_RECENT_CHATGPT_DETAIL',
-          data: { id: item.id }
+          data: { id: item.id, ...(runDeadline ? { deadline: runDeadline } : {}) }
         }
       )
+      if (detail?.meta?.windowClosed === true) {
+        status.lastRunWindowClosed = true
+        break
+      }
       if (await stopOnRestriction(detail?.meta?.restriction)) break
       throwIfExportCancelled(signal)
       if (detail?.error || detail?.data === undefined) {
@@ -248,6 +274,7 @@ export async function runRecentChatGptExport(
 
       const exportSettings = await readActiveRecentSettings()
       if (!exportSettings) break
+      if (!windowOpen()) break
       const exportOptions = {
         ...buildScheduledExportOptions('markdown', exportSettings),
         safeShare: exportSettings.safeShare === true,
