@@ -123,7 +123,7 @@ gh run list --workflow release.yml --limit 3
 
 Chrome上传`SUCCESS`后若提审返回HTTP400，要求在新版开发者后台填写mandatory privacy information，这不是OAuth失效，也不需要重配Google Cloud。新增可选权限同样需要用途说明，1.5.0实际缺项是`unlimitedStorage`，填写范本见[商店检查表](checklists/CHROME_STORE_CHECKLIST.md)。声明通常只在权限/数据用途改变或商店新增要求时更新，不是每个版本重填。当前公开API没有隐私声明写接口，不得试图用上传重试或跳过审核绕过。在该扩展Privacy practices页按实际行为补齐并保存后，用`npm run publish:cws -- --submit-only`通过API提交已有草稿。脚本先确认草稿版本与当前package.json一致，不上传包；不要重建同版本tag或用空泛的“不收集数据”绕过声明。[1.5.0 发布记录](releases/1.5.0-status.md)保留了该部分失败和恢复结果。
 
-Firefox身份验证通过、上传却返回`Please read and accept our Firefox Add-on Distribution Agreement…`时，是AMO要求账号所有者接受最新的分发协议和审核政策，不是API密钥失效。由账号所有者登录AMO，在开发者API密钥页面接受协议；接受协议本身不需要重新生成密钥，若页面要求重新生成，须同步更新本地配置和GitHub Secrets。这时上传在拿到UUID前就被拒绝，AMO不会创建该版本；按第5节取已发布Release的原始包，只执行`npm run publish:firefox`。[1.7.0 发布记录](releases/1.7.0-status.md)保留了这次结果。
+Firefox身份验证通过、上传却返回`Please read and accept our Firefox Add-on Distribution Agreement…`时，是AMO要求账号所有者接受最新的分发协议和审核政策，不是API密钥失效。由账号所有者登录AMO，在开发者API密钥页面接受协议；接受协议本身不需要重新生成密钥，若页面要求重新生成，须同步更新本地配置和GitHub Secrets。这时上传在拿到UUID前就被拒绝，AMO不会创建该版本；接受后按第5节只补交Firefox，例如运行`Retry Firefox submission`工作流。[1.7.0 发布记录](releases/1.7.0-status.md)保留了这次结果。
 
 更新说明的去向也要分别确认：
 
@@ -149,7 +149,16 @@ npm run publish:firefox
 npm run publish:edge
 ```
 
-只有确认目标平台尚未创建该版本时才重试。`--upload-only` 仍会向商店上传文件，只是不进行后续提审或创建版本，不能当作只读预检。
+只有确认目标平台尚未创建该版本时才重试。
+
+**只补交Firefox时**，可以不用本机，在GitHub运行`Retry Firefox submission`工作流（`.github/workflows/firefox-retry.yml`）：
+
+```sh
+gh workflow run firefox-retry.yml --ref main -f tag=v<目标版本> -f dry_run=true
+gh workflow run firefox-retry.yml --ref main -f tag=v<目标版本>
+```
+
+它检出该tag，从GitHub Release下载原始Firefox包和源码包，按Release记录的SHA-256、ZIP完整性、manifest与源码版本、构建来源提交逐项核对，然后只运行`publish-firefox.mjs`。它不构建、不打tag、不改Release，也不接触Chrome和Edge；AMO已有该版本时脚本会拒绝上传。`dry_run`只做核对和本地配置检查，不联系AMO。它与发布流程共用并发组，不会和发布同时运行。`--upload-only` 仍会向商店上传文件，只是不进行后续提审或创建版本，不能当作只读预检。
 
 **GitHub Release 尚未创建时**，若前面的商店步骤已部分成功，先从本次工作流的可用 artifacts 或对应已验证提交取得包。没有可下载 artifacts 时，在该提交的独立工作区重新运行发布检查和构建，不能拿当前新 `main` 的包替代。逐个平台恢复后，再为同一个 tag 创建 GitHub Release，附上版本日志及三个 ZIP。不要改变已发布 tag，也不要用 `--clobber` 替换已经确认的发布资产。
 
