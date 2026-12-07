@@ -475,6 +475,8 @@ export function getDefaultScheduledExportSettings(): ScheduledExportSettings {
   return {
     enabled: false,
     checkIntervalMinutes: DEFAULT_SCHEDULE_CHECK_INTERVAL_MINUTES,
+    allowedDays: null,
+    dailyWindow: null,
     platforms: {
       chatgpt: {
         enabled: true,
@@ -615,6 +617,25 @@ export function mergeScheduledExportSettings(
     ...stored,
     enabled: typeof stored?.enabled === 'boolean' ? stored.enabled : defaults.enabled,
     checkIntervalMinutes: clampScheduledCheckIntervalMinutes(stored?.checkIntervalMinutes),
+    // Both restrictions default to off. A malformed enabled restriction fails
+    // closed (paused) rather than silently allowing every day or hour.
+    allowedDays:
+      stored?.allowedDays == null
+        ? null
+        : Array.isArray(stored.allowedDays)
+          ? [
+              ...new Set(
+                stored.allowedDays.filter(day => Number.isInteger(day) && day >= 0 && day <= 6)
+              )
+            ]
+          : [],
+    dailyWindow:
+      stored?.dailyWindow == null || typeof stored.dailyWindow !== 'object'
+        ? null
+        : {
+            start: isValidScheduleTime(stored.dailyWindow.start) ? stored.dailyWindow.start : '',
+            end: isValidScheduleTime(stored.dailyWindow.end) ? stored.dailyWindow.end : ''
+          },
     platforms,
     // Scheduled exports are intentionally Markdown-only; user-selected PDF
     // remains available in foreground Current Chat and Bulk Export flows.

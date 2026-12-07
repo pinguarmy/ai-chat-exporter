@@ -35,8 +35,11 @@ const CLEANUP_ALARM_NAME = 'cleanup-exports'
  */
 export function getScheduledExportAlarmPeriodMinutes(
   config: Pick<ScheduledExportSettings, 'platforms'> &
-    Partial<Pick<ScheduledExportSettings, 'checkIntervalMinutes'>>
+    Partial<Pick<ScheduledExportSettings, 'checkIntervalMinutes' | 'allowedDays' | 'dailyWindow'>>
 ): number {
+  // Minute-precision restrictions need minute checks: a longer alarm phase can
+  // otherwise miss a narrow window forever. Provider frequencies stay unchanged.
+  if (config.allowedDays != null || config.dailyWindow != null) return 1
   const configuredInterval = clampScheduledCheckIntervalMinutes(config.checkIntervalMinutes)
   const customIntervals = ALL_PLATFORMS.map(platform => config.platforms[platform])
     .filter(platform => platform?.enabled && platform.frequency === 'custom')
