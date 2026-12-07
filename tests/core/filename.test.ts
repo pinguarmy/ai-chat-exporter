@@ -251,8 +251,10 @@ describe('Filename Generation', () => {
       expect(endDate).not.toBe(date)
     })
 
+    // Filename dates are device-local, so build the instants in local time:
+    // a UTC instant can fall on another calendar day far from UTC.
     it('should generate conv_date preview from createdAt', () => {
-      const conv = createConversation({ createdAt: new Date('2025-03-15T10:30:00Z').getTime() })
+      const conv = createConversation({ createdAt: new Date(2025, 2, 15, 10, 30).getTime() })
       const convDate = FILENAME_PREVIEW_VARS.conv_date(conv)
 
       expect(convDate).toBe('2025-03-15')
@@ -266,10 +268,10 @@ describe('Filename Generation', () => {
     })
 
     it('should generate conv_datetime preview from createdAt', () => {
-      const conv = createConversation({ createdAt: new Date('2025-03-15T10:30:00Z').getTime() })
+      const conv = createConversation({ createdAt: new Date(2025, 2, 15, 10, 30).getTime() })
       const convDatetime = FILENAME_PREVIEW_VARS.conv_datetime(conv)
 
-      expect(convDatetime).toMatch(/^2025-03-15T/)
+      expect(convDatetime).toBe('2025-03-15T103000')
     })
 
     it('should generate title preview', () => {
@@ -305,7 +307,7 @@ describe('Filename Generation', () => {
     it('should use conv_date in filename pattern', () => {
       const conv = createConversation({
         title: 'My Test Conversation',
-        createdAt: new Date('2025-01-20T08:00:00Z').getTime()
+        createdAt: new Date(2025, 0, 20, 8, 0).getTime()
       })
       const filename = generateFilename('{conv_date}-{title}', conv)
 
@@ -315,12 +317,12 @@ describe('Filename Generation', () => {
     it('should use conv_datetime in filename pattern', () => {
       const conv = createConversation({
         title: 'My Test Conversation',
-        createdAt: new Date('2025-01-20T08:00:00Z').getTime()
+        createdAt: new Date(2025, 0, 20, 8, 0).getTime()
       })
       const filename = generateFilename('{conv_datetime}-{title}', conv)
 
       // T is preserved now (no toLowerCase)
-      expect(filename).toMatch(/^2025-01-20T\d{6}-My-Test-Conversation$/)
+      expect(filename).toBe('2025-01-20T080000-My-Test-Conversation')
     })
 
     it('should use end_date in filename pattern', () => {

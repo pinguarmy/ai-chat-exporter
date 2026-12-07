@@ -17,7 +17,14 @@ import {
 } from '../helpers/chrome-mock'
 
 const startedAt = Date.parse('2026-03-08T12:00:00Z')
-const yesterday = new Date(2026, 2, 7).getTime()
+// The recent window opens at local midnight of the day before the run, so take
+// "yesterday" from startedAt's local date: in UTC+13/+14 that is 8 March, not 7.
+const startedLocal = new Date(startedAt)
+const yesterday = new Date(
+  startedLocal.getFullYear(),
+  startedLocal.getMonth(),
+  startedLocal.getDate() - 1
+).getTime()
 const hour = 3_600_000
 const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`
 const mockListItem = (index: number, activity?: number) => ({
