@@ -48,8 +48,13 @@ export const exportOptions = {
 
 /** Popup */
 export const popup = {
-  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
-    '제공업체가 요청을 제한하고 있습니다. 내보내기를 일시 중지했습니다. 몇 분 기다린 뒤 “실패 항목 다시 시도”를 사용하세요.',
+  '{0} is limiting requests. Resuming automatically in {1}':
+    '{0}에서 요청을 제한하고 있습니다. {1} 후 자동으로 재개합니다',
+  '{0} is limiting requests. The export will resume automatically.':
+    '{0}에서 요청을 제한하고 있습니다. 내보내기가 자동으로 재개됩니다.',
+  '{0} is still limiting requests. Export paused; use Retry failed after {1}.':
+    "{0}에서 계속 요청을 제한하고 있습니다. 내보내기를 일시 중지했습니다. {1} 이후에 '실패 항목 다시 시도'를 사용하세요.",
+  'The provider': '제공업체',
   'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
     '여러 대화가 연속으로 실패했습니다. 내보내기를 일시 중지했습니다. 제공업체 페이지를 확인한 뒤 “실패 항목 다시 시도”를 사용하세요.',
   'AI Chat Exporter': 'AI 채팅 내보내기',

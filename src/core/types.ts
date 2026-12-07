@@ -308,7 +308,11 @@ export interface BulkExportProgress {
   completed: number
   failed: number
   current: string // title of current conversation being exported
-  status: 'idle' | 'fetching' | 'exporting' | 'done' | 'cancelled' | 'error'
+  status: 'idle' | 'fetching' | 'exporting' | 'waiting' | 'done' | 'cancelled' | 'error'
+  /** While `waiting`: epoch ms when the run resumes by itself (countdown target). */
+  resumeAt?: number
+  /** While `waiting`: the provider that is limiting requests. */
+  waitingPlatform?: ConversationPlatform
 }
 
 /**

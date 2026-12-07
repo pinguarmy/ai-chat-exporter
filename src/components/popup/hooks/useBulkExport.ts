@@ -10,7 +10,12 @@ import {
   reconcileFailedItems,
   type BulkFailedItem
 } from '../../../core/bulk-selection'
-import { shouldStopBulkRun } from '../../../core/provider-rate-limit'
+import { AdaptiveThrottle, FOREGROUND_THROTTLE_LIMITS } from '../../../core/adaptive-throttle'
+import {
+  BULK_CONSECUTIVE_FAILURE_LIMIT,
+  readRateLimit,
+  type RateLimitSignal
+} from '../../../core/provider-rate-limit'
 import { exportConversationFile } from '../../../platform/export-download'
 import { buildExportOptions } from '../../../core/export-options'
 import { isExportCancelledError } from '../../../core/export-cancel'
@@ -25,11 +30,18 @@ import type {
   BulkExportProgress,
   Conversation,
   ConversationListItem,
+  ConversationPlatform,
   ExportFormat,
   ExtensionSettings
 } from '../../../core/types'
 import { createConversationFetcher } from '../bulk-fetch'
-import { requireManualJob, targetTabs, type Translate } from '../popup-utils'
+import {
+  getPlatformLabel,
+  requireManualJob,
+  targetTabs,
+  formatLocalTime,
+  type Translate
+} from '../popup-utils'
 import type { ExportRun } from './useExportRun'
 import type { PopupStatus } from './usePopupStatus'
 import { sendBackgroundMessage } from '../../../platform/background-messages'
@@ -176,14 +188,40 @@ export function useBulkExport({
           backgroundFetchSequenceRef
         })
 
+        // One throttle per provider in this run. Every provider read, including
+        // the prefetch of the next conversation, waits for its turn first.
+        const throttles = new Map<ConversationPlatform, AdaptiveThrottle>()
+        const throttleFor = (platform: ConversationPlatform) => {
+          let throttle = throttles.get(platform)
+          if (!throttle) {
+            throttle = new AdaptiveThrottle(platform, { limits: FOREGROUND_THROTTLE_LIMITS })
+            throttles.set(platform, throttle)
+          }
+          return throttle
+        }
+
+        type FetchResult = { conversation?: Conversation; error?: unknown }
         const startConversationFetch = async (
           convItem: ConversationListItem
-        ): Promise<{
-          conversation?: Conversation
-          error?: unknown
-        }> => {
+        ): Promise<FetchResult> => {
+          const throttle = throttleFor(convItem.platform)
           try {
-            return { conversation: await fetchConversation(convItem) }
+            await throttle.waitForTurn(controller.signal, resumeAt =>
+              setBulkProgress(prev => ({
+                ...prev,
+                status: 'waiting',
+                resumeAt,
+                waitingPlatform: convItem.platform
+              }))
+            )
+            setBulkProgress(prev =>
+              prev.status === 'waiting'
+                ? { ...prev, status: 'exporting', resumeAt: undefined, waitingPlatform: undefined }
+                : prev
+            )
+            const conversation = await fetchConversation(convItem)
+            throttle.recordSuccess()
+            return { conversation }
           } catch (error) {
             return { error }
           }
@@ -196,35 +234,69 @@ export function useBulkExport({
         let failed = 0
         let cancelled = false
         let stoppedCategory: BulkFailedItem['category'] | null = null
+        let pausedUntil: number | null = null
+        let pausedPlatform: ConversationPlatform | null = null
         let consecutiveFailures = 0
-        for (let i = 0; i < eligibleConversations.length; i++) {
+        items: for (let i = 0; i < eligibleConversations.length; i++) {
           if (controller.signal.aborted) {
             cancelled = true
             break
           }
 
           const convItem = eligibleConversations[i]
-          setBulkProgress(prev => ({ ...prev, current: convItem.title, status: 'exporting' }))
+          setBulkProgress(prev => ({
+            ...prev,
+            current: convItem.title,
+            status: prev.status === 'waiting' ? 'waiting' : 'exporting'
+          }))
 
-          let nextConversationFetch: Promise<{
-            conversation?: Conversation
-            error?: unknown
-          }> | null = null
+          let nextConversationFetch: Promise<FetchResult> | null = null
           try {
-            const result = await currentConversationFetch
-            if (controller.signal.aborted) {
-              cancelled = true
-              break
+            let result = await currentConversationFetch
+            // A throttled read waits (Retry-After honoured) and retries this same
+            // conversation; it is not a failure. No prefetch starts meanwhile.
+            for (;;) {
+              if (controller.signal.aborted) {
+                cancelled = true
+                break items
+              }
+              const limit: RateLimitSignal = result.error
+                ? readRateLimit(result.error)
+                : { rateLimited: false }
+              if (!limit.rateLimited) break
+              const decision = throttleFor(convItem.platform).recordThrottle(limit.retryAfterMs)
+              if (decision.action === 'pause') {
+                // Keep finished files; this item and the untried ones stay
+                // retryable through the normal retry flow.
+                pausedUntil = decision.resumeAt
+                pausedPlatform = convItem.platform
+                stoppedCategory = 'rate_limited'
+                failed++
+                setBulkProgress(prev => ({ ...prev, failed: prev.failed + 1 }))
+                for (const rest of eligibleConversations.slice(i))
+                  newlyFailedItems.push({ id: rest.id, category: 'rate_limited' })
+                break items
+              }
+              setBulkProgress(prev => ({
+                ...prev,
+                status: 'waiting',
+                resumeAt: decision.resumeAt,
+                waitingPlatform: convItem.platform
+              }))
+              result = await startConversationFetch(convItem)
             }
-            nextConversationFetch =
-              i + 1 < eligibleConversations.length
-                ? startConversationFetch(eligibleConversations[i + 1])
-                : null
             if (result.error) throw result.error
             if (!result.conversation)
               throw new Error(
                 `Could not load real content for ${convItem.title || 'this conversation'}`
               )
+
+            // Prefetch only after a successful read, so no read starts while the
+            // provider is pushing back or the run is about to stop on failures.
+            nextConversationFetch =
+              i + 1 < eligibleConversations.length
+                ? startConversationFetch(eligibleConversations[i + 1])
+                : null
 
             const conv = result.conversation
             const integrity = analyzeConversationIntegrity(conv)
@@ -254,7 +326,7 @@ export function useBulkExport({
             setBulkProgress(prev => ({ ...prev, failed: prev.failed + 1 }))
             failed++
             consecutiveFailures++
-            if (shouldStopBulkRun(category, consecutiveFailures)) {
+            if (consecutiveFailures >= BULK_CONSECUTIVE_FAILURE_LIMIT) {
               // Stop adding provider pressure. Keep the untried items retryable
               // through the normal retry flow instead of hammering the provider.
               stoppedCategory = category
@@ -279,14 +351,28 @@ export function useBulkExport({
         }
 
         if (cancelled) {
-          setBulkProgress(prev => ({ ...prev, status: 'cancelled', current: '' }))
+          setBulkProgress(prev => ({
+            ...prev,
+            status: 'cancelled',
+            current: '',
+            resumeAt: undefined,
+            waitingPlatform: undefined
+          }))
           setExportNotice(T('Export stopped. Completed files were kept.'))
         } else if (stoppedCategory) {
-          setBulkProgress(prev => ({ ...prev, status: 'error', current: '' }))
+          setBulkProgress(prev => ({
+            ...prev,
+            status: 'error',
+            current: '',
+            resumeAt: undefined,
+            waitingPlatform: undefined
+          }))
           setError(
             stoppedCategory === 'rate_limited'
               ? T(
-                  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.'
+                  '{0} is still limiting requests. Export paused; use Retry failed after {1}.',
+                  getPlatformLabel(pausedPlatform) ?? T('The provider'),
+                  formatLocalTime(pausedUntil ?? Date.now())
                 )
               : T(
                   'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.'

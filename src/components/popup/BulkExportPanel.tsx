@@ -192,7 +192,9 @@ export function BulkExportPanel({
         handleOptionChange={handleOptionChange}
       />
 
-      {(bulkProgress.status === 'fetching' || bulkProgress.status === 'exporting') && (
+      {(bulkProgress.status === 'fetching' ||
+        bulkProgress.status === 'exporting' ||
+        bulkProgress.status === 'waiting') && (
         <BulkProgressBar
           bulkProgress={bulkProgress}
           stoppingExport={stoppingExport}
@@ -265,7 +267,8 @@ export function BulkExportPanel({
 
       {bulkProgress.total > 0 &&
         bulkProgress.status !== 'exporting' &&
-        bulkProgress.status !== 'fetching' && (
+        bulkProgress.status !== 'fetching' &&
+        bulkProgress.status !== 'waiting' && (
           <BulkResultsPanel
             bulkProgress={bulkProgress}
             bulkFailedItems={bulkFailedItems}

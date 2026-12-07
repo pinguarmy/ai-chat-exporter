@@ -63,6 +63,12 @@ export const exportOptions = {
 
 /** Popup */
 export const popup = {
+  '{0} is limiting requests. Resuming automatically in {1}': '{0} 正在限制請求。{1} 後自動繼續',
+  '{0} is limiting requests. The export will resume automatically.':
+    '{0} 正在限制請求。匯出將自動繼續。',
+  '{0} is still limiting requests. Export paused; use Retry failed after {1}.':
+    '{0} 仍在限制請求。匯出已暫停；請在 {1} 之後使用「重試失敗項目」。',
+  'The provider': '服務商',
   'AI Chat Exporter': 'AI 聊天匯出器',
   '100% free · open source': '100% 免費 · 開源',
   'Open Settings': '開啟設定',
@@ -157,8 +163,6 @@ export const popup = {
   'Bulk export completed!': '批次匯出完成！',
   'Bulk export completed with some failures.': '批次匯出完成，但部分失敗。',
   'Bulk export failed': '批次匯出失敗',
-  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
-    '服務商正在限制請求。匯出已暫停；請等待幾分鐘後點選「重試失敗項目」。',
   'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
     '連續多個對話失敗。匯出已暫停；請檢查服務商頁面後點選「重試失敗項目」。',
   'No conversations selected': '未選擇任何對話',

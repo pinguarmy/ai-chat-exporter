@@ -79,6 +79,18 @@ export async function targetTabs(): Promise<chrome.tabs.Tab[]> {
   return chrome.tabs.query({ active: true, currentWindow: true })
 }
 
+/** Local clock time (e.g. "2:35 PM") for telling the user when to retry. */
+export function formatLocalTime(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
+/** m:ss countdown for a wait of `ms` milliseconds (rounded up to whole seconds). */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  const minutes = Math.floor(total / 60)
+  return `${minutes}:${String(total % 60).padStart(2, '0')}`
+}
+
 export function getPlatformLabel(platform: string | null): string | null {
   return platform === 'chatgpt'
     ? 'ChatGPT'

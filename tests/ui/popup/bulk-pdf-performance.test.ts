@@ -20,6 +20,20 @@ vi.mock('../../../src/platform/export-pdf-download', () => {
     exportToPdf: async (_conversation: unknown, _options: unknown, filename: string) => filename
   }
 })
+// Pacing has its own tests (bulk-throttle.test.tsx); here the throttle must not
+// slow the real-timer assertions, so its sleeps resolve immediately.
+vi.mock('../../../src/core/adaptive-throttle', async importActual => {
+  const actual = await importActual<typeof import('../../../src/core/adaptive-throttle')>()
+  class InstantThrottle extends actual.AdaptiveThrottle {
+    constructor(
+      platform: ConstructorParameters<typeof actual.AdaptiveThrottle>[0],
+      options: ConstructorParameters<typeof actual.AdaptiveThrottle>[1] = {}
+    ) {
+      super(platform, { ...options, sleep: async () => undefined })
+    }
+  }
+  return { ...actual, AdaptiveThrottle: InstantThrottle }
+})
 vi.mock('../../../src/components/ExportOptionsPanel', () => ({ ExportOptionsPanel: () => null }))
 vi.mock('../../../src/components/ExportDiagnostics', () => ({ ExportDiagnostics: () => null }))
 vi.mock('../../../src/components/ExportCoverage', () => ({ ExportCoverage: () => null }))

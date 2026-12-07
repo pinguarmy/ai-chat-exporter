@@ -48,8 +48,13 @@ export const exportOptions = {
 
 /** Popup */
 export const popup = {
-  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
-    'プロバイダーがリクエストを制限しています。エクスポートを一時停止しました。数分待ってから「失敗した項目を再試行」を使用してください。',
+  '{0} is limiting requests. Resuming automatically in {1}':
+    '{0} がリクエストを制限しています。{1} 後に自動的に再開します',
+  '{0} is limiting requests. The export will resume automatically.':
+    '{0} がリクエストを制限しています。エクスポートは自動的に再開されます。',
+  '{0} is still limiting requests. Export paused; use Retry failed after {1}.':
+    '{0} が引き続きリクエストを制限しています。エクスポートを一時停止しました。{1} 以降に「失敗した項目を再試行」を使用してください。',
+  'The provider': 'プロバイダー',
   'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
     '連続して複数の会話が失敗しました。エクスポートを一時停止しました。プロバイダーのページを確認してから「失敗した項目を再試行」を使用してください。',
   'AI Chat Exporter': 'AI チャットエクスポーター',

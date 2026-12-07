@@ -47,6 +47,13 @@ export const exportOptions = {
 
 /** Popup */
 export const popup = {
+  '{0} is limiting requests. Resuming automatically in {1}':
+    '{0} is limiting requests. Resuming automatically in {1}',
+  '{0} is limiting requests. The export will resume automatically.':
+    '{0} is limiting requests. The export will resume automatically.',
+  '{0} is still limiting requests. Export paused; use Retry failed after {1}.':
+    '{0} is still limiting requests. Export paused; use Retry failed after {1}.',
+  'The provider': 'The provider',
   'AI Chat Exporter': 'AI Chat Exporter',
   '100% free · open source': '100% free · open source',
   'Open Settings': 'Open Settings',
@@ -146,8 +153,6 @@ export const popup = {
   'Bulk export completed!': 'Bulk export completed!',
   'Bulk export completed with some failures.': 'Bulk export completed with some failures.',
   'Bulk export failed': 'Bulk export failed',
-  'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.':
-    'The provider is limiting requests. Export paused; wait a few minutes, then use Retry failed.',
   'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.':
     'Several conversations failed in a row. Export paused; check the provider page, then use Retry failed.',
   'No conversations selected': 'No conversations selected',
