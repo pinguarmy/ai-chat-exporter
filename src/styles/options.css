@@ -908,3 +908,28 @@ body {
     overflow-wrap: anywhere;
   }
 }
+
+/* ===== Optional weekday / hour window for automatic exports ===== */
+.schedule-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.schedule-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.schedule-weekdays label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

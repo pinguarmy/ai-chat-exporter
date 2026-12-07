@@ -531,6 +531,35 @@ export const providerErrors = {
     'Der Vorgang ist fehlgeschlagen. Lade die Plattformseite neu und versuche es erneut.'
 } satisfies Partial<Record<MessageKey, string>>
 
+/** Optional weekday and hour window for automatic scheduled exports */
+export const scheduleWindow = {
+  'Automatic export days & hours': 'Automatische Exporttage und -zeiten',
+  'Device local time zone: {0}': 'Lokale Gerätezeitzone: {0}',
+  'Limit to selected weekdays': 'Auf ausgewählte Wochentage begrenzen',
+  'Weekdays (Mon–Fri)': 'Werktage (Mo–Fr)',
+  'Weekdays means Monday–Friday; public holidays are not excluded.':
+    'Werktage sind Montag bis Freitag; Feiertage werden nicht ausgeschlossen.',
+  'Limit to a daily time window': 'Auf ein tägliches Zeitfenster begrenzen',
+  'Window start (inclusive)': 'Beginn (einschließlich)',
+  'No weekdays selected — automatic exports are paused.':
+    'Keine Wochentage ausgewählt — automatische Exporte sind pausiert.',
+  'Choose valid, different start and end times — automatic exports are paused.':
+    'Gültige, unterschiedliche Start- und Endzeiten wählen — automatische Exporte sind pausiert.',
+  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
+    'Ein Zeitfenster über Mitternacht gehört zum Starttag. Nach Ende des Fensters starten keine neuen Plattformanfragen; bereits gestartete Downloads werden abgeschlossen. „Jetzt ausführen“ umgeht diese Grenzen.',
+  'Runs immediately, bypassing the next-due check and allowed days/hours':
+    'Sofort ausführen, unabhängig von Fälligkeit und erlaubten Tagen/Zeiten',
+  'No automatic run: check weekdays, window and platform time.':
+    'Kein automatischer Lauf: Wochentage, Zeitfenster und Plattformzeit prüfen.',
+  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
+    'Erlaubtes Zeitfenster beendet. Neue Plattformanfragen wurden gestoppt und dieser Lauf wurde nicht als abgeschlossen gespeichert; fertige Dateien bleiben erhalten, wartende Aufgaben sind beim nächsten Mal wieder verfügbar.',
+  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
+    'Bei Tages-/Zeitbeschränkungen prüft der Browser einmal pro Minute. Die Exportintervalle der Plattformen bleiben unverändert.',
+  'Window end (inclusive minute)': 'Ende (ganze Minute eingeschlossen)',
+  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
+    'Intervallpläne folgen Fensterbeginn + N × Intervall, nicht Speicherzeit oder letztem Lauf. Bei spätem Aufwachen läuft nur der letzte fällige Termin. Explizite tägliche/wöchentliche Uhrzeiten haben Vorrang.'
+} satisfies Partial<Record<MessageKey, string>>
+
 export const de: Partial<Record<MessageKey, string>> = {
   ...exportOptions,
   ...popup,
@@ -542,5 +571,6 @@ export const de: Partial<Record<MessageKey, string>> = {
   ...exportFlow,
   ...snapshot,
   ...onboarding,
-  ...providerErrors
+  ...providerErrors,
+  ...scheduleWindow
 }

@@ -35,7 +35,7 @@ import {
 interface PlatformScheduleLedgerProps {
   scheduleSettings: ScheduledExportSettings
   scheduleStatus: ScheduledExportStatus | null
-  nextRunAt: Partial<Record<ExportablePlatform, number>>
+  nextRunAt: Partial<Record<ExportablePlatform, number | null>>
   locale: Locale
   T: (key: MessageKey) => string
   saveScheduleSettings: (schedule: ScheduledExportSettings) => Promise<void>
@@ -188,9 +188,11 @@ export function PlatformScheduleLedger({
                   <div className="platform-next-run" role="status">
                     {platformNextRun === undefined
                       ? T(COPY.nextRunPending)
-                      : platformNextRun <= Date.now()
-                        ? T(COPY.dueNow)
-                        : t(COPY.nextRun, locale, nextRunFormatter.format(platformNextRun))}
+                      : platformNextRun === null
+                        ? T(COPY.noWindowRun)
+                        : platformNextRun <= Date.now()
+                          ? T(COPY.dueNow)
+                          : t(COPY.nextRun, locale, nextRunFormatter.format(platformNextRun))}
                   </div>
                 </div>
               )}

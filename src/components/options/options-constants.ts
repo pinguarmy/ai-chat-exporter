@@ -81,7 +81,10 @@ export const COPY = {
   customIntervalHint:
     'Runs on a rolling interval from the last completed run. Very short intervals can trigger provider rate limits.',
   everyMinutes: 'Runs every {0} minutes, at or shortly after the interval is due.',
-  runNowHint: 'Runs immediately, bypassing the next-due check',
+  runNowHint: 'Runs immediately, bypassing the next-due check and allowed days/hours',
+  noWindowRun: 'No automatic run: check weekdays, window and platform time.',
+  windowClosedStatus:
+    'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.',
   localTimeFor: 'Local time for {0}',
   weekdayFor: 'Weekday for {0}',
   conversationConcurrency: 'Conversation concurrency',

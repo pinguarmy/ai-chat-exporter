@@ -400,8 +400,6 @@ export const preview = {
   'Runs at or shortly after {0}, local time.': 'Runs at or shortly after {0}, local time.',
   'No time set — runs on a rolling interval from the last run.':
     'No time set — runs on a rolling interval from the last run.',
-  'Runs immediately, bypassing the next-due check':
-    'Runs immediately, bypassing the next-due check',
   'Local time for {0}': 'Local time for {0}',
   'Weekday for {0}': 'Weekday for {0}',
   'Next run: {0}': 'Next run: {0}',
@@ -710,6 +708,35 @@ export const providerErrors = {
     'The operation failed. Reload the provider page and retry.'
 }
 
+/** Optional weekday and hour window for automatic scheduled exports */
+export const scheduleWindow = {
+  'Automatic export days & hours': 'Automatic export days & hours',
+  'Device local time zone: {0}': 'Device local time zone: {0}',
+  'Limit to selected weekdays': 'Limit to selected weekdays',
+  'Weekdays (Mon–Fri)': 'Weekdays (Mon–Fri)',
+  'Weekdays means Monday–Friday; public holidays are not excluded.':
+    'Weekdays means Monday–Friday; public holidays are not excluded.',
+  'Limit to a daily time window': 'Limit to a daily time window',
+  'Window start (inclusive)': 'Window start (inclusive)',
+  'No weekdays selected — automatic exports are paused.':
+    'No weekdays selected — automatic exports are paused.',
+  'Choose valid, different start and end times — automatic exports are paused.':
+    'Choose valid, different start and end times — automatic exports are paused.',
+  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
+    'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.',
+  'Runs immediately, bypassing the next-due check and allowed days/hours':
+    'Runs immediately, bypassing the next-due check and allowed days/hours',
+  'No automatic run: check weekdays, window and platform time.':
+    'No automatic run: check weekdays, window and platform time.',
+  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
+    'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.',
+  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
+    'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.',
+  'Window end (inclusive minute)': 'Window end (inclusive minute)',
+  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
+    'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.'
+}
+
 export const en = {
   ...exportOptions,
   ...popup,
@@ -722,6 +749,7 @@ export const en = {
   ...snapshot,
   ...onboarding,
   ...providerErrors,
+  ...scheduleWindow,
   'Stage recently changed chats': 'Stage recently changed chats',
   'Save verified versions as Markdown in AI Chat Exports/ChatGPT Recent.':
     'Save verified versions as Markdown in AI Chat Exports/ChatGPT Recent.',

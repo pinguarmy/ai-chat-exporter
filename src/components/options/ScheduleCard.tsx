@@ -14,6 +14,7 @@ import { PlatformScheduleLedger } from './PlatformScheduleLedger'
 import { ScheduleLimits } from './ScheduleLimits'
 import { ScheduleRail } from './ScheduleRail'
 import { ScheduleStatusPanel } from './ScheduleStatusPanel'
+import { ScheduleWindowControls } from './ScheduleWindowControls'
 import { COPY } from './options-constants'
 
 interface ScheduleCardProps {
@@ -21,7 +22,7 @@ interface ScheduleCardProps {
   scheduleExpanded: boolean
   setScheduleExpanded: (update: boolean | ((previous: boolean) => boolean)) => void
   scheduleStatus: ScheduledExportStatus | null
-  nextRunAt: Partial<Record<ExportablePlatform, number>>
+  nextRunAt: Partial<Record<ExportablePlatform, number | null>>
   stoppingScheduledExport: boolean
   locale: Locale
   T: (key: MessageKey) => string
@@ -97,6 +98,12 @@ export function ScheduleCard({
           <p className="schedule-note">{T(COPY.markdownOnly)}</p>
 
           <div className="schedule-panel">
+            <ScheduleWindowControls
+              settings={scheduleSettings}
+              locale={locale}
+              onChange={schedule => void saveScheduleSettings(schedule)}
+            />
+
             <PlatformScheduleLedger
               scheduleSettings={scheduleSettings}
               scheduleStatus={scheduleStatus}

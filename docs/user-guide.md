@@ -199,6 +199,13 @@ metadata and does not detect message edits. The global run limit still applies.
 Repeat mode waits for the next configured interval after an attempted batch,
 including failed or partial batches; errors remain visible.
 
+**Automatic export days & hours** (off by default) limits automatic runs to
+chosen weekdays and a daily time window in the device's local time zone. When
+the window closes, no new provider requests start: the run is shown as paused
+rather than failed, finished files are kept, and unfinished chats are retried
+in the next window. **Trigger Run Now** ignores these limits. See
+[GUIDE.md](../GUIDE.md) for the exact rules.
+
 **Overwrite same-name scheduled files** is a separate, per-provider opt-in;
 it is off by default. When enabled, scheduled downloads request replacement
 only at the same full download path rather than numbered duplicates. Manual

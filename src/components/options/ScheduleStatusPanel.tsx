@@ -104,6 +104,11 @@ export function ScheduleStatusPanel({
               {T('Error:')} {scheduleStatus.lastRunError}
             </div>
           )}
+          {scheduleStatus.lastRunWindowClosed && (
+            <div className="status-cancelled" role="status">
+              {T(COPY.windowClosedStatus)}
+            </div>
+          )}
           {scheduleStatus.lastRunCancelled && (
             <div className="status-cancelled">
               {T(

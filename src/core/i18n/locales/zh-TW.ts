@@ -406,7 +406,6 @@ export const preview = {
   'Runs at or shortly after {0}, local time.': '將在本地時間 {0} 或稍後執行。',
   'No time set — runs on a rolling interval from the last run.':
     '未設定時間：將從上次執行開始按滾動間隔工作。',
-  'Runs immediately, bypassing the next-due check': '立即執行，略過下次到期檢查',
   'Local time for {0}': '{0} 的本地時間',
   'Weekday for {0}': '{0} 的星期',
   'Next run: {0}': '下次執行：{0}',
@@ -702,6 +701,34 @@ export const providerErrors = {
     '操作失敗。請重新載入平台頁面後重試。'
 } satisfies Partial<Record<MessageKey, string>>
 
+/** Optional weekday and hour window for automatic scheduled exports */
+export const scheduleWindow = {
+  'Automatic export days & hours': '自動匯出的日期與時段',
+  'Device local time zone: {0}': '裝置本地時區：{0}',
+  'Limit to selected weekdays': '僅在選定的星期執行',
+  'Weekdays (Mon–Fri)': '工作日（週一至週五）',
+  'Weekdays means Monday–Friday; public holidays are not excluded.':
+    '工作日指週一至週五，不自動排除國定假日。',
+  'Limit to a daily time window': '僅在每天的指定時段執行',
+  'Window start (inclusive)': '開始時間（包含）',
+  'No weekdays selected — automatic exports are paused.': '未選擇任何星期，自動匯出已暫停。',
+  'Choose valid, different start and end times — automatic exports are paused.':
+    '請選擇有效且不同的開始與結束時間，自動匯出已暫停。',
+  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
+    '跨午夜時段歸屬開始的那一天。時段結束後不再發起新的平台請求，已開始的下載可繼續完成。「立即執行」不受這些限制。',
+  'Runs immediately, bypassing the next-due check and allowed days/hours':
+    '立即執行，略過到期檢查以及日期與時段限制',
+  'No automatic run: check weekdays, window and platform time.':
+    '無可用自動執行時間，請檢查星期、時段和平台時間設定。',
+  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
+    '允許執行的時段已結束。已停止發起新的平台請求，本次執行未記為完成；已完成的檔案已保留，排隊任務可在下次繼續。',
+  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
+    '啟用日期或時段限制後，瀏覽器每分鐘檢查一次。各平台的匯出頻率保持不變。',
+  'Window end (inclusive minute)': '結束時間（包含整分鐘）',
+  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
+    '間隔排班按「開始時間 + N × 間隔」執行，不從儲存時間或上次執行時間重新計時。喚醒較晚時只執行最近一個到期輪次。每天/每週明確設定的時刻優先。'
+} satisfies Partial<Record<MessageKey, string>>
+
 export const zhTW = {
   ...exportOptions,
   ...popup,
@@ -713,5 +740,6 @@ export const zhTW = {
   ...exportFlow,
   ...snapshot,
   ...onboarding,
-  ...providerErrors
+  ...providerErrors,
+  ...scheduleWindow
 } satisfies Record<MessageKey, string>

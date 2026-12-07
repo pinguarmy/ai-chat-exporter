@@ -511,6 +511,35 @@ export const providerErrors = {
     '작업에 실패했습니다. 사이트를 새로고침한 후 다시 시도하세요.'
 } satisfies Partial<Record<MessageKey, string>>
 
+/** Optional weekday and hour window for automatic scheduled exports */
+export const scheduleWindow = {
+  'Automatic export days & hours': '자동 내보내기 요일 및 시간',
+  'Device local time zone: {0}': '기기 현지 시간대: {0}',
+  'Limit to selected weekdays': '선택한 요일로 제한',
+  'Weekdays (Mon–Fri)': '평일 (월–금)',
+  'Weekdays means Monday–Friday; public holidays are not excluded.':
+    '평일은 월요일부터 금요일까지이며 공휴일은 제외하지 않습니다.',
+  'Limit to a daily time window': '매일 지정한 시간대로 제한',
+  'Window start (inclusive)': '시작 시간 (포함)',
+  'No weekdays selected — automatic exports are paused.':
+    '선택한 요일이 없어 자동 내보내기가 일시 중지됩니다.',
+  'Choose valid, different start and end times — automatic exports are paused.':
+    '서로 다른 유효한 시작 및 종료 시간을 선택하세요. 자동 내보내기는 일시 중지됩니다.',
+  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
+    '자정을 넘는 시간대는 시작 요일에 속합니다. 시간대가 끝나면 새 플랫폼 요청은 시작되지 않으며, 이미 시작된 다운로드는 완료됩니다. 지금 실행은 이 제한을 건너뜁니다.',
+  'Runs immediately, bypassing the next-due check and allowed days/hours':
+    '예정 시각 확인과 허용 요일/시간을 건너뛰고 즉시 실행',
+  'No automatic run: check weekdays, window and platform time.':
+    '자동 실행 가능 시간 없음: 요일, 시간대 및 플랫폼 시각을 확인하세요.',
+  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
+    '허용 시간대가 끝났습니다. 새 플랫폼 요청을 중단했으며 이 실행은 완료로 기록되지 않았습니다. 완료된 파일은 유지되고 대기 작업은 다음 실행 대상에 남습니다.',
+  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
+    '요일/시간 제한을 사용하면 브라우저가 1분마다 확인합니다. 플랫폼 내보내기 빈도는 변경되지 않습니다.',
+  'Window end (inclusive minute)': '종료 시간 (해당 분 전체 포함)',
+  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
+    '간격 일정은 저장 시각이나 마지막 실행이 아닌 시작 시각 + N × 간격을 따릅니다. 늦게 깨어나면 가장 최근 실행 시점만 처리합니다. 명시한 매일/매주 시각이 우선합니다.'
+} satisfies Partial<Record<MessageKey, string>>
+
 export const ko: Partial<Record<MessageKey, string>> = {
   ...exportOptions,
   ...popup,
@@ -522,5 +551,6 @@ export const ko: Partial<Record<MessageKey, string>> = {
   ...exportFlow,
   ...snapshot,
   ...onboarding,
-  ...providerErrors
+  ...providerErrors,
+  ...scheduleWindow
 }

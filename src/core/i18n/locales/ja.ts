@@ -531,6 +531,35 @@ export const providerErrors = {
     '操作に失敗しました。サイトを再読み込みしてお試しください。'
 } satisfies Partial<Record<MessageKey, string>>
 
+/** Optional weekday and hour window for automatic scheduled exports */
+export const scheduleWindow = {
+  'Automatic export days & hours': '自動エクスポートの曜日と時間帯',
+  'Device local time zone: {0}': '端末のローカルタイムゾーン：{0}',
+  'Limit to selected weekdays': '選択した曜日に限定',
+  'Weekdays (Mon–Fri)': '平日（月〜金）',
+  'Weekdays means Monday–Friday; public holidays are not excluded.':
+    '平日は月〜金を指します。祝日は自動的に除外されません。',
+  'Limit to a daily time window': '毎日の時間帯を限定',
+  'Window start (inclusive)': '開始時刻（含む）',
+  'No weekdays selected — automatic exports are paused.':
+    '曜日が未選択のため、自動エクスポートは一時停止中です。',
+  'Choose valid, different start and end times — automatic exports are paused.':
+    '有効で異なる開始・終了時刻を選択してください。自動エクスポートは一時停止中です。',
+  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
+    '日をまたぐ時間帯は開始日の曜日に属します。時間帯が終わると新しいプロバイダーへのリクエストは開始されず、開始済みのダウンロードは完了します。「今すぐ実行」はこれらの制限を無視します。',
+  'Runs immediately, bypassing the next-due check and allowed days/hours':
+    '予定時刻・曜日・時間帯の制限を無視してすぐに実行します',
+  'No automatic run: check weekdays, window and platform time.':
+    '自動実行できる時刻がありません。曜日・時間帯・プラットフォームの時刻を確認してください。',
+  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
+    '許可された時間帯が終了しました。新しいプロバイダーへのリクエストを停止し、この実行は完了として記録されていません。完了したファイルは保持され、待機中の処理は次回の対象になります。',
+  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
+    '曜日・時間帯を制限すると、ブラウザは1分ごとに確認します。各プラットフォームのエクスポート頻度は変わりません。',
+  'Window end (inclusive minute)': '終了時刻（その分全体を含む）',
+  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
+    '間隔スケジュールは保存時刻や前回実行時刻ではなく「開始時刻 + N × 間隔」に従います。遅れて起動した場合は直近の実行枠のみ実行します。明示した毎日・毎週の時刻が優先されます。'
+} satisfies Partial<Record<MessageKey, string>>
+
 export const ja: Partial<Record<MessageKey, string>> = {
   ...exportOptions,
   ...popup,
@@ -542,5 +571,6 @@ export const ja: Partial<Record<MessageKey, string>> = {
   ...exportFlow,
   ...snapshot,
   ...onboarding,
-  ...providerErrors
+  ...providerErrors,
+  ...scheduleWindow
 }

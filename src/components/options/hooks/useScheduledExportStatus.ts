@@ -14,7 +14,8 @@ import {
   RECENT_CHATGPT_SCHEDULE_KEY,
   type RecentChatGptScheduleState
 } from '../../../core/recent-chatgpt'
-import { ALL_PLATFORMS, getNextScheduledRunAt } from '../../../core/scheduled-export'
+import { ALL_PLATFORMS } from '../../../core/scheduled-export'
+import { getNextWindowedScheduledRunAt } from '../../../core/scheduled-window'
 import { sendBackgroundMessage } from '../../../platform/background-messages'
 import { createLogger, errorName } from '../../../core/logger'
 
@@ -24,7 +25,7 @@ const platformKeys = ALL_PLATFORMS
 
 export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettings) {
   const [scheduleStatus, setScheduleStatus] = useState<ScheduledExportStatus | null>(null)
-  const [nextRunAt, setNextRunAt] = useState<Partial<Record<ExportablePlatform, number>>>({})
+  const [nextRunAt, setNextRunAt] = useState<Partial<Record<ExportablePlatform, number | null>>>({})
   const [stoppingScheduledExport, setStoppingScheduledExport] = useState(false)
 
   // The background task owns the final state. Keep the destructive action
@@ -57,7 +58,7 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
         }
 
         const now = Date.now()
-        const nextRuns: Partial<Record<ExportablePlatform, number>> = {}
+        const nextRuns: Partial<Record<ExportablePlatform, number | null>> = {}
         for (const platform of platformKeys) {
           const config = scheduleSettings.platforms[platform]
           if (!config?.enabled) continue
@@ -71,10 +72,9 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
               : result[`scheduledExport-lastRun-${platform}`]
           const lastRun =
             typeof lastRunValue === 'number' && Number.isFinite(lastRunValue) ? lastRunValue : 0
-          nextRuns[platform] = Math.max(
-            getNextScheduledRunAt(config, lastRun, now),
-            state?.retryAfterUntil ?? 0
-          )
+          // `null`: the weekday/hour restriction leaves no automatic slot.
+          const due = getNextWindowedScheduledRunAt(config, lastRun, now, scheduleSettings)
+          nextRuns[platform] = due === null ? null : Math.max(due, state?.retryAfterUntil ?? 0)
         }
         setNextRunAt(nextRuns)
       } catch {
