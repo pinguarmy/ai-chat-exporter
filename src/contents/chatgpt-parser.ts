@@ -26,8 +26,9 @@ import { registerParserMessageHandler, runParserMain } from '../providers/parser
 import { createDomSnapshotSupport } from '../providers/dom-snapshot'
 import {
   isProviderRateLimitError,
-  isRateLimitedResponse,
-  ProviderRateLimitError
+  isProviderThrottleResponse,
+  readJsonOrThrottle,
+  rateLimitErrorFromResponse
 } from '../core/provider-rate-limit'
 import {
   RECENT_CHATGPT_PAGE_SIZE,
@@ -36,6 +37,7 @@ import {
   retryAfterDeadline,
   type RecentChatGptPage
 } from '../core/recent-chatgpt'
+import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import {
   isWindowClosedError,
@@ -307,12 +309,12 @@ export class ChatGPTParser implements ProviderParser {
       headers: { Accept: 'application/json' }
     })
     if (recent) this.checkRecentResponse(response)
-    if (isRateLimitedResponse(response)) throw new ProviderRateLimitError()
+    if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
     if (response.status === 401 || response.status === 403) {
       this.authenticationRequired = true
       throw new Error('Authentication required')
     }
-    const data = await response.json()
+    const data = await readJsonOrThrottle(response)
     if (typeof data.accessToken !== 'string' || !data.accessToken) {
       if (recent) throw new RecentChatGptRestrictionError({ reason: 'authentication_required' })
       throw new Error('No access token in response')
@@ -348,13 +350,22 @@ export class ChatGPTParser implements ProviderParser {
     let paginationFailed = false
     let retries = 0
     const maxRetries = 1
+    let throttled: unknown
 
     // Get access token for Authorization header
     let token = await this.getAccessToken(false, guard)
 
     while (hasMore && pagesFetched < maxPages) {
       try {
-        const response = await this.fetchConversationPage(offset, limit, token, false, guard)
+        // A throttled page is retried (same offset) a few times before giving up.
+        const response = await retryThrottledListPage(
+          async () => {
+            const page = await this.fetchConversationPage(offset, limit, token, false, guard)
+            if (isProviderThrottleResponse(page)) throw rateLimitErrorFromResponse(page)
+            return page
+          },
+          { guard }
+        )
 
         if (response.status === 401) {
           // Token expired — reset and get a new one, retry
@@ -370,10 +381,6 @@ export class ChatGPTParser implements ProviderParser {
           break
         }
 
-        if (isRateLimitedResponse(response)) {
-          throw new ProviderRateLimitError()
-        }
-
         if (!response.ok) {
           if (response.status === 401 || response.status === 403) this.authenticationRequired = true
           log.error('API error', { status: response.status })
@@ -381,7 +388,7 @@ export class ChatGPTParser implements ProviderParser {
           break
         }
 
-        const data = await response.json()
+        const data = await readJsonOrThrottle(response)
         const items = data.items || data.conversations || []
         pagesFetched += 1
 
@@ -403,13 +410,30 @@ export class ChatGPTParser implements ProviderParser {
           paginationComplete = true
         }
       } catch (error) {
-        if (isProviderRateLimitError(error)) throw error
+        if (isProviderRateLimitError(error)) {
+          // Nothing fetched: nothing to preserve, so report the throttle.
+          if (pagesFetched === 0) throw error
+          throttled = error
+          paginationFailed = true
+          break
+        }
         // The window closed before this request: paused, not an API failure.
         if (!isWindowClosedError(error))
           log.error(`Error fetching conversations (${errorName(error)})`)
         paginationFailed = true
         break
       }
+    }
+
+    if (throttled && !guard?.closed) {
+      // Throttled partway: the pages fetched so far are real but not complete.
+      this.conversationListMeta = {
+        source: 'api',
+        complete: false,
+        pagesFetched,
+        ...throttledListMeta(throttled)
+      }
+      return conversations
     }
 
     if (paginationFailed || !paginationComplete) {
@@ -438,7 +462,7 @@ export class ChatGPTParser implements ProviderParser {
       guard
     )
     this.checkRecentResponse(response)
-    const data = await response.json()
+    const data = await readJsonOrThrottle(response)
     const items = data?.items ?? data?.conversations
     if (!Array.isArray(items)) throw new Error('ChatGPT returned an invalid metadata page')
     const hasMore =
@@ -507,17 +531,18 @@ export class ChatGPTParser implements ProviderParser {
 
   private checkRecentResponse(response: Response, missingDetailAllowed = false): void {
     const retryAfterUntil = retryAfterDeadline(response.headers?.get('Retry-After'), Date.now())
+    // A Cloudflare challenge (403 HTML, cf-mitigated) is throttling, not a sign-out;
+    // a JSON 401/403 is still an authentication restriction.
+    if (isProviderThrottleResponse(response)) {
+      throw new RecentChatGptRestrictionError({ reason: 'rate_limited', retryAfterUntil })
+    }
     if (response.status === 401 || response.status === 403) {
       throw new RecentChatGptRestrictionError({
         reason: 'authentication_required',
         retryAfterUntil
       })
     }
-    if (
-      isRateLimitedResponse(response) ||
-      response.status === 503 ||
-      (!response.ok && retryAfterUntil)
-    ) {
+    if (!response.ok && retryAfterUntil) {
       throw new RecentChatGptRestrictionError({ reason: 'rate_limited', retryAfterUntil })
     }
     if (missingDetailAllowed && (response.status === 404 || response.status === 410)) return
@@ -582,9 +607,7 @@ export class ChatGPTParser implements ProviderParser {
           continue
         }
 
-        if (isRateLimitedResponse(response)) {
-          throw new ProviderRateLimitError()
-        }
+        if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
 
         if (!response.ok) {
           // Do not log the conversation ID: it is a private identifier.
@@ -592,7 +615,7 @@ export class ChatGPTParser implements ProviderParser {
           return null
         }
 
-        data = await response.json()
+        data = await readJsonOrThrottle(response)
         break
       }
 

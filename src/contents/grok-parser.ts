@@ -24,8 +24,12 @@ import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
 import { createDomSnapshotSupport } from '../providers/dom-snapshot'
 import { getGrokConversationId } from '../providers/grok-conversation-url'
-import { fetchGrokConversationDetail, fetchGrokConversationList } from '../providers/grok-api'
+import {
+  fetchGrokConversationDetail,
+  fetchGrokConversationListWithStatus
+} from '../providers/grok-api'
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import { throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import { isWindowClosedError, type ProviderRequestOptions } from '../core/run-deadline'
 
@@ -122,9 +126,14 @@ export class GrokParser implements ProviderParser {
   async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
     this.conversationListMeta = { source: 'sidebar', complete: false }
     try {
-      const conversations = await fetchGrokConversationList(undefined, options?.guard)
+      const { conversations, throttled } = await fetchGrokConversationListWithStatus(
+        undefined,
+        options?.guard
+      )
       this.authenticationRequired = false
-      this.conversationListMeta = { source: 'api', complete: true }
+      this.conversationListMeta = throttled
+        ? { source: 'api', complete: false, ...throttledListMeta(throttled) }
+        : { source: 'api', complete: true }
       return conversations
     } catch (error) {
       if (error instanceof Error && error.message === 'Authentication required') {

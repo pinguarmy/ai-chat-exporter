@@ -37,8 +37,9 @@ import {
   isProviderRateLimitError,
   isProviderThrottleResponse,
   readJsonOrThrottle,
-  ProviderRateLimitError
+  rateLimitErrorFromResponse
 } from '../core/provider-rate-limit'
+import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import type { ProviderRequestOptions, RunGuard } from '../core/run-deadline'
 import { readPath, type JsonRecord } from '../core/provider-payload'
@@ -408,7 +409,7 @@ export class ClaudeParser implements ProviderParser {
       const response = await fetch('https://claude.ai/api/auth/session', {
         credentials: 'include'
       })
-      if (isProviderThrottleResponse(response)) throw new ProviderRateLimitError()
+      if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
       if (response.status === 401 || response.status === 403) {
         this.authenticationRequired = true
         return null
@@ -451,7 +452,7 @@ export class ClaudeParser implements ProviderParser {
     try {
       guard?.check()
       const response = await fetch('https://claude.ai/api/bootstrap', { credentials: 'include' })
-      if (isProviderThrottleResponse(response)) throw new ProviderRateLimitError()
+      if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
       if (response.status === 401 || response.status === 403) {
         this.authenticationRequired = true
         return []
@@ -497,7 +498,7 @@ export class ClaudeParser implements ProviderParser {
           `https://claude.ai/api/organizations/${candidate}/chat_conversations?limit=1&offset=0`,
           { credentials: 'include', headers: { Accept: 'application/json' } }
         )
-        if (isProviderThrottleResponse(probe)) throw new ProviderRateLimitError()
+        if (isProviderThrottleResponse(probe)) throw rateLimitErrorFromResponse(probe)
         if (probe.ok) return candidate
       }
     } catch (error) {
@@ -533,22 +534,24 @@ export class ClaudeParser implements ProviderParser {
       return fallbackToSidebar()
     }
 
+    let throttled: unknown
     while (hasMore) {
       try {
-        guard?.check()
-        const response = await fetch(
-          `https://claude.ai/api/organizations/${orgId}/chat_conversations?limit=${limit}&offset=${offset}`,
-          {
-            credentials: 'include',
-            headers: { Accept: 'application/json' }
-          }
+        const { response, data } = await retryThrottledListPage(
+          async () => {
+            const response = await fetch(
+              `https://claude.ai/api/organizations/${orgId}/chat_conversations?limit=${limit}&offset=${offset}`,
+              {
+                credentials: 'include',
+                headers: { Accept: 'application/json' }
+              }
+            )
+            if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
+            const readable = response.ok && response.status !== 401 && response.status !== 403
+            return { response, data: readable ? await readJsonOrThrottle(response) : undefined }
+          },
+          { guard }
         )
-
-        if (isProviderThrottleResponse(response)) {
-          if (conversations.length === 0) throw new ProviderRateLimitError()
-          complete = false
-          break
-        }
 
         if (response.status === 401 || response.status === 403) {
           this.authenticationRequired = true
@@ -557,7 +560,7 @@ export class ClaudeParser implements ProviderParser {
           break
         }
 
-        if (!response.ok) {
+        if (!response.ok || !data) {
           complete = false
           log.error('API error', { status: response.status })
           break
@@ -566,7 +569,6 @@ export class ClaudeParser implements ProviderParser {
         apiSucceeded = true
         pagesFetched += 1
         this.authenticationRequired = false
-        const data = await readJsonOrThrottle(response)
         const items = Array.isArray(data)
           ? data
           : Array.isArray(data.conversations)
@@ -591,7 +593,13 @@ export class ClaudeParser implements ProviderParser {
         offset += limit
         if (items.length < limit) hasMore = false
       } catch (error) {
-        if (isProviderRateLimitError(error)) throw error
+        if (isProviderRateLimitError(error)) {
+          // Nothing fetched: nothing to preserve, so report the throttle.
+          if (pagesFetched === 0) throw error
+          complete = false
+          throttled = error
+          break
+        }
         complete = false
         log.error(`Error fetching conversations (${errorName(error)})`)
         break
@@ -604,6 +612,7 @@ export class ClaudeParser implements ProviderParser {
       source: 'api',
       complete,
       pagesFetched,
+      ...(throttled ? throttledListMeta(throttled) : {}),
       ...(guard?.closed ? { windowClosed: true } : {})
     }
     return conversations
@@ -630,7 +639,7 @@ export class ClaudeParser implements ProviderParser {
 
       let response = await this.fetchDetailResponse(orgId, id, guard)
 
-      if (isProviderThrottleResponse(response)) throw new ProviderRateLimitError()
+      if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
 
       // The conversation may live under another membership of the same
       // account. Try those before treating the account as signed out.
@@ -638,7 +647,7 @@ export class ClaudeParser implements ProviderParser {
         for (const candidate of await this.getMembershipOrgIds(guard)) {
           if (candidate === orgId) continue
           const alternate = await this.fetchDetailResponse(candidate, id, guard)
-          if (isProviderThrottleResponse(alternate)) throw new ProviderRateLimitError()
+          if (isProviderThrottleResponse(alternate)) throw rateLimitErrorFromResponse(alternate)
           if (alternate.ok) {
             response = alternate
             break

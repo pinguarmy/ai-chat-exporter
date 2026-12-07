@@ -36,8 +36,9 @@ import {
 } from '../providers/api-message-normalizer'
 import {
   isProviderRateLimitError,
-  isRateLimitedResponse,
-  ProviderRateLimitError
+  isProviderThrottleResponse,
+  readJsonOrThrottle,
+  rateLimitErrorFromResponse
 } from '../core/provider-rate-limit'
 import {
   dedupeMessageReferences,
@@ -45,6 +46,7 @@ import {
   normalizeReferenceTitle,
   isPrivateReferenceUrl
 } from '../core/message-references'
+import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import {
   isWindowClosedError,
@@ -429,39 +431,47 @@ export class DeepSeekParser implements ProviderParser {
     const seen = new Set<string>()
     let paginationFailed = false
     let pagesFetched = 0
+    let throttled: unknown
 
     try {
       const maxPages = 100
       let cursor = ''
       let offset = 0
       const seenCursors = new Set<string>()
-      let endpoint: string | null = null
+      let endpoint = null as string | null
       for (let page = 0; page < maxPages; page++) {
-        let response: Response | null = null
-        const candidates: string[] = endpoint ? [endpoint] : [...DEEPSEEK_HISTORY_ENDPOINTS]
-        for (const base of candidates) {
-          guard?.check()
-          response = await fetch(deepSeekHistoryUrl(base, cursor, offset), {
-            method: 'GET',
-            credentials: 'include',
-            headers: { Accept: 'application/json' }
-          })
-          if (isRateLimitedResponse(response)) throw new ProviderRateLimitError()
-          if (response.status === 401 || response.status === 403) {
-            this.authenticationRequired = true
-            throw new Error(`DeepSeek history request failed: ${response.status}`)
-          }
-          if (response.ok) {
-            endpoint = base
-            break
-          }
-          response = null
-        }
-        if (!response) throw new Error('DeepSeek history request failed: no matching endpoint')
+        // A throttled page is retried (same cursor/offset) a few times before giving up.
+        const rawPage = await retryThrottledListPage(
+          async () => {
+            let response: Response | null = null
+            const candidates: string[] = endpoint ? [endpoint] : [...DEEPSEEK_HISTORY_ENDPOINTS]
+            for (const base of candidates) {
+              guard?.check()
+              response = await fetch(deepSeekHistoryUrl(base, cursor, offset), {
+                method: 'GET',
+                credentials: 'include',
+                headers: { Accept: 'application/json' }
+              })
+              if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
+              if (response.status === 401 || response.status === 403) {
+                this.authenticationRequired = true
+                throw new Error(`DeepSeek history request failed: ${response.status}`)
+              }
+              if (response.ok) {
+                endpoint = base
+                break
+              }
+              response = null
+            }
+            if (!response) throw new Error('DeepSeek history request failed: no matching endpoint')
+            return await readJsonOrThrottle(response)
+          },
+          { guard }
+        )
 
         this.authenticationRequired = false
 
-        const pageData = parseDeepSeekHistoryPage(await response.json())
+        const pageData = parseDeepSeekHistoryPage(rawPage)
         pagesFetched += 1
         for (const rawItem of pageData.items) {
           const item: Record<string, unknown> = isJsonRecord(rawItem) ? rawItem : {}
@@ -514,11 +524,26 @@ export class DeepSeekParser implements ProviderParser {
           throw new Error('DeepSeek history pagination exceeded safe page limit')
       }
     } catch (error) {
-      if (isProviderRateLimitError(error)) throw error
+      if (isProviderRateLimitError(error)) {
+        // Nothing fetched: nothing to preserve, so report the throttle.
+        if (pagesFetched === 0) throw error
+        throttled = error
+      }
       paginationFailed = true
       // The window closed before this request: paused, not an API failure.
-      if (!isWindowClosedError(error))
+      if (!isWindowClosedError(error) && !throttled)
         log.error(`Error fetching conversations (${errorName(error)})`)
+    }
+
+    if (throttled && !guard?.closed) {
+      // Throttled partway: the pages fetched so far are real but not complete.
+      this.conversationListMeta = {
+        source: 'api',
+        complete: false,
+        pagesFetched,
+        ...throttledListMeta(throttled)
+      }
+      return conversations
     }
 
     // Never present a partially paginated API response as the complete list.
@@ -556,16 +581,14 @@ export class DeepSeekParser implements ProviderParser {
         }
       )
 
-      if (isRateLimitedResponse(response)) {
-        throw new ProviderRateLimitError()
-      }
+      if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
 
       if (!response.ok) {
         log.error('Failed to fetch conversation', { status: response.status })
         return null
       }
 
-      const data = await response.json()
+      const data = await readJsonOrThrottle(response)
       const unwrapped = unwrapDeepSeekEnvelope(data)
       const envelope: Record<string, unknown> = isJsonRecord(unwrapped) ? unwrapped : {}
       const session: Record<string, unknown> = isJsonRecord(envelope.chat_session)

@@ -8,8 +8,9 @@ import { createVerificationEvidence, syncSourceCompleteness } from '../core/veri
 import { stripProviderArtifacts } from '../core/dom-utils'
 import {
   isProviderRateLimitError,
-  isRateLimitedResponse,
-  ProviderRateLimitError
+  isProviderThrottleResponse,
+  readJsonOrThrottle,
+  rateLimitErrorFromResponse
 } from '../core/provider-rate-limit'
 import {
   dedupeMessageReferences,
@@ -17,6 +18,7 @@ import {
   normalizeReferenceTitle,
   isPrivateReferenceUrl
 } from '../core/message-references'
+import { retryThrottledListPage } from './throttle-retry'
 import { guardFetch, isWindowClosedError, type RunGuard } from '../core/run-deadline'
 
 type JsonRecord = Record<string, unknown>
@@ -24,6 +26,7 @@ type JsonRecord = Record<string, unknown>
 type FetchResponse = {
   ok: boolean
   status?: number
+  headers?: unknown
   json: () => Promise<unknown>
 }
 
@@ -102,6 +105,22 @@ export async function fetchGrokConversationList(
   baseFetch: FetchLike = fetch,
   guard?: RunGuard
 ): Promise<ConversationListItem[]> {
+  const result = await fetchGrokConversationListWithStatus(baseFetch, guard)
+  // This plain form has no way to flag a partial list, so a partial one fails.
+  if (result.throttled) throw result.throttled
+  return result.conversations
+}
+
+/**
+ * Like {@link fetchGrokConversationList}, but a throttle after at least one
+ * page succeeded returns the pages read so far plus the rate-limit error
+ * instead of throwing. A throttle before any page succeeded still throws.
+ */
+export async function fetchGrokConversationListWithStatus(
+  baseFetch: FetchLike = fetch,
+  guard?: RunGuard,
+  sleep?: (ms: number) => Promise<void>
+): Promise<{ conversations: ConversationListItem[]; throttled?: Error }> {
   // Checked immediately before every page request.
   const fetchFn = guardFetch(baseFetch, guard)
   const seenConversationIds = new Set<string>()
@@ -114,16 +133,29 @@ export async function fetchGrokConversationList(
       const url =
         `https://grok.com/rest/app-chat/conversations?pageSize=${GROK_LIST_PAGE_SIZE}` +
         (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '')
-      const response = await fetchFn(url, {
-        credentials: 'include',
-        headers: { Accept: 'application/json' }
-      })
-      if (isRateLimitedResponse(response)) throw new ProviderRateLimitError()
-      if (response.status === 401 || response.status === 403)
-        throw new Error('Authentication required')
-      if (!response.ok) throw new Error('Grok history request failed')
-
-      const payload = await response.json()
+      let payload: unknown
+      try {
+        // A throttled page is retried (same pageToken) a few times before giving up.
+        payload = await retryThrottledListPage(
+          async () => {
+            const response = await fetchFn(url, {
+              credentials: 'include',
+              headers: { Accept: 'application/json' }
+            })
+            if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
+            if (response.status === 401 || response.status === 403)
+              throw new Error('Authentication required')
+            if (!response.ok) throw new Error('Grok history request failed')
+            return await readJsonOrThrottle(response as unknown as Response)
+          },
+          { guard, sleep }
+        )
+      } catch (error) {
+        if (isProviderRateLimitError(error) && conversations.length > 0) {
+          return { conversations, throttled: error as Error }
+        }
+        throw error
+      }
       if (!isRecord(payload)) throw new Error('Grok history request failed')
       for (const record of listRecords(payload)) {
         const id = nonEmptyString(record.conversationId) || nonEmptyString(record.id)
@@ -145,7 +177,7 @@ export async function fetchGrokConversationList(
       }
 
       const nextPageToken = nonEmptyString(payload.nextPageToken)
-      if (!nextPageToken) return conversations
+      if (!nextPageToken) return { conversations }
       if (seenPageTokens.has(nextPageToken)) throw new Error('Grok history pagination loop')
 
       seenPageTokens.add(nextPageToken)
@@ -186,10 +218,10 @@ export async function fetchGrokConversationDetail(
       `https://grok.com/rest/app-chat/conversations_v2/${encodedId}`,
       requestInit
     )
-    if (isRateLimitedResponse(detailResponse)) throw new ProviderRateLimitError()
+    if (isProviderThrottleResponse(detailResponse)) throw rateLimitErrorFromResponse(detailResponse)
     if (!detailResponse.ok) return null
 
-    const detailPayload = await detailResponse.json()
+    const detailPayload = await readJsonOrThrottle(detailResponse as unknown as Response)
     const detail =
       isRecord(detailPayload) && isRecord(detailPayload.conversation)
         ? detailPayload.conversation
@@ -202,10 +234,10 @@ export async function fetchGrokConversationDetail(
       `https://grok.com/rest/app-chat/conversations/${encodedId}/response-node`,
       requestInit
     )
-    if (isRateLimitedResponse(nodeResponse)) throw new ProviderRateLimitError()
+    if (isProviderThrottleResponse(nodeResponse)) throw rateLimitErrorFromResponse(nodeResponse)
     if (!nodeResponse.ok) return null
 
-    const nodePayload = await nodeResponse.json()
+    const nodePayload = await readJsonOrThrottle(nodeResponse as unknown as Response)
     const nodes =
       isRecord(nodePayload) && Array.isArray(nodePayload.responseNodes)
         ? nodePayload.responseNodes.filter(isRecord)
@@ -237,10 +269,11 @@ export async function fetchGrokConversationDetail(
         body: JSON.stringify({ responseIds })
       }
     )
-    if (isRateLimitedResponse(messagesResponse)) throw new ProviderRateLimitError()
+    if (isProviderThrottleResponse(messagesResponse))
+      throw rateLimitErrorFromResponse(messagesResponse)
     if (!messagesResponse.ok) return null
 
-    const messagesPayload = await messagesResponse.json()
+    const messagesPayload = await readJsonOrThrottle(messagesResponse as unknown as Response)
     const responseRecords =
       isRecord(messagesPayload) && Array.isArray(messagesPayload.responses)
         ? messagesPayload.responses.filter(isRecord)

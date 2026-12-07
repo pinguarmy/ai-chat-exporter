@@ -34,8 +34,9 @@ import {
 } from '../providers/parser-runtime'
 import {
   isProviderRateLimitError,
-  isRateLimitedResponse,
-  ProviderRateLimitError
+  rateLimitErrorFromResponse,
+  rateLimitedResponse,
+  retryAfterMsFromResponse
 } from '../core/provider-rate-limit'
 import {
   clearStoredGeminiCredentialsForAccount,
@@ -67,6 +68,7 @@ import {
 } from '../providers/gemini/dom-messages'
 import { injectGeminiHookScript } from '../providers/gemini/hook-script'
 import { captureGeminiDomPageSnapshot } from '../providers/gemini/snapshot-dom'
+import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import {
   isWindowClosedError,
@@ -346,8 +348,14 @@ export class GeminiParser implements ProviderParser {
       body
     })
 
-    if (isRateLimitedResponse(response)) {
-      throw new ProviderRateLimitError()
+    // Google is not behind Cloudflare: only 429/503 or an explicit Retry-After
+    // is throttling. Other statuses (auth, consent pages) keep their meaning.
+    if (
+      response.status === 429 ||
+      response.status === 503 ||
+      (!response.ok && retryAfterMsFromResponse(response) !== undefined)
+    ) {
+      throw rateLimitErrorFromResponse(response)
     }
 
     if (!response.ok) {
@@ -382,11 +390,22 @@ export class GeminiParser implements ProviderParser {
       }
 
       const sessionId = await this.getSessionId()
-      const streams = await Promise.all(
+      const settled = await Promise.allSettled(
         GEMINI_LIST_MODES.map(mode =>
           this.fetchGeminiConversationListStream(authToken, sessionId, mode, guard)
         )
       )
+      const failure = settled.find(r => r.status === 'rejected') as
+        PromiseRejectedResult | undefined
+      // Any non-throttle failure keeps its original meaning.
+      const hardFailure = settled.find(
+        r => r.status === 'rejected' && !isProviderRateLimitError(r.reason)
+      ) as PromiseRejectedResult | undefined
+      if (hardFailure) throw hardFailure.reason
+      const streams = settled.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []))
+      // Nothing fetched from any stream: report the throttle rather than a list.
+      if (failure && !streams.some(stream => stream.receivedPayload)) throw failure.reason
+      const throttled = failure?.reason ?? streams.find(stream => stream.throttled)?.throttled
       const conversations = mergeGeminiConversationListItems(
         streams.flatMap(stream => stream.conversations)
       )
@@ -400,7 +419,8 @@ export class GeminiParser implements ProviderParser {
       return {
         conversations,
         source: 'api',
-        complete: streams.every(stream => stream.complete)
+        complete: !failure && streams.every(stream => stream.complete),
+        ...(throttled ? throttledListMeta(throttled) : {})
       }
     } catch (error) {
       if (isProviderRateLimitError(error)) throw error
@@ -430,18 +450,37 @@ export class GeminiParser implements ProviderParser {
     let receivedPayload = false
 
     for (let page = 0; page < GEMINI_LIST_MAX_PAGES_PER_STREAM; page++) {
-      let text: string | null = null
-      for (let attempt = 0; attempt <= 2; attempt++) {
-        text = await this.makeBatchExecuteCall(
-          'MaZiqc',
-          '/app',
-          buildGeminiRpcRequest('MaZiqc', [GEMINI_LIST_PAGE_SIZE, pageToken, [mode, null, 1]]),
-          authToken,
-          sessionId,
-          guard
+      let text: string | null
+      try {
+        // A throttled page is retried (same cursor) a few times before giving up.
+        text = await retryThrottledListPage(
+          async () => {
+            let body: string | null = null
+            for (let attempt = 0; attempt <= 2; attempt++) {
+              body = await this.makeBatchExecuteCall(
+                'MaZiqc',
+                '/app',
+                buildGeminiRpcRequest('MaZiqc', [
+                  GEMINI_LIST_PAGE_SIZE,
+                  pageToken,
+                  [mode, null, 1]
+                ]),
+                authToken,
+                sessionId,
+                guard
+              )
+              if (body) break
+              if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1_000))
+            }
+            return body
+          },
+          { guard }
         )
-        if (text) break
-        if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1_000))
+      } catch (error) {
+        if (isProviderRateLimitError(error) && receivedPayload) {
+          return { conversations, complete: false, receivedPayload, throttled: error }
+        }
+        throw error
       }
 
       if (!text) return { conversations, complete: false, receivedPayload }
@@ -619,7 +658,10 @@ export async function resolveCurrentGeminiConversation(
     const preferred = preferMoreCompleteConversation(domConversation, apiConversation)
     const renderedFallback = preferred === apiConversation ? domConversation : apiConversation
     return mergeRenderedImageAttachments(preferred, renderedFallback) || null
-  } catch {
+  } catch (error) {
+    // A throttle must reach the caller so it can back off; other API failures
+    // keep falling back to the rendered conversation.
+    if (isProviderRateLimitError(error)) throw error
     return domConversation
   }
 }
@@ -687,7 +729,9 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
           })
         })
         .catch(error => {
-          sendResponse({ error: error.message })
+          sendResponse(
+            isProviderRateLimitError(error) ? rateLimitedResponse(error) : { error: error.message }
+          )
         })
       return true
     },
@@ -705,6 +749,14 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
             meta: {
               source: result.source,
               complete: result.complete,
+              ...(result.rateLimited
+                ? {
+                    rateLimited: true,
+                    ...(result.retryAfterMs === undefined
+                      ? {}
+                      : { retryAfterMs: result.retryAfterMs })
+                  }
+                : {}),
               authRequired: parser.isAuthenticationRequired(),
               // Gemini's list timestamp is activity metadata; export detail still
               // supplies the earliest message timestamp for filename creation.
@@ -718,9 +770,10 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
             return
           }
           if (isProviderRateLimitError(error)) {
+            const limited = rateLimitedResponse(error)
             sendResponse({
-              error: error.message,
-              meta: { authRequired: parser.isAuthenticationRequired() }
+              ...limited,
+              meta: { ...limited.meta, authRequired: parser.isAuthenticationRequired() }
             })
             return
           }
@@ -764,7 +817,9 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
           sendResponse(
             guard.closed || isWindowClosedError(error)
               ? windowClosedResponse()
-              : { error: error.message }
+              : isProviderRateLimitError(error)
+                ? rateLimitedResponse(error)
+                : { error: error.message }
           )
         })
       return true

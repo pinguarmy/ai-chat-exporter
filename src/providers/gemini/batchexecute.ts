@@ -29,12 +29,17 @@ export interface GeminiConversationListResult {
   complete: boolean
   /** The automatic-run window closed mid-list: paused, not failed. */
   windowClosed?: boolean
+  /** The list stopped partway because Gemini throttled a page; carries Retry-After. */
+  rateLimited?: boolean
+  retryAfterMs?: number
 }
 
 export interface GeminiConversationListStreamResult {
   conversations: ConversationListItem[]
   complete: boolean
   receivedPayload: boolean
+  /** The rate-limit error that ended this stream early, when one did. */
+  throttled?: unknown
 }
 
 /** Gemini's list RPC exposes its row timestamp as [seconds, nanoseconds].
