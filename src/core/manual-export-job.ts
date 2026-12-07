@@ -1,4 +1,11 @@
-import type { Conversation, ConversationListItem, ExtensionSettings, ExportOptions } from './types'
+import type {
+  Conversation,
+  ConversationListItem,
+  ExportablePlatform,
+  ExtensionSettings,
+  ExportOptions
+} from './types'
+import type { AdaptiveThrottleState } from './adaptive-throttle'
 import { conversationToMarkdown } from './export-markdown'
 import { buildArchive } from './export-archive'
 import { generateFilename } from './filename'
@@ -8,9 +15,27 @@ import type { BulkFailedItem } from './bulk-retry'
 
 /** Persisted shape of a Markdown/archive bulk export queue (storage lives in platform/manual-export-job). */
 export const MANUAL_JOB_KEY = 'manualExportJob'
+export const MANUAL_RESUME_ALARM = 'manual-export-resume'
 export interface ManualExportJob {
   id: string
-  status: 'running' | 'done' | 'interrupted' | 'cancelled'
+  /**
+   * `waiting`: the provider throttled a read; the job holds the same item back
+   * until `resumeAt`, then retries it. A restarted worker keeps it waiting and
+   * the resume alarm continues it.
+   */
+  status: 'running' | 'waiting' | 'done' | 'interrupted' | 'cancelled'
+  /** Epoch ms when a `waiting` job retries, or when an `interrupted` rate-limit pause may resume. */
+  resumeAt?: number
+  /** Provider whose throttle caused the current wait (for the popup label). */
+  waitingPlatform?: ExportablePlatform
+  /** Why an `interrupted` job stopped without failing items (safe, bounded). */
+  interruptReason?: 'rate_limited'
+  /** Per-provider pacing state, so a worker restart keeps the slowed-down interval. */
+  throttle?: Partial<Record<ExportablePlatform, AdaptiveThrottleState>>
+  /** Tabs this job opened itself (never a tab the user already had open). */
+  providerTabIds?: number[]
+  /** 1 once a rate-limit pause has been granted its single automatic resume. */
+  autoResumes?: number
   items: ConversationListItem[]
   settings: ExtensionSettings
   completedIds: string[]

@@ -5,6 +5,7 @@
 import type { BackgroundConversationDetailRequest } from '../platform/background-messages'
 import type { Conversation, ConversationListItem, ExportablePlatform } from '../core/types'
 import { hasUsableConversation } from '../core/bulk-conversation'
+import { rateLimitedResponse, readRateLimit } from '../core/provider-rate-limit'
 import type { RunDeadline } from '../core/run-deadline'
 import { delay, isExportCancelledError, throwIfExportCancelled } from '../core/scheduled-export'
 import {
@@ -57,7 +58,11 @@ export async function handleFetchConversationDetailInBackgroundTab(
   onManualTab?: (id?: number) => Promise<void>,
   /** Automatic scheduled runs only: no tab or provider read may start at/after this instant. */
   runDeadline?: RunDeadline
-): Promise<{ data?: Conversation; error?: string; meta?: { windowClosed?: boolean } }> {
+): Promise<{
+  data?: Conversation
+  error?: string
+  meta?: { windowClosed?: boolean; rateLimited?: boolean; retryAfterMs?: number }
+}> {
   const windowClosed = () => (runDeadline ? Date.now() >= runDeadline.notAfter : false)
   const paused = { meta: { windowClosed: true } }
   if (!item?.url || !item?.id) {
@@ -90,6 +95,9 @@ export async function handleFetchConversationDetailInBackgroundTab(
           ...(runDeadline ? { data: { deadline: runDeadline } } : {})
         })
         if (response?.meta?.windowClosed === true) return paused
+        // A throttled provider will not recover by asking again in 750 ms:
+        // stop polling and let the caller back off.
+        if (readRateLimit(response).rateLimited) return rateLimitedResponse(response)
         const conversation = response?.data as Conversation | null | undefined
         if (hasUsableConversation(conversation, item.id)) {
           return { data: conversation }

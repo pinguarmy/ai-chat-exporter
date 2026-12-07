@@ -1,4 +1,4 @@
-import { beforeEach, it, expect, vi, type Mock } from 'vitest'
+import { afterEach, beforeEach, it, expect, vi, type Mock } from 'vitest'
 import { must, type ChromeApiMock, type DownloadFn, type StorageData } from '../helpers/chrome-mock'
 let storage: StorageData
 interface ManualJobApi extends ChromeApiMock {
@@ -10,14 +10,23 @@ interface ManualJobApi extends ChromeApiMock {
   }
   downloads: NonNullable<ChromeApiMock['downloads']> & { search: Mock; cancel: Mock }
   tabs: { remove: Mock }
+  alarms: { create: Mock; clear: Mock }
 }
 interface ManualJobRecord {
   status: string
+  resumeAt?: number
+  interruptReason?: string
+  autoResumes?: number
+  throttle?: Record<string, { intervalMs: number; throttleCount: number }>
+  failed: Array<{ id: string; category: string }>
   completedIds: string[]
   activeDownload?: { id: number }
 }
 const jobOf = (key: string) => storage[key] as ManualJobRecord
 let api: ManualJobApi
+afterEach(() => {
+  vi.useRealTimers()
+})
 beforeEach(() => {
   vi.resetModules()
   storage = {}
@@ -32,6 +41,7 @@ beforeEach(() => {
     },
     runtime: { getManifest: () => ({ version: 'test' }) },
     tabs: { remove: vi.fn() },
+    alarms: { create: vi.fn(async () => {}), clear: vi.fn(async () => true) },
     downloads: {
       download: vi.fn<DownloadFn>(async () => 7),
       search: vi.fn(async () => [{ state: 'complete' }]),
@@ -237,21 +247,257 @@ it('preserves a download that cannot be cancelled and blocks duplicate work unti
   expect(record).toHaveBeenCalledTimes(1)
   expect(api.downloads.download).not.toHaveBeenCalled()
 })
-it('stops at the first provider throttle instead of failing every remaining conversation', async () => {
+const conversationFor = (id: string) => ({
+  ...item,
+  id,
+  source: 'api' as const,
+  sourceCompleteness: 'verified' as const,
+  messages: [{ id: 'm', role: 'assistant' as const, content: 'answer' }]
+})
+const throttled = (retryAfterMs?: number) => ({
+  error: 'AI_CHAT_EXPORTER_RATE_LIMITED',
+  meta: retryAfterMs === undefined ? { rateLimited: true } : { rateLimited: true, retryAfterMs }
+})
+it('waits and retries the same conversation on a throttle instead of failing it', async () => {
+  vi.useFakeTimers()
   const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
     await import('../../src/platform/manual-export-job')
   const { DEFAULT_SETTINGS } = await import('../../src/core/types')
-  const { PROVIDER_RATE_LIMITED_ERROR } = await import('../../src/core/provider-rate-limit')
-  const items = ['a', 'b', 'c', 'd'].map(id => ({ ...item, id }))
-  const read = vi.fn(async () => ({ error: PROVIDER_RATE_LIMITED_ERROR }))
+  const items = ['a', 'b', 'c'].map(id => ({ ...item, id }))
+  const calls: string[] = []
+  let throttleNext = true
+  const read = vi.fn(async (target: { id: string }) => {
+    calls.push(target.id)
+    if (target.id === 'b' && throttleNext) {
+      throttleNext = false
+      return throttled()
+    }
+    return { data: conversationFor(target.id) }
+  })
+  const gets = vi.spyOn(api.storage.local, 'get')
   await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  const started = Date.now()
+  await startManualJob(items, DEFAULT_SETTINGS)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(jobOf(MANUAL_JOB_KEY)).toMatchObject({
+    status: 'waiting',
+    completedIds: ['a'],
+    failed: []
+  })
+  const waiting = jobOf(MANUAL_JOB_KEY)
+  expect(waiting.resumeAt).toBeGreaterThanOrEqual(started + 30_000)
+  expect(waiting.throttle?.chatgpt.throttleCount).toBe(1)
+  expect(api.alarms.create).toHaveBeenCalledWith('manual-export-resume', { when: waiting.resumeAt })
+  // The wait sleeps in short chunks and touches storage each time.
+  const getsBeforeWait = gets.mock.calls.length
+  await vi.advanceTimersByTimeAsync(41_000)
+  expect(gets.mock.calls.length - getsBeforeWait).toBeGreaterThanOrEqual(2)
+  await vi.advanceTimersByTimeAsync(60_000)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('done'))
+  expect(calls).toEqual(['a', 'b', 'b', 'c'])
+  expect(jobOf(MANUAL_JOB_KEY)).toMatchObject({ completedIds: ['a', 'b', 'c'], failed: [] })
+  expect(api.alarms.clear).toHaveBeenCalledWith('manual-export-resume')
+})
+it('honours Retry-After when it exceeds the escalating back-off', async () => {
+  vi.useFakeTimers()
+  const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  let first = true
+  const read = vi.fn(async () => {
+    if (first) {
+      first = false
+      return throttled(300_000)
+    }
+    return { data: conversationFor('c') }
+  })
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  const started = Date.now()
+  await startManualJob([item], DEFAULT_SETTINGS)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(jobOf(MANUAL_JOB_KEY).status).toBe('waiting')
+  expect(must(jobOf(MANUAL_JOB_KEY).resumeAt, 'resumeAt') - started).toBeGreaterThanOrEqual(300_000)
+  await vi.advanceTimersByTimeAsync(299_000)
+  expect(read).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(80_000)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('done'))
+  expect(read).toHaveBeenCalledTimes(2)
+})
+it('paces every read through the throttle before it starts', async () => {
+  vi.useFakeTimers()
+  const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const starts: number[] = []
+  const read = vi.fn(
+    async (
+      target: { id: string },
+      _signal: AbortSignal,
+      ctx: { beforeRequest: () => Promise<void> }
+    ) => {
+      await ctx.beforeRequest()
+      starts.push(Date.now())
+      return { data: conversationFor(target.id) }
+    }
+  )
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  await startManualJob(
+    ['a', 'b', 'c'].map(id => ({ ...item, id })),
+    DEFAULT_SETTINGS
+  )
+  await vi.advanceTimersByTimeAsync(10_000)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('done'))
+  expect(starts).toHaveLength(3)
+  expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(1200)
+  expect(starts[2] - starts[1]).toBeGreaterThanOrEqual(1200)
+})
+it('pauses as interrupted with resumeAt and leaves untried items untried when a wait is too long', async () => {
+  vi.useFakeTimers()
+  const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const items = ['a', 'b', 'c', 'd'].map(id => ({ ...item, id }))
+  const read = vi.fn(async () => throttled(2 * 60 * 60_000))
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  const started = Date.now()
   await startManualJob(items, DEFAULT_SETTINGS)
   await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('interrupted'))
   expect(read).toHaveBeenCalledTimes(1)
-  expect(jobOf(MANUAL_JOB_KEY)).toMatchObject({
+  const job = jobOf(MANUAL_JOB_KEY)
+  expect(job).toMatchObject({ completedIds: [], failed: [], interruptReason: 'rate_limited' })
+  expect(must(job.resumeAt, 'resumeAt') - started).toBeGreaterThanOrEqual(2 * 60 * 60_000)
+  // The single automatic resume is scheduled once and kept after the run ends.
+  expect(job.autoResumes).toBe(1)
+  expect(api.alarms.create).toHaveBeenCalledTimes(1)
+  expect(api.alarms.clear).toHaveBeenLastCalledWith('manual-export-resume')
+  expect(api.alarms.create.mock.invocationCallOrder[0]).toBeGreaterThan(
+    api.alarms.clear.mock.invocationCallOrder[0]
+  )
+})
+it('pauses after too many consecutive throttles without failing the remaining items', async () => {
+  vi.useFakeTimers()
+  const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const read = vi.fn(async (_target: { id: string }) => throttled(1000))
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  await startManualJob(
+    ['a', 'b'].map(id => ({ ...item, id })),
+    DEFAULT_SETTINGS
+  )
+  await vi.advanceTimersByTimeAsync(4 * 60 * 60_000)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('interrupted'))
+  expect(jobOf(MANUAL_JOB_KEY)).toMatchObject({ failed: [], interruptReason: 'rate_limited' })
+  expect(read.mock.calls.every(([target]) => target.id === 'a')).toBe(true)
+})
+it('keeps a waiting job waiting after a worker restart and the alarm resumes it with restored throttle state', async () => {
+  vi.useFakeTimers()
+  const { initializeManualJobs, resumeManualJobFromAlarm, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const resumeAt = Date.now() + 120_000
+  storage[MANUAL_JOB_KEY] = {
+    id: 'old',
+    status: 'waiting',
+    resumeAt,
+    waitingPlatform: 'chatgpt',
+    items: [item],
+    settings: DEFAULT_SETTINGS,
     completedIds: [],
-    failed: [{ id: 'a', category: 'rate_limited' }]
-  })
+    failed: [],
+    updatedAt: 0,
+    providerTabIds: [9],
+    throttle: {
+      chatgpt: {
+        baseIntervalMs: 1200,
+        intervalMs: 4800,
+        nextAllowedAt: resumeAt,
+        consecutiveThrottles: 1,
+        successesSinceChange: 0,
+        totalWaitMs: 30_000,
+        throttleCount: 1
+      }
+    }
+  }
+  const read = vi.fn(
+    async (
+      target: { id: string },
+      _signal: AbortSignal,
+      ctx: { beforeRequest: () => Promise<void> }
+    ) => {
+      await ctx.beforeRequest()
+      return { data: conversationFor(target.id) }
+    }
+  )
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  expect(jobOf(MANUAL_JOB_KEY).status).toBe('waiting')
+  expect(api.tabs.remove).toHaveBeenCalledWith(9)
+  expect(api.alarms.create).toHaveBeenCalledWith('manual-export-resume', { when: resumeAt })
+  expect(read).not.toHaveBeenCalled()
+  // An early alarm only re-arms itself.
+  await resumeManualJobFromAlarm()
+  expect(read).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(121_000)
+  await resumeManualJobFromAlarm()
+  await vi.advanceTimersByTimeAsync(10_000)
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('done'))
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(jobOf(MANUAL_JOB_KEY).throttle?.chatgpt.intervalMs).toBe(4800)
+  expect(jobOf(MANUAL_JOB_KEY).throttle?.chatgpt.throttleCount).toBe(1)
+})
+it('resumes a waiting job at worker start when its resumeAt already passed', async () => {
+  const { initializeManualJobs, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  storage[MANUAL_JOB_KEY] = {
+    id: 'old',
+    status: 'waiting',
+    resumeAt: Date.now() - 1000,
+    items: [item],
+    settings: DEFAULT_SETTINGS,
+    completedIds: [],
+    failed: [],
+    updatedAt: 0
+  }
+  const read = vi.fn(async () => ({ data: conversationFor('c') }))
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('done'))
+  expect(read).toHaveBeenCalledTimes(1)
+})
+it('stop cancels a waiting job and clears the alarm', async () => {
+  vi.useFakeTimers()
+  const { initializeManualJobs, startManualJob, stopManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  const read = vi.fn(async () => throttled())
+  await initializeManualJobs({ record: vi.fn(async () => {}), read })
+  await startManualJob([item], DEFAULT_SETTINGS)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(jobOf(MANUAL_JOB_KEY).status).toBe('waiting')
+  await stopManualJob()
+  await vi.waitFor(() => expect(jobOf(MANUAL_JOB_KEY).status).toBe('cancelled'))
+  expect(jobOf(MANUAL_JOB_KEY).resumeAt).toBeUndefined()
+  expect(api.alarms.clear).toHaveBeenCalledWith('manual-export-resume')
+})
+it('stop cancels a waiting job that survived a worker restart', async () => {
+  const { initializeManualJobs, stopManualJob, MANUAL_JOB_KEY } =
+    await import('../../src/platform/manual-export-job')
+  const { DEFAULT_SETTINGS } = await import('../../src/core/types')
+  storage[MANUAL_JOB_KEY] = {
+    id: 'old',
+    status: 'waiting',
+    resumeAt: Date.now() + 600_000,
+    items: [item],
+    settings: DEFAULT_SETTINGS,
+    completedIds: [],
+    failed: [],
+    updatedAt: 0
+  }
+  await initializeManualJobs({ record: vi.fn(async () => {}), read: vi.fn() })
+  expect(jobOf(MANUAL_JOB_KEY).status).toBe('waiting')
+  await stopManualJob()
+  expect(jobOf(MANUAL_JOB_KEY).status).toBe('cancelled')
+  expect(api.alarms.clear).toHaveBeenCalledWith('manual-export-resume')
 })
 it('stops after five consecutive non-content failures and keeps earlier exports', async () => {
   const { initializeManualJobs, startManualJob, MANUAL_JOB_KEY } =

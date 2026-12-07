@@ -18,6 +18,8 @@ import {
 } from '../platform/preview-snapshots'
 import { cleanupPageSnapshotPreviews } from '../platform/page-snapshot-cache'
 import { cleanupRecoveryDrafts } from '../platform/recovery-drafts'
+import { MANUAL_RESUME_ALARM } from '../core/manual-export-job'
+import { resumeManualJobFromAlarm } from '../platform/manual-export-job'
 import { isScheduledRunActive, startScheduledExport } from './scheduled-export'
 import { getScheduledExportSettings } from './scheduled-settings'
 import { createLogger, errorName } from '../core/logger'
@@ -151,6 +153,10 @@ export function registerAlarmListener(): void {
   chrome.alarms.onAlarm.addListener(async alarm => {
     if (alarm.name === SCHEDULED_EXPORT_ALARM_NAME) {
       startScheduledExport(false)
+    }
+    if (alarm.name === MANUAL_RESUME_ALARM) {
+      void resumeManualJobFromAlarm()
+      return
     }
     if (alarm.name !== CLEANUP_ALARM_NAME) return
     try {

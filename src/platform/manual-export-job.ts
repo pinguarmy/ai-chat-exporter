@@ -1,6 +1,7 @@
 import type {
   Conversation,
   ConversationListItem,
+  ExportablePlatform,
   ExtensionSettings,
   ExportOptions,
   ExportedConversationRecord
@@ -10,23 +11,61 @@ import { diagnoseExport } from '../core/export-archive'
 import { downloadBackgroundPayload, resolveDownloadedFilename } from './download-completion'
 import { isConversationExportable } from '../core/conversation-integrity'
 import { categorizeBulkError } from '../core/bulk-retry'
-import { shouldStopBulkRun } from '../core/provider-rate-limit'
+import {
+  BULK_CONSECUTIVE_FAILURE_LIMIT,
+  rateLimitedResponse,
+  readRateLimit
+} from '../core/provider-rate-limit'
+import {
+  AdaptiveThrottle,
+  BACKGROUND_THROTTLE_LIMITS,
+  restoreThrottleState
+} from '../core/adaptive-throttle'
+import { delay } from '../core/scheduled-export'
 import { isExportCancelledError, throwIfExportCancelled } from '../core/export-cancel'
 import {
   MANUAL_JOB_KEY,
+  MANUAL_RESUME_ALARM,
   buildManualExportPayload,
   type ManualExportJob
 } from '../core/manual-export-job'
 
 export { MANUAL_JOB_KEY }
 export type { ManualExportJob }
+/** What a provider read may call back into: tab bookkeeping and pacing. */
+export interface ManualReadContext {
+  /** The transient per-conversation fallback tab (cleared with `undefined`). */
+  onTab: (id?: number) => Promise<void>
+  /** Tabs the job opened itself, persisted so a worker restart can close them. */
+  onOwnedTabs: (ids: number[]) => Promise<void>
+  /** Must be awaited before EVERY provider request so the job paces itself. */
+  beforeRequest: () => Promise<void>
+}
 interface JobDependencies {
   read: (
     item: ConversationListItem,
     signal: AbortSignal,
-    onTab: (id?: number) => Promise<void>
-  ) => Promise<{ data?: Conversation; error?: string }>
+    context: ManualReadContext
+  ) => Promise<{ data?: Conversation; error?: string; meta?: unknown }>
   record: (record: ExportedConversationRecord) => Promise<void>
+  /** Close any tab the job opened; called whenever a run ends. */
+  release?: () => Promise<void>
+}
+/** A wait sleeps in chunks this long and touches storage so the MV3 worker stays alive. */
+export const KEEPALIVE_CHUNK_MS = 20_000
+const setResumeAlarm = async (at: number) => {
+  try {
+    await chrome.alarms?.create(MANUAL_RESUME_ALARM, { when: Math.max(at, Date.now() + 1000) })
+  } catch {
+    /* best-effort: the in-memory wait still resumes while the worker lives */
+  }
+}
+const clearResumeAlarm = async () => {
+  try {
+    await chrome.alarms?.clear(MANUAL_RESUME_ALARM)
+  } catch {
+    /* nothing to clear */
+  }
 }
 let controller: AbortController | null = null
 let starting: Promise<unknown> = Promise.resolve()
@@ -44,7 +83,7 @@ const read = async (): Promise<ManualExportJob | undefined> =>
 /** Reconcile persisted browser resources when MV3 restarts; never pretend the old JS queue survived. */
 export function initializeManualJobs(deps: JobDependencies): Promise<void> {
   dependencies = deps
-  return ensureInitialized()
+  return ensureInitialized().then(() => resumeManualJobFromAlarm())
 }
 
 function ensureInitialized(): Promise<void> {
@@ -60,15 +99,18 @@ function ensureInitialized(): Promise<void> {
 }
 
 async function reconcileInterruptedJob(job: ManualExportJob | undefined): Promise<void> {
-  if (!job || (!job.activeDownload && job.status !== 'running')) return
-  if (job.activeTabId) {
+  if (!job || (!job.activeDownload && job.status !== 'running' && job.status !== 'waiting')) return
+  const keepWaiting = job.status === 'waiting'
+  for (const tabId of [job.activeTabId, ...(job.providerTabIds || [])]) {
+    if (!tabId) continue
     try {
-      await chrome.tabs.remove(job.activeTabId)
+      await chrome.tabs.remove(tabId)
     } catch {
       /* best-effort cleanup; the tab may already be closed */
     }
   }
   job.activeTabId = undefined
+  job.providerTabIds = undefined
   if (job.activeDownload) {
     const active = job.activeDownload
     let [download] = await chrome.downloads.search({ id: active.id })
@@ -100,8 +142,43 @@ async function reconcileInterruptedJob(job: ManualExportJob | undefined): Promis
     }
   }
   job.activeDownload = undefined
+  if (keepWaiting && job.resumeAt) {
+    // A worker restart must not turn a rate-limit wait into a manual chore:
+    // keep waiting and make sure an alarm will continue it.
+    job.status = 'waiting'
+    await save(job)
+    await setResumeAlarm(job.resumeAt)
+    return
+  }
   job.status = 'interrupted'
   await save(job)
+}
+
+/**
+ * Continue a rate-limit wait (or the single automatic resume of a pause) once
+ * its time has come. Called from the resume alarm and at worker start; a no-op
+ * while a run is alive in this worker (its own loop wakes itself).
+ */
+export async function resumeManualJobFromAlarm(): Promise<void> {
+  try {
+    await ensureInitialized()
+    if (controller || !dependencies) return
+    const job = await read()
+    if (!job) return
+    const waiting = job.status === 'waiting'
+    const paused =
+      job.status === 'interrupted' &&
+      job.interruptReason === 'rate_limited' &&
+      job.autoResumes === 1
+    if (!waiting && !paused) return
+    if (job.resumeAt && job.resumeAt > Date.now()) {
+      await setResumeAlarm(job.resumeAt)
+      return
+    }
+    await startManualJob([], job.settings, true)
+  } catch {
+    /* the popup's Resume remaining stays available */
+  }
 }
 
 export async function startManualJob(
@@ -122,9 +199,19 @@ export async function startManualJob(
         throw new Error('Select at most 500 conversations per background run')
       const source = resume ? previous?.items : items
       if (!source?.length) throw new Error('No conversations selected')
+      // A job that paused on its throttle limits gets a fresh wait budget when
+      // it resumes; a job that only waited keeps its exact pacing state.
+      const freshBudget = resume && previous?.status === 'interrupted'
       const job: ManualExportJob =
         resume && previous
-          ? { ...previous, status: 'running', failed: [] }
+          ? {
+              ...previous,
+              status: 'running',
+              failed: [],
+              resumeAt: undefined,
+              waitingPlatform: undefined,
+              interruptReason: undefined
+            }
           : {
               id: crypto.randomUUID(),
               diagnosticCount: 0,
@@ -142,12 +229,28 @@ export async function startManualJob(
         controller = null
         throw err
       }
-      void run(job, controller)
+      await clearResumeAlarm()
+      void run(job, controller, freshBudget)
         .catch(async () => {
           job.status = 'interrupted'
+          job.resumeAt = undefined
+          job.interruptReason = undefined
           await save(job).catch(() => undefined)
         })
-        .finally(() => {
+        .finally(async () => {
+          try {
+            await dependencies.release?.()
+          } catch {
+            /* the tab may already be closed; restart reconciliation retries */
+          }
+          if (job.activeTabId || job.providerTabIds) {
+            job.activeTabId = undefined
+            job.providerTabIds = undefined
+            await save(job).catch(() => undefined)
+          }
+          const pausedForAutoResume =
+            job.status === 'interrupted' && job.interruptReason === 'rate_limited' && job.resumeAt
+          if (!pausedForAutoResume || job.autoResumes !== 1) await clearResumeAlarm()
           controller = null
         })
       return job
@@ -157,25 +260,127 @@ export async function startManualJob(
 }
 export async function stopManualJob(): Promise<void> {
   await starting.catch(() => undefined)
-  controller?.abort()
+  if (controller) {
+    controller.abort()
+    return
+  }
+  // No run is alive in this worker (it restarted during a rate-limit wait).
+  await ensureInitialized().catch(() => undefined)
+  const job = await read()
+  if (job?.status === 'waiting') {
+    job.status = 'cancelled'
+    job.resumeAt = undefined
+    job.waitingPlatform = undefined
+    await save(job)
+  }
+  await clearResumeAlarm()
 }
 
-async function run(job: ManualExportJob, abort: AbortController): Promise<void> {
+async function run(
+  job: ManualExportJob,
+  abort: AbortController,
+  freshBudget: boolean
+): Promise<void> {
   const settings = job.settings
   const options: ExportOptions = { ...settings, format: 'markdown' }
+  const throttles = new Map<ExportablePlatform, AdaptiveThrottle>()
+  const throttleFor = (platform: ExportablePlatform): AdaptiveThrottle => {
+    let throttle = throttles.get(platform)
+    if (!throttle) {
+      const state = restoreThrottleState(job.throttle?.[platform], platform)
+      if (freshBudget) {
+        state.consecutiveThrottles = 0
+        state.totalWaitMs = 0
+      }
+      throttle = new AdaptiveThrottle(state, { limits: BACKGROUND_THROTTLE_LIMITS })
+      throttles.set(platform, throttle)
+    }
+    return throttle
+  }
+  const persist = async () => {
+    job.throttle = {
+      ...job.throttle,
+      ...Object.fromEntries([...throttles].map(([platform, t]) => [platform, t.snapshot()]))
+    }
+    await save(job)
+  }
+  /** Hold the same item back until `resumeAt`, staying alive and alarm-backed. */
+  const waitOut = async (platform: ExportablePlatform, resumeAt: number) => {
+    job.status = 'waiting'
+    job.resumeAt = resumeAt
+    job.waitingPlatform = platform
+    await persist()
+    await setResumeAlarm(resumeAt)
+    for (;;) {
+      const left = resumeAt - Date.now()
+      if (left <= 0) break
+      await delay(Math.min(left, KEEPALIVE_CHUNK_MS), abort.signal)
+      // Extension API calls reset the MV3 idle timer; a bare timer would not.
+      await chrome.storage.local.get(MANUAL_JOB_KEY).catch(() => undefined)
+    }
+    job.status = 'running'
+    job.resumeAt = undefined
+    job.waitingPlatform = undefined
+    await clearResumeAlarm()
+    await persist()
+  }
+  /** Read one item, backing off and retrying it on throttles. `null` = paused. */
+  const readWithBackoff = async (item: ConversationListItem): Promise<Conversation | null> => {
+    const throttle = throttleFor(item.platform)
+    const context: ManualReadContext = {
+      onTab: async id => {
+        job.activeTabId = id
+        await persist()
+      },
+      onOwnedTabs: async ids => {
+        job.providerTabIds = ids.length ? ids : undefined
+        await persist()
+      },
+      beforeRequest: () => throttle.waitForTurn(abort.signal)
+    }
+    for (;;) {
+      throwIfExportCancelled(abort.signal)
+      let result: { data?: Conversation; error?: string; meta?: unknown }
+      try {
+        result = await dependencies.read(item, abort.signal, context)
+      } catch (error) {
+        if (isExportCancelledError(error) || !readRateLimit(error).rateLimited) throw error
+        result = rateLimitedResponse(error)
+      }
+      throwIfExportCancelled(abort.signal)
+      const limit = readRateLimit(result)
+      if (limit.rateLimited) {
+        const decision = throttle.recordThrottle(limit.retryAfterMs)
+        if (decision.action === 'pause') {
+          // Untried items stay untried: nothing is marked failed for a throttle.
+          job.status = 'interrupted'
+          job.interruptReason = 'rate_limited'
+          job.waitingPlatform = item.platform
+          job.resumeAt = decision.resumeAt
+          if (!job.autoResumes) {
+            job.autoResumes = 1
+            await setResumeAlarm(decision.resumeAt)
+          }
+          await persist()
+          return null
+        }
+        await waitOut(item.platform, decision.resumeAt)
+        continue
+      }
+      const conversation = result.data
+      if (!conversation || conversation.id !== item.id || !isConversationExportable(conversation))
+        throw new Error(result.error || 'Conversation verification failed')
+      throttle.recordSuccess()
+      return conversation
+    }
+  }
   let consecutiveFailures = 0
   for (const [index, item] of job.items.entries()) {
     if (job.completedIds.includes(item.id)) continue
     try {
       throwIfExportCancelled(abort.signal)
-      const result = await dependencies.read(item, abort.signal, async id => {
-        job.activeTabId = id
-        await save(job)
-      })
-      throwIfExportCancelled(abort.signal)
-      const conversation = result.data
-      if (!conversation || conversation.id !== item.id || !isConversationExportable(conversation))
-        throw new Error(result.error || 'Conversation verification failed')
+      const conversation = await readWithBackoff(item)
+      if (!conversation) return
       job.diagnosticCount =
         (job.diagnosticCount || 0) +
         diagnoseExport(conversation)
@@ -196,7 +401,7 @@ async function run(job: ManualExportJob, abort: AbortController): Promise<void> 
           signal: abort.signal,
           onStarted: async id => {
             job.activeDownload = { id, item, filename }
-            await save(job)
+            await persist()
           }
         }
       )
@@ -215,31 +420,33 @@ async function run(job: ManualExportJob, abort: AbortController): Promise<void> 
       job.completedIds.push(item.id)
       job.activeDownload = undefined
       consecutiveFailures = 0
-      await save(job)
+      await persist()
     } catch (error) {
       if (isExportCancelledError(error)) {
         job.status = 'cancelled'
-        await save(job)
+        job.resumeAt = undefined
+        job.waitingPlatform = undefined
+        await persist()
         return
       }
       // A completed download with failed history persistence must be reconciled, not downloaded twice.
       if (job.activeDownload) {
         job.status = 'interrupted'
-        await save(job)
+        await persist()
         return
       }
       const category = categorizeBulkError(error)
       job.failed.push({ id: item.id, category })
       consecutiveFailures++
-      if (shouldStopBulkRun(category, consecutiveFailures)) {
+      if (consecutiveFailures >= BULK_CONSECUTIVE_FAILURE_LIMIT) {
         // Stop adding provider pressure. Resume re-reads only unfinished items.
         job.status = 'interrupted'
-        await save(job)
+        await persist()
         return
       }
-      await save(job)
+      await persist()
     }
   }
   job.status = 'done'
-  await save(job)
+  await persist()
 }
