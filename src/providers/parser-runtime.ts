@@ -16,7 +16,11 @@ import {
   isConversationExportable
 } from '../core/conversation-integrity'
 import { mergeRenderedImageAttachments, preferMoreCompleteConversation } from './parser-fallback'
-import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import {
+  isProviderRateLimitError,
+  rateLimitedResponse,
+  readRateLimit
+} from '../core/provider-rate-limit'
 import {
   createRunGuard,
   isRunDeadline,
@@ -250,21 +254,41 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
   // Cache deterministic authoritative-detail failures briefly so one provider
   // outage does not become an API request every 750 ms. User-triggered reads
   // can explicitly bypass this cache so the Retry button is a real retry.
-  const detailFailureCache = new Map<string, { at: number; response: ParserResponse }>()
+  const detailFailureCache = new Map<
+    string,
+    { at: number; response: ParserResponse; retryAfterMs?: number }
+  >()
+  // Never longer than 30 s: an orchestrator that backs off >= 30 s after a
+  // throttle must reach the provider again, not this cache.
   const DETAIL_FAILURE_COOLDOWN_MS = 30_000
 
   const getCachedFailure = (id: string): ParserResponse | null => {
     const cached = detailFailureCache.get(id)
     if (!cached) return null
-    if (Date.now() - cached.at > DETAIL_FAILURE_COOLDOWN_MS) {
+    const age = Date.now() - cached.at
+    if (age >= DETAIL_FAILURE_COOLDOWN_MS) {
       detailFailureCache.delete(id)
       return null
+    }
+    if (cached.retryAfterMs !== undefined) {
+      // A throttled outcome keeps its shape, with what is left of Retry-After.
+      return rateLimitedResponse({
+        error: undefined,
+        meta: { rateLimited: true, retryAfterMs: cached.retryAfterMs - age }
+      })
     }
     return cached.response
   }
 
   const cacheFailure = (id: string, response: ParserResponse) => {
-    detailFailureCache.set(id, { at: Date.now(), response })
+    const signal = readRateLimit(response)
+    detailFailureCache.set(id, {
+      at: Date.now(),
+      response,
+      ...(signal.rateLimited && signal.retryAfterMs !== undefined
+        ? { retryAfterMs: signal.retryAfterMs }
+        : {})
+    })
   }
 
   chrome.runtime.onMessage.addListener((raw: unknown, sender, sendResponse: SendResponse) => {
@@ -298,11 +322,29 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
             sendResponse(windowClosedResponse())
             return
           }
+          const restricted = error instanceof RecentChatGptRestrictionError
+          if (
+            isProviderRateLimitError(error) ||
+            (restricted && error.restriction.reason === 'rate_limited')
+          ) {
+            const until = restricted ? error.restriction.retryAfterUntil : undefined
+            const limited = rateLimitedResponse(
+              restricted && until !== undefined
+                ? {
+                    error: undefined,
+                    meta: { rateLimited: true, retryAfterMs: until - Date.now() }
+                  }
+                : error
+            )
+            sendResponse({
+              ...limited,
+              meta: { ...limited.meta, ...(restricted ? { restriction: error.restriction } : {}) }
+            })
+            return
+          }
           sendResponse({
             error: 'ChatGPT recent export request failed.',
-            ...(error instanceof RecentChatGptRestrictionError
-              ? { meta: { restriction: error.restriction } }
-              : {})
+            ...(restricted ? { meta: { restriction: error.restriction } } : {})
           })
         })
       return true
@@ -439,7 +481,11 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
               }
               config.logApiError?.(error)
               if (config.requireApiDetailForCurrentExport) {
-                const response = apiDetailError(config, conversation)
+                // A throttle is not "detail unavailable": answer the rate-limited
+                // shape so a caller polling this tab can stop immediately.
+                const response = isProviderRateLimitError(error)
+                  ? rateLimitedResponse(error)
+                  : apiDetailError(config, conversation)
                 cacheFailure(id, response)
                 sendResponse(response)
               } else {
@@ -504,10 +550,12 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
             return
           }
           if (isProviderRateLimitError(error)) {
+            const limited = rateLimitedResponse(error)
             sendResponse({
-              error: error.message,
+              ...limited,
               meta: {
                 ...(parser.getConversationListMeta?.() || {}),
+                ...limited.meta,
                 authRequired: parser.isAuthenticationRequired()
               }
             })
@@ -568,13 +616,17 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
             return
           }
           config.logApiError?.(error)
-          if (config.requireApiDetailForCurrentExport) {
-            const response = {
-              ...apiDetailError(config, null),
-              error: isProviderRateLimitError(error)
-                ? error.message
-                : apiDetailError(config, null).error
-            }
+          if (isProviderRateLimitError(error)) {
+            const response = rateLimitedResponse(error)
+            if (
+              config.requireApiDetailForCurrentExport &&
+              typeof requestedId === 'string' &&
+              requestedId
+            )
+              cacheFailure(requestedId, response)
+            sendResponse(response)
+          } else if (config.requireApiDetailForCurrentExport) {
+            const response = apiDetailError(config, null)
             if (typeof requestedId === 'string' && requestedId) cacheFailure(requestedId, response)
             sendResponse(response)
           } else {
