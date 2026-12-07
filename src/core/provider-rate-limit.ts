@@ -8,10 +8,104 @@
 
 export const PROVIDER_RATE_LIMITED_ERROR = 'AI_CHAT_EXPORTER_RATE_LIMITED'
 
+/** Longest provider-advertised wait we carry; anything longer is clamped. */
+export const MAX_RETRY_AFTER_MS = 6 * 60 * 60_000
+
+/** Keep only a bounded, finite, positive number of milliseconds. */
+export function normalizeRetryAfterMs(value: unknown): number | undefined {
+  const ms = typeof value === 'number' ? value : Number.NaN
+  if (!Number.isFinite(ms) || ms <= 0) return undefined
+  return Math.min(Math.ceil(ms), MAX_RETRY_AFTER_MS)
+}
+
 export class ProviderRateLimitError extends Error {
-  constructor() {
+  /**
+   * How long the provider asked us to wait, when it said so (Retry-After).
+   * A number only: never the provider's raw header or body.
+   */
+  readonly retryAfterMs?: number
+
+  constructor(retryAfterMs?: number) {
     super(PROVIDER_RATE_LIMITED_ERROR)
     this.name = 'ProviderRateLimitError'
+    const normalized = normalizeRetryAfterMs(retryAfterMs)
+    if (normalized !== undefined) this.retryAfterMs = normalized
+  }
+}
+
+/**
+ * Milliseconds a response's `Retry-After` header asks for: delay-seconds or an
+ * HTTP date. Undefined when absent, malformed or already in the past.
+ */
+export function retryAfterMsFromResponse(
+  response: { headers?: unknown } | null | undefined,
+  now: number = Date.now()
+): number | undefined {
+  const headers = response?.headers as { get?: (name: string) => string | null } | undefined
+  let raw: string | null
+  try {
+    raw = typeof headers?.get === 'function' ? headers.get('retry-after') : null
+  } catch {
+    raw = null
+  }
+  const value = raw?.trim()
+  if (!value) return undefined
+  if (/^\d+(?:\.\d+)?$/.test(value)) return normalizeRetryAfterMs(Number(value) * 1000)
+  const at = Date.parse(value)
+  return Number.isFinite(at) ? normalizeRetryAfterMs(at - now) : undefined
+}
+
+/** The rate-limit error for a throttled response, carrying its Retry-After. */
+export function rateLimitErrorFromResponse(
+  response: { headers?: unknown } | null | undefined,
+  now: number = Date.now()
+): ProviderRateLimitError {
+  return new ProviderRateLimitError(retryAfterMsFromResponse(response, now))
+}
+
+/** What an orchestrator needs to know about a provider read that failed. */
+export interface RateLimitSignal {
+  rateLimited: boolean
+  retryAfterMs?: number
+}
+
+/**
+ * Read the rate-limit signal from anything a provider read can fail with: a
+ * thrown error, an error string, or a parser-runtime response shaped
+ * `{ error, meta: { rateLimited, retryAfterMs } }`.
+ */
+export function readRateLimit(value: unknown): RateLimitSignal {
+  if (value == null) return { rateLimited: false }
+  if (typeof value === 'object' && !(value instanceof Error)) {
+    const record = value as { error?: unknown; meta?: unknown }
+    const meta = (record.meta && typeof record.meta === 'object' ? record.meta : {}) as {
+      rateLimited?: unknown
+      retryAfterMs?: unknown
+    }
+    const rateLimited = meta.rateLimited === true || isProviderRateLimitError(record.error)
+    if (!rateLimited) return { rateLimited: false }
+    const retryAfterMs =
+      normalizeRetryAfterMs(meta.retryAfterMs) ??
+      (record.error instanceof ProviderRateLimitError ? record.error.retryAfterMs : undefined)
+    return retryAfterMs === undefined ? { rateLimited } : { rateLimited, retryAfterMs }
+  }
+  if (!isProviderRateLimitError(value)) return { rateLimited: false }
+  const retryAfterMs =
+    value instanceof Error
+      ? normalizeRetryAfterMs((value as { retryAfterMs?: unknown }).retryAfterMs)
+      : undefined
+  return retryAfterMs === undefined ? { rateLimited: true } : { rateLimited: true, retryAfterMs }
+}
+
+/** Runtime-message shape for a throttled read (no provider text, only a number). */
+export function rateLimitedResponse(error?: unknown): {
+  error: string
+  meta: { rateLimited: true; retryAfterMs?: number }
+} {
+  const { retryAfterMs } = readRateLimit(error ?? PROVIDER_RATE_LIMITED_ERROR)
+  return {
+    error: PROVIDER_RATE_LIMITED_ERROR,
+    meta: retryAfterMs === undefined ? { rateLimited: true } : { rateLimited: true, retryAfterMs }
   }
 }
 
