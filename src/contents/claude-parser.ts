@@ -35,7 +35,8 @@ import {
 } from '../providers/claude-rich-text'
 import {
   isProviderRateLimitError,
-  isRateLimitedResponse,
+  isProviderThrottleResponse,
+  readJsonOrThrottle,
   ProviderRateLimitError
 } from '../core/provider-rate-limit'
 import { createLogger, errorName } from '../core/logger'
@@ -404,13 +405,13 @@ export class ClaudeParser implements ProviderParser {
       const response = await fetch('https://claude.ai/api/auth/session', {
         credentials: 'include'
       })
-      if (isRateLimitedResponse(response)) throw new ProviderRateLimitError()
+      if (isProviderThrottleResponse(response)) throw new ProviderRateLimitError()
       if (response.status === 401 || response.status === 403) {
         this.authenticationRequired = true
         return null
       }
       if (response.ok) {
-        const data = await response.json()
+        const data = await readJsonOrThrottle(response)
         if (data.orgID) {
           this.cachedOrgId = data.orgID
           this.authenticationRequired = false
@@ -446,13 +447,13 @@ export class ClaudeParser implements ProviderParser {
   private async getMembershipOrgIds(): Promise<string[]> {
     try {
       const response = await fetch('https://claude.ai/api/bootstrap', { credentials: 'include' })
-      if (isRateLimitedResponse(response)) throw new ProviderRateLimitError()
+      if (isProviderThrottleResponse(response)) throw new ProviderRateLimitError()
       if (response.status === 401 || response.status === 403) {
         this.authenticationRequired = true
         return []
       }
       if (!response.ok) return []
-      const data = await response.json()
+      const data = await readJsonOrThrottle(response)
       const memberships: unknown[] = Array.isArray(data?.account?.memberships)
         ? data.account.memberships
         : []
@@ -490,7 +491,7 @@ export class ClaudeParser implements ProviderParser {
           `https://claude.ai/api/organizations/${candidate}/chat_conversations?limit=1&offset=0`,
           { credentials: 'include', headers: { Accept: 'application/json' } }
         )
-        if (isRateLimitedResponse(probe)) throw new ProviderRateLimitError()
+        if (isProviderThrottleResponse(probe)) throw new ProviderRateLimitError()
         if (probe.ok) return candidate
       }
     } catch (error) {
@@ -531,7 +532,7 @@ export class ClaudeParser implements ProviderParser {
           }
         )
 
-        if (isRateLimitedResponse(response)) {
+        if (isProviderThrottleResponse(response)) {
           if (conversations.length === 0) throw new ProviderRateLimitError()
           complete = false
           break
@@ -553,7 +554,7 @@ export class ClaudeParser implements ProviderParser {
         apiSucceeded = true
         pagesFetched += 1
         this.authenticationRequired = false
-        const data = await response.json()
+        const data = await readJsonOrThrottle(response)
         const items = Array.isArray(data)
           ? data
           : Array.isArray(data.conversations)
@@ -607,7 +608,7 @@ export class ClaudeParser implements ProviderParser {
 
       let response = await this.fetchDetailResponse(orgId, id)
 
-      if (isRateLimitedResponse(response)) throw new ProviderRateLimitError()
+      if (isProviderThrottleResponse(response)) throw new ProviderRateLimitError()
 
       // The conversation may live under another membership of the same
       // account. Try those before treating the account as signed out.
@@ -615,7 +616,7 @@ export class ClaudeParser implements ProviderParser {
         for (const candidate of await this.getMembershipOrgIds()) {
           if (candidate === orgId) continue
           const alternate = await this.fetchDetailResponse(candidate, id)
-          if (isRateLimitedResponse(alternate)) throw new ProviderRateLimitError()
+          if (isProviderThrottleResponse(alternate)) throw new ProviderRateLimitError()
           if (alternate.ok) {
             response = alternate
             break
@@ -636,7 +637,7 @@ export class ClaudeParser implements ProviderParser {
       }
 
       this.authenticationRequired = false
-      const data = await response.json()
+      const data = await readJsonOrThrottle(response)
       const messages: ChatMessage[] = []
       const artifacts: ConversationArtifact[] = []
 

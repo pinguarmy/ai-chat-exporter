@@ -5,6 +5,10 @@ import {
   reconcileFailedItems,
   type BulkFailedItem
 } from '../../src/core/bulk-retry'
+import {
+  PROVIDER_RATE_LIMITED_ERROR,
+  ProviderRateLimitError
+} from '../../src/core/provider-rate-limit'
 import type { ConversationListItem } from '../../src/core/types'
 
 const createItem = (id: string, title?: string): ConversationListItem => ({
@@ -21,6 +25,11 @@ describe('bulk retry helpers', () => {
       expect(categorizeBulkError(new Error('Rate limit exceeded: 429'))).toBe('rate_limited')
       expect(categorizeBulkError('rate limited by provider')).toBe('rate_limited')
       expect(categorizeBulkError(new Error('AI_CHAT_EXPORTER_RATE_LIMITED'))).toBe('rate_limited')
+    })
+
+    it('does not report provider throttling as a verification failure', () => {
+      expect(categorizeBulkError(new ProviderRateLimitError())).toBe('rate_limited')
+      expect(categorizeBulkError(new Error(PROVIDER_RATE_LIMITED_ERROR))).toBe('rate_limited')
     })
 
     it('categorizes network and connection drops safely', () => {

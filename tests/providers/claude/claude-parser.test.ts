@@ -760,4 +760,108 @@ describe('Claude Parser', () => {
       new ClaudeParser().fetchConversationDetail('conversation-id')
     ).rejects.toBeInstanceOf(ProviderRateLimitError)
   })
+
+  describe('provider throttling vs authentication on detail fetch', () => {
+    const organizationId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
+    const session = { ok: true, status: 200, json: async () => ({ orgID: organizationId }) }
+    const headers = (values: Record<string, string>) => ({
+      get: (name: string) => values[name.toLowerCase()] ?? null
+    })
+
+    it.each([
+      ['503', { ok: false, status: 503, headers: headers({}), json: async () => ({}) }],
+      ['529', { ok: false, status: 529, headers: headers({}), json: async () => ({}) }],
+      [
+        '403 with cf-mitigated',
+        {
+          ok: false,
+          status: 403,
+          headers: headers({ 'cf-mitigated': 'challenge' }),
+          json: async () => ({})
+        }
+      ],
+      [
+        '403 HTML challenge body',
+        {
+          ok: false,
+          status: 403,
+          headers: headers({ 'content-type': 'text/html; charset=UTF-8' }),
+          json: async () => ({})
+        }
+      ],
+      [
+        '200 HTML instead of JSON',
+        {
+          ok: true,
+          status: 200,
+          headers: headers({ 'content-type': 'text/html' }),
+          json: async () => {
+            throw new SyntaxError('Unexpected token <')
+          }
+        }
+      ]
+    ])('reports %s as provider throttling, not signed out', async (_label, response) => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(response)
+      vi.stubGlobal('fetch', fetchMock)
+      const { ClaudeParser } = await import('../../../src/contents/claude-parser')
+      const parser = new ClaudeParser()
+
+      await expect(parser.fetchConversationDetail('conversation-id')).rejects.toBeInstanceOf(
+        ProviderRateLimitError
+      )
+      expect(parser.isAuthenticationRequired()).toBe(false)
+      // A challenge must not trigger membership probing (extra pressure).
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps a JSON 403 as an authentication failure', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(session)
+          .mockResolvedValue({
+            ok: false,
+            status: 403,
+            headers: headers({ 'content-type': 'application/json' }),
+            json: async () => ({ error: { type: 'permission_error' } })
+          })
+      )
+      const { ClaudeParser } = await import('../../../src/contents/claude-parser')
+      const parser = new ClaudeParser()
+
+      await expect(parser.fetchConversationDetail('conversation-id')).resolves.toBeNull()
+      expect(parser.isAuthenticationRequired()).toBe(true)
+    })
+
+    it('keeps a plain 401 as an authentication failure', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(session)
+          .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+      )
+      const { ClaudeParser } = await import('../../../src/contents/claude-parser')
+      const parser = new ClaudeParser()
+
+      await expect(parser.fetchConversationDetail('conversation-id')).resolves.toBeNull()
+      expect(parser.isAuthenticationRequired()).toBe(true)
+    })
+
+    it('reports a throttled first list page as rate limited', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(session)
+          .mockResolvedValueOnce({ ok: false, status: 529, json: async () => ({}) })
+      )
+      const { ClaudeParser } = await import('../../../src/contents/claude-parser')
+
+      await expect(new ClaudeParser().fetchAllConversations()).rejects.toBeInstanceOf(
+        ProviderRateLimitError
+      )
+    })
+  })
 })
