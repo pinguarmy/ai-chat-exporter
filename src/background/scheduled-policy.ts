@@ -20,7 +20,7 @@ import {
   isExportCancelledError,
   throwIfExportCancelled
 } from '../core/scheduled-export'
-import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import { rateLimitedResponse, readRateLimit } from '../core/provider-rate-limit'
 import { prepareShareCopy } from '../core/share-copy'
 import type { RunDeadline } from '../core/run-deadline'
 
@@ -82,8 +82,16 @@ function stableHash(text: string, seed: number): string {
 export type ScheduledConversationFetchResult = {
   data?: Conversation | null
   error?: string
-  /** `windowClosed`: the allowed-hours deadline passed before a provider request started. */
-  meta?: { windowClosed?: boolean; [key: string]: unknown }
+  /**
+   * `windowClosed`: the allowed-hours deadline passed before a provider request started.
+   * `rateLimited`/`retryAfterMs`: a throttled read (see core/provider-rate-limit).
+   */
+  meta?: {
+    windowClosed?: boolean
+    rateLimited?: boolean
+    retryAfterMs?: number
+    [key: string]: unknown
+  }
 }
 
 /** Why a run stopped without being a provider failure. */
@@ -97,6 +105,8 @@ export interface ScheduledConversationResolution {
   fallbackRecovered: boolean
   /** Final failure category when neither direct detail nor page fallback is usable. */
   failureReason?: ScheduledExportFailureReason
+  /** The provider's Retry-After for a rate-limited direct read, when it gave one. */
+  retryAfterMs?: number
   /**
    * The allowed window closed before the detail could be read. Not a failure:
    * no failure is recorded and the conversation stays eligible next time.
@@ -123,7 +133,9 @@ export async function resolveScheduledConversation(
     throwIfExportCancelled(signal)
   } catch (error) {
     if (isExportCancelledError(error)) throw error
-    directResult = { error: 'detail request failed' }
+    directResult = readRateLimit(error).rateLimited
+      ? rateLimitedResponse(error)
+      : { error: 'detail request failed' }
   }
 
   const paused = (): ScheduledConversationResolution => ({
@@ -138,13 +150,25 @@ export async function resolveScheduledConversation(
     return { conversation: directConversation, fallbackRecovered: false }
   }
 
+  // A throttled provider is already under pressure: opening a whole provider
+  // page as a fallback would add exactly the load it is pushing back on. The
+  // caller waits (or cools the provider down) and retries the same item.
+  const rateLimit = readRateLimit(directResult)
+  if (rateLimit.rateLimited) {
+    return {
+      conversation: null,
+      directFailureReason: 'rate_limited',
+      fallbackRecovered: false,
+      failureReason: 'rate_limited',
+      ...(rateLimit.retryAfterMs !== undefined ? { retryAfterMs: rateLimit.retryAfterMs } : {})
+    }
+  }
+
   const directFailureReason = directConversation
     ? 'detail_incomplete'
     : isAuthenticationRequiredError(directResult.error)
       ? 'auth_required'
-      : isProviderRateLimitError(directResult.error)
-        ? 'rate_limited'
-        : 'detail_unavailable'
+      : 'detail_unavailable'
 
   if (directFailureReason === 'auth_required') {
     return {
@@ -179,12 +203,7 @@ export async function resolveScheduledConversation(
     conversation: null,
     directFailureReason,
     fallbackRecovered: false,
-    failureReason:
-      directFailureReason === 'rate_limited'
-        ? 'rate_limited'
-        : fallbackConversation
-          ? 'fallback_incomplete'
-          : 'fallback_unavailable'
+    failureReason: fallbackConversation ? 'fallback_incomplete' : 'fallback_unavailable'
   }
 }
 
@@ -240,7 +259,13 @@ export function classifyScheduledDownloadFailure(error: unknown): ScheduledExpor
 export interface ScheduledListResponse {
   data?: ConversationListItem[]
   error?: string
-  meta?: { authRequired?: boolean; windowClosed?: boolean; [key: string]: unknown }
+  meta?: {
+    authRequired?: boolean
+    windowClosed?: boolean
+    rateLimited?: boolean
+    retryAfterMs?: number
+    [key: string]: unknown
+  }
 }
 
 export async function fetchScheduledConversationList(
@@ -279,6 +304,7 @@ export async function fetchScheduledConversationList(
       lastResponse?.error ||
       lastResponse?.meta?.authRequired ||
       lastResponse?.meta?.windowClosed ||
+      lastResponse?.meta?.rateLimited ||
       (Array.isArray(lastResponse?.data) && lastResponse.data.length > 0)
     if (settled) return lastResponse
 

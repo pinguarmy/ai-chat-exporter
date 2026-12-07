@@ -36,6 +36,8 @@ interface PlatformScheduleLedgerProps {
   scheduleSettings: ScheduledExportSettings
   scheduleStatus: ScheduledExportStatus | null
   nextRunAt: Partial<Record<ExportablePlatform, number | null>>
+  /** Active per-provider cooldown after throttled runs. */
+  rateLimitedUntil?: Partial<Record<ExportablePlatform, number>>
   locale: Locale
   T: (key: MessageKey) => string
   saveScheduleSettings: (schedule: ScheduledExportSettings) => Promise<void>
@@ -45,6 +47,7 @@ export function PlatformScheduleLedger({
   scheduleSettings,
   scheduleStatus,
   nextRunAt,
+  rateLimitedUntil,
   locale,
   T,
   saveScheduleSettings
@@ -93,6 +96,7 @@ export function PlatformScheduleLedger({
               ? storedPlatformStatus.checkedAt
               : undefined
           const platformNextRun = nextRunAt[platform]
+          const cooldownUntil = rateLimitedUntil?.[platform]
           const showScheduleControls = pConfig.enabled && scheduleSettings.enabled
           const updatePlatform = (patch: Partial<typeof pConfig>) => {
             const newPlatforms = {
@@ -195,6 +199,16 @@ export function PlatformScheduleLedger({
                           : t(COPY.nextRun, locale, nextRunFormatter.format(platformNextRun))}
                   </div>
                 </div>
+              )}
+
+              {showScheduleControls && !!cooldownUntil && cooldownUntil > Date.now() && (
+                <p className="platform-hint" role="status">
+                  {t(
+                    'Rate limited. Resumes automatically after {0}.',
+                    locale,
+                    nextRunFormatter.format(cooldownUntil)
+                  )}
+                </p>
               )}
 
               {showScheduleControls && (

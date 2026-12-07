@@ -769,7 +769,8 @@ export const en = {
   '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.':
     '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.',
   'ChatGPT checks are paused until {0} after a provider restriction.':
-    'ChatGPT checks are paused until {0} after a provider restriction.'
+    'ChatGPT checks are paused until {0} after a provider restriction.',
+  'Rate limited. Resumes automatically after {0}.': 'Rate limited. Resumes automatically after {0}.'
 }
 
 export type MessageKey = keyof typeof en

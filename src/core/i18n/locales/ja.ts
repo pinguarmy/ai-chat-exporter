@@ -562,7 +562,8 @@ export const scheduleWindow = {
     '曜日・時間帯を制限すると、ブラウザは1分ごとに確認します。各プラットフォームのエクスポート頻度は変わりません。',
   'Window end (inclusive minute)': '終了時刻（その分全体を含む）',
   'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    '間隔スケジュールは保存時刻や前回実行時刻ではなく「開始時刻 + N × 間隔」に従います。遅れて起動した場合は直近の実行枠のみ実行します。明示した毎日・毎週の時刻が優先されます。'
+    '間隔スケジュールは保存時刻や前回実行時刻ではなく「開始時刻 + N × 間隔」に従います。遅れて起動した場合は直近の実行枠のみ実行します。明示した毎日・毎週の時刻が優先されます。',
+  'Rate limited. Resumes automatically after {0}.': 'レート制限中です。{0} 以降に自動で再開します。'
 } satisfies Partial<Record<MessageKey, string>>
 
 export const ja: Partial<Record<MessageKey, string>> = {

@@ -561,7 +561,8 @@ export const KEYS: readonly string[] = [
   "Stopped after {0} failed attempts in a row.",
   "The first list page may not cover the full activity window.",
   "{0} not attempted on this page, {1} with no known saved version, {2} already up to date.",
-  "ChatGPT checks are paused until {0} after a provider restriction."
+  "ChatGPT checks are paused until {0} after a provider restriction.",
+  "Rate limited. Resumes automatically after {0}."
 ]
 
 /** English copy by key index; '' means the copy equals the key. */
@@ -1089,6 +1090,7 @@ export const VALUES: readonly string[] = [
   "",
   "",
   "Destination: {0}",
+  "",
   "",
   "",
   "",

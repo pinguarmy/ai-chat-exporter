@@ -19,7 +19,6 @@ import { retainPendingDownload, completePendingDownload } from '../platform/pend
 import {
   PLATFORM_URLS,
   ScheduledConcurrencyGate,
-  ScheduledRequestPacer,
   ScheduledRunBudget,
   isAuthenticationRequiredError,
   isExportCancelledError,
@@ -29,7 +28,9 @@ import {
   shouldAdvanceScheduledLastRun,
   throwIfExportCancelled
 } from '../core/scheduled-export'
-import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import { readRateLimit } from '../core/provider-rate-limit'
+import { AdaptiveThrottle, BASE_REQUEST_INTERVAL_MS } from '../core/adaptive-throttle'
+import { SCHEDULED_THROTTLE_LIMITS } from '../core/scheduled-rate-limit'
 import type { RunDeadline } from '../core/run-deadline'
 import {
   registerScheduledRunDownload,
@@ -66,8 +67,16 @@ export interface ScheduledExportRunResult {
   processed: number
   succeeded: boolean
   cancelled?: boolean
-  /** A provider told us to slow down; queued items remain eligible for retry. */
+  /**
+   * A provider told us to slow down and the run stopped reading from it; queued
+   * items remain eligible and the caller persists a cooldown from the fields below.
+   * Not a failure: nothing is recorded against the untried items.
+   */
   rateLimited?: boolean
+  /** The provider's Retry-After for the throttle that stopped the run, when known. */
+  retryAfterMs?: number
+  /** Earliest time the in-run throttle thought reading could resume. */
+  resumeAt?: number
   /**
    * The allowed days/hours window closed mid-run. This is NOT a provider
    * failure: it never advances the checkpoint (not even repeat mode's
@@ -176,11 +185,22 @@ export async function runScheduledExportForPlatform(
       return pausedResult()
     }
 
-    if (isProviderRateLimitError(listResponse?.error)) {
+    // A throttled list (including one cut short by a throttle) is not evidence
+    // of the archive: cool the provider down instead of exporting from it.
+    const listRateLimit = readRateLimit(listResponse)
+    if (listRateLimit.rateLimited) {
       reporter.markPlatformStatus(platform, 'rate_limited')
       recordScheduledRateLimit(status, platform)
-      recordFailure('rate_limited')
-      return { attempted, processed: 1, succeeded: false, rateLimited: true }
+      void reporter.persist()
+      return {
+        attempted,
+        processed: 0,
+        succeeded: false,
+        rateLimited: true,
+        ...(listRateLimit.retryAfterMs !== undefined
+          ? { retryAfterMs: listRateLimit.retryAfterMs }
+          : {})
+      }
     }
 
     if (listResponse?.meta?.authRequired || isAuthenticationRequiredError(listResponse?.error)) {
@@ -231,9 +251,29 @@ export async function runScheduledExportForPlatform(
     // throughput for slow calls without firing an immediate request burst.
     // Markdown/download work is local and therefore runs through a separate
     // limiter; it never blocks the next eligible provider read.
-    const requestPacer = new ScheduledRequestPacer(config.requestDelayMs)
+    // The user's delay is a floor; throttles slow the provider down further.
+    const throttle = new AdaptiveThrottle(
+      Math.max(
+        Math.floor(Number(config.requestDelayMs) || 0),
+        BASE_REQUEST_INTERVAL_MS[platform] ?? 0
+      ),
+      { limits: SCHEDULED_THROTTLE_LIMITS }
+    )
     const outputGate = new ScheduledConcurrencyGate(platformConfig.maxConcurrentConversations)
     let rateLimited = false
+    let rateLimitRetryAfterMs: number | undefined
+    let rateLimitResumeAt: number | undefined
+    // Stop all new reads for this provider and leave the rest eligible.
+    const stopForCooldown = (resumeAt: number, retryAfterMs?: number) => {
+      if (!rateLimited) {
+        rateLimited = true
+        rateLimitResumeAt = resumeAt
+        rateLimitRetryAfterMs = retryAfterMs
+        reporter.markPlatformStatus(platform, 'rate_limited')
+        recordScheduledRateLimit(status, platform)
+        void reporter.persist()
+      }
+    }
 
     const exportResolvedConversation = async (
       convItem: ConversationListItem,
@@ -338,55 +378,75 @@ export async function runScheduledExportForPlatform(
       platformConfig.maxConcurrentConversations,
       async convItem => {
         if (rateLimited || !windowOpen()) return
-        await requestPacer.waitForTurn(signal)
-        // An earlier concurrent request may have reported a limit while this
-        // worker waited for its paced turn. Do not add more provider traffic.
-        // The pacer can also wait past the closing minute.
-        if (rateLimited || !windowOpen()) return
-        throwIfExportCancelled(signal)
-        // A shared claim counts a request only when it is about to start,
-        // preserving the total-run ceiling across parallel providers.
-        if (!budget.tryClaim()) return
-        attempted += 1
+        let claimed = false
+        let resolution: Awaited<ReturnType<typeof resolveScheduledConversation>>
+        for (;;) {
+          await throttle.waitForTurn(signal)
+          // An earlier concurrent request may have reported a limit while this
+          // worker waited for its paced turn. Do not add more provider traffic.
+          // The throttle can also wait past the closing minute.
+          if (rateLimited || !windowOpen()) return
+          throwIfExportCancelled(signal)
+          // A shared claim counts a request only when it is about to start,
+          // preserving the total-run ceiling across parallel providers. A retry
+          // after a short throttle is the same request: claim it once.
+          if (!claimed) {
+            if (!budget.tryClaim()) return
+            claimed = true
+            attempted += 1
+          }
 
-        const resolution = await resolveScheduledConversation(
-          convItem,
-          async () => {
-            // The paced wait and any earlier await may have crossed the close.
-            if (!windowOpen()) return { meta: { windowClosed: true } }
-            const response = await chrome.tabs.sendMessage(tabId!, {
-              type: 'FETCH_CONVERSATION_DETAIL',
-              data: {
-                id: convItem.id,
-                title: convItem.title,
-                ...(runDeadline ? { deadline: runDeadline } : {})
-              }
-            })
-            return response as ScheduledConversationFetchResult
-          },
-          item =>
-            handleFetchConversationDetailInBackgroundTab(
-              item,
-              signal,
-              runId,
-              undefined,
-              runDeadline
-            ),
-          signal
-        )
+          resolution = await resolveScheduledConversation(
+            convItem,
+            async () => {
+              // The paced wait and any earlier await may have crossed the close.
+              if (!windowOpen()) return { meta: { windowClosed: true } }
+              const response = await chrome.tabs.sendMessage(tabId!, {
+                type: 'FETCH_CONVERSATION_DETAIL',
+                data: {
+                  id: convItem.id,
+                  title: convItem.title,
+                  ...(runDeadline ? { deadline: runDeadline } : {})
+                }
+              })
+              return response as ScheduledConversationFetchResult
+            },
+            item =>
+              handleFetchConversationDetailInBackgroundTab(
+                item,
+                signal,
+                runId,
+                undefined,
+                runDeadline
+              ),
+            signal
+          )
+
+          if (resolution.directFailureReason !== 'rate_limited' || resolution.conversation) {
+            if (resolution.pausedReason !== 'windowClosed') throttle.recordSuccess()
+            break
+          }
+
+          // Throttled. Another worker may already have stopped the provider.
+          if (rateLimited) return
+          const decision = throttle.recordThrottle(resolution.retryAfterMs)
+          const crossesWindow =
+            decision.action === 'wait' &&
+            runDeadline !== undefined &&
+            decision.resumeAt >= runDeadline.notAfter
+          if (decision.action === 'pause' || crossesWindow) {
+            // Not a failure: the item was never read, so it stays eligible.
+            stopForCooldown(decision.resumeAt, resolution.retryAfterMs)
+            return
+          }
+          // 'wait': the throttle holds the next start back; retry this item.
+        }
 
         if (resolution.pausedReason === 'windowClosed') {
           windowPaused = true
           status.lastRunWindowClosed = true
           void reporter.persist()
           return
-        }
-
-        if (resolution.directFailureReason === 'rate_limited') {
-          rateLimited = true
-          reporter.markPlatformStatus(platform, 'rate_limited')
-          recordScheduledRateLimit(status, platform)
-          void reporter.persist()
         }
 
         if (!resolution.conversation) {
@@ -414,7 +474,15 @@ export async function runScheduledExportForPlatform(
 
     // A window that closed (even after the last request) leaves the run
     // paused: skipped queue entries were never attempted or counted.
-    if (windowPaused) return pausedResult()
+    if (windowPaused) {
+      return {
+        ...pausedResult(),
+        // A throttle that stopped this provider still needs its cooldown.
+        ...(rateLimited
+          ? { rateLimited, retryAfterMs: rateLimitRetryAfterMs, resumeAt: rateLimitResumeAt }
+          : {})
+      }
+    }
 
     return {
       attempted,
@@ -433,7 +501,8 @@ export async function runScheduledExportForPlatform(
             : 0,
           listComplete
         }),
-      rateLimited
+      rateLimited,
+      ...(rateLimited ? { retryAfterMs: rateLimitRetryAfterMs, resumeAt: rateLimitResumeAt } : {})
     }
   } catch (err) {
     await Promise.allSettled(outputTasks)

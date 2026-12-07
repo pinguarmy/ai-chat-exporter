@@ -23,6 +23,7 @@ interface ScheduleCardProps {
   setScheduleExpanded: (update: boolean | ((previous: boolean) => boolean)) => void
   scheduleStatus: ScheduledExportStatus | null
   nextRunAt: Partial<Record<ExportablePlatform, number | null>>
+  rateLimitedUntil?: Partial<Record<ExportablePlatform, number>>
   stoppingScheduledExport: boolean
   locale: Locale
   T: (key: MessageKey) => string
@@ -39,6 +40,7 @@ export function ScheduleCard({
   setScheduleExpanded,
   scheduleStatus,
   nextRunAt,
+  rateLimitedUntil,
   stoppingScheduledExport,
   locale,
   T,
@@ -108,6 +110,7 @@ export function ScheduleCard({
               scheduleSettings={scheduleSettings}
               scheduleStatus={scheduleStatus}
               nextRunAt={nextRunAt}
+              rateLimitedUntil={rateLimitedUntil}
               locale={locale}
               T={T}
               saveScheduleSettings={saveScheduleSettings}

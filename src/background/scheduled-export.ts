@@ -36,6 +36,11 @@ import {
 } from '../core/recent-chatgpt'
 import { runRecentChatGptExport } from './recent-chatgpt-run'
 import { runScheduledExportForPlatform } from './scheduled-platform-run'
+import { activeScheduledCooldownUntil, scheduledRateLimitKey } from '../core/scheduled-rate-limit'
+import {
+  clearScheduledPlatformCooldown,
+  recordScheduledPlatformCooldown
+} from './scheduled-rate-limit'
 import { getScheduledExportSettings } from './scheduled-settings'
 import { createScheduledStatusReporter } from './scheduled-status'
 import { createLogger } from '../core/logger'
@@ -154,6 +159,14 @@ async function checkAndRunScheduledExports(
     const platformConfig = config.platforms[platform]
     if (!platformConfig?.enabled) continue
 
+    // A provider that keeps throttling is skipped until its cooldown ends, so a
+    // one-minute alarm cannot keep hammering it. Run now is an explicit request.
+    if (!force) {
+      const rateLimitKey = scheduledRateLimitKey(platform)
+      const stored = await chrome.storage.local.get(rateLimitKey)
+      if (activeScheduledCooldownUntil(stored[rateLimitKey], now) !== undefined) continue
+    }
+
     if (platform === 'chatgpt') {
       const stored = await chrome.storage.local.get(RECENT_CHATGPT_SCHEDULE_KEY)
       const state = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
@@ -239,11 +252,30 @@ async function checkAndRunScheduledExports(
           runId,
           runDeadline
         )
+        if (runResult.rateLimited && !runResult.cancelled && !signal?.aborted) {
+          // The provider pushed back: cool it down, keep every checkpoint where
+          // it is (not even repeat mode's attempt cadence is consumed) so the
+          // same work resumes the moment the cooldown ends.
+          if (runResult.pausedReason === 'windowClosed') reporter.status.lastRunWindowClosed = true
+          await recordScheduledPlatformCooldown(platform, {
+            retryAfterMs: runResult.retryAfterMs,
+            resumeAt: runResult.resumeAt
+          })
+          return
+        }
         if (runResult.pausedReason === 'windowClosed') {
           // Paused by the allowed window, not failed: no checkpoint of any kind
           // (the repeat-mode attempt cadence below must not consume this slot).
           reporter.status.lastRunWindowClosed = true
           return
+        }
+        // Reading without a throttle ends the streak of throttled runs.
+        if (
+          !runResult.cancelled &&
+          !signal?.aborted &&
+          (runResult.succeeded || runResult.attempted > 0)
+        ) {
+          await clearScheduledPlatformCooldown(platform)
         }
         // Repeat mode honors cadence after an actual attempt, even on failure,
         // so retries cannot download the same successful prefix every wake-up.

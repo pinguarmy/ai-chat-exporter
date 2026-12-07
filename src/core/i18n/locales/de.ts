@@ -562,7 +562,9 @@ export const scheduleWindow = {
     'Bei Tages-/Zeitbeschränkungen prüft der Browser einmal pro Minute. Die Exportintervalle der Plattformen bleiben unverändert.',
   'Window end (inclusive minute)': 'Ende (ganze Minute eingeschlossen)',
   'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    'Intervallpläne folgen Fensterbeginn + N × Intervall, nicht Speicherzeit oder letztem Lauf. Bei spätem Aufwachen läuft nur der letzte fällige Termin. Explizite tägliche/wöchentliche Uhrzeiten haben Vorrang.'
+    'Intervallpläne folgen Fensterbeginn + N × Intervall, nicht Speicherzeit oder letztem Lauf. Bei spätem Aufwachen läuft nur der letzte fällige Termin. Explizite tägliche/wöchentliche Uhrzeiten haben Vorrang.',
+  'Rate limited. Resumes automatically after {0}.':
+    'Ratenbegrenzt. Wird nach {0} automatisch fortgesetzt.'
 } satisfies Partial<Record<MessageKey, string>>
 
 export const de: Partial<Record<MessageKey, string>> = {

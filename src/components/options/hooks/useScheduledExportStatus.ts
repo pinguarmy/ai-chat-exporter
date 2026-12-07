@@ -15,6 +15,10 @@ import {
   type RecentChatGptScheduleState
 } from '../../../core/recent-chatgpt'
 import { ALL_PLATFORMS } from '../../../core/scheduled-export'
+import {
+  activeScheduledCooldownUntil,
+  scheduledRateLimitKey
+} from '../../../core/scheduled-rate-limit'
 import { getNextWindowedScheduledRunAt } from '../../../core/scheduled-window'
 import { sendBackgroundMessage } from '../../../platform/background-messages'
 import { createLogger, errorName } from '../../../core/logger'
@@ -26,6 +30,10 @@ const platformKeys = ALL_PLATFORMS
 export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettings) {
   const [scheduleStatus, setScheduleStatus] = useState<ScheduledExportStatus | null>(null)
   const [nextRunAt, setNextRunAt] = useState<Partial<Record<ExportablePlatform, number | null>>>({})
+  // Per-provider cooldown after a throttled run (active entries only).
+  const [rateLimitedUntil, setRateLimitedUntil] = useState<
+    Partial<Record<ExportablePlatform, number>>
+  >({})
   const [stoppingScheduledExport, setStoppingScheduledExport] = useState(false)
 
   // The background task owns the final state. Keep the destructive action
@@ -47,17 +55,25 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
         const result = await chrome.storage.local.get([
           'scheduledExportStatus',
           RECENT_CHATGPT_SCHEDULE_KEY,
+          ...platformKeys.map(scheduledRateLimitKey),
           ...checkpointKeys
         ])
         const status = (result.scheduledExportStatus as ScheduledExportStatus | undefined) || null
         setScheduleStatus(status)
+
+        const now = Date.now()
+        const cooldowns: Partial<Record<ExportablePlatform, number>> = {}
+        for (const platform of platformKeys) {
+          const until = activeScheduledCooldownUntil(result[scheduledRateLimitKey(platform)], now)
+          if (until !== undefined) cooldowns[platform] = until
+        }
+        setRateLimitedUntil(cooldowns)
 
         if (!scheduleSettings.enabled) {
           setNextRunAt({})
           return
         }
 
-        const now = Date.now()
         const nextRuns: Partial<Record<ExportablePlatform, number | null>> = {}
         for (const platform of platformKeys) {
           const config = scheduleSettings.platforms[platform]
@@ -74,7 +90,10 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
             typeof lastRunValue === 'number' && Number.isFinite(lastRunValue) ? lastRunValue : 0
           // `null`: the weekday/hour restriction leaves no automatic slot.
           const due = getNextWindowedScheduledRunAt(config, lastRun, now, scheduleSettings)
-          nextRuns[platform] = due === null ? null : Math.max(due, state?.retryAfterUntil ?? 0)
+          nextRuns[platform] =
+            due === null
+              ? null
+              : Math.max(due, state?.retryAfterUntil ?? 0, cooldowns[platform] ?? 0)
         }
         setNextRunAt(nextRuns)
       } catch {
@@ -133,6 +152,7 @@ export function useScheduledExportStatus(scheduleSettings: ScheduledExportSettin
   return {
     scheduleStatus,
     nextRunAt,
+    rateLimitedUntil,
     stoppingScheduledExport,
     triggerScheduledExport,
     stopScheduledExport,

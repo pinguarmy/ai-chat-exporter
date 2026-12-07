@@ -542,7 +542,9 @@ export const scheduleWindow = {
     '요일/시간 제한을 사용하면 브라우저가 1분마다 확인합니다. 플랫폼 내보내기 빈도는 변경되지 않습니다.',
   'Window end (inclusive minute)': '종료 시간 (해당 분 전체 포함)',
   'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    '간격 일정은 저장 시각이나 마지막 실행이 아닌 시작 시각 + N × 간격을 따릅니다. 늦게 깨어나면 가장 최근 실행 시점만 처리합니다. 명시한 매일/매주 시각이 우선합니다.'
+    '간격 일정은 저장 시각이나 마지막 실행이 아닌 시작 시각 + N × 간격을 따릅니다. 늦게 깨어나면 가장 최근 실행 시점만 처리합니다. 명시한 매일/매주 시각이 우선합니다.',
+  'Rate limited. Resumes automatically after {0}.':
+    '요청 제한 중입니다. {0} 이후 자동으로 재개됩니다.'
 } satisfies Partial<Record<MessageKey, string>>
 
 export const ko: Partial<Record<MessageKey, string>> = {

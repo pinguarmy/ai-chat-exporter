@@ -731,7 +731,8 @@ export const scheduleWindow = {
     '启用日期或时段限制后，浏览器每分钟检查一次。各平台的导出频率保持不变。',
   'Window end (inclusive minute)': '结束时间（包含整分钟）',
   'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    '间隔排班按“开始时间 + N × 间隔”运行，不从保存时间或上次运行时间重新计时。唤醒较晚时只运行最近一个到期轮次。每天/每周明确设置的时刻优先。'
+    '间隔排班按“开始时间 + N × 间隔”运行，不从保存时间或上次运行时间重新计时。唤醒较晚时只运行最近一个到期轮次。每天/每周明确设置的时刻优先。',
+  'Rate limited. Resumes automatically after {0}.': '已被限流，将在 {0} 之后自动恢复。'
 } satisfies Partial<Record<MessageKey, string>>
 
 export const zhCN = {

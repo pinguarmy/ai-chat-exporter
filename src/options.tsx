@@ -47,6 +47,7 @@ export default function Options() {
   const {
     scheduleStatus,
     nextRunAt,
+    rateLimitedUntil,
     stoppingScheduledExport,
     triggerScheduledExport,
     stopScheduledExport,
@@ -82,6 +83,7 @@ export default function Options() {
         setScheduleExpanded={setScheduleExpanded}
         scheduleStatus={scheduleStatus}
         nextRunAt={nextRunAt}
+        rateLimitedUntil={rateLimitedUntil}
         stoppingScheduledExport={stoppingScheduledExport}
         locale={locale}
         T={T}

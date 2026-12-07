@@ -294,7 +294,7 @@ describe('a window that closes mid-run', () => {
     vi.setSystemTime(new Date(2026, 9, FRIDAY, 17, 0, 59))
     await alarm()
     expect(api.downloads.download).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(3001)
+    await vi.advanceTimersByTimeAsync(4000)
     expect(api.downloads.download).toHaveBeenCalledTimes(1)
     expect(messagesOfType('FETCH_CONVERSATION_DETAIL')).toHaveLength(1)
     completeDownload()
@@ -442,8 +442,8 @@ describe('window pause versus the repeat-mode cadence (#27)', () => {
     await import('../../src/background')
     vi.setSystemTime(new Date(2026, 9, FRIDAY, 17, 0, 59))
     await alarm()
-    // The 3 s request pacer carries the clock past 17:01 before item b starts.
-    await vi.advanceTimersByTimeAsync(3001)
+    // The 3 s request pacer (plus up to 25% jitter) carries the clock past 17:01 before item b starts.
+    await vi.advanceTimersByTimeAsync(4000)
     expect(messagesOfType('FETCH_CONVERSATION_DETAIL')).toHaveLength(1)
     expect(lastRun('chatgpt')).toBeUndefined()
     expect(status()).toMatchObject({ isRunning: false, lastRunWindowClosed: true })
@@ -451,7 +451,7 @@ describe('window pause versus the repeat-mode cadence (#27)', () => {
     // The next window may redo the whole repeat batch.
     vi.setSystemTime(new Date(2026, 9, MONDAY, 9))
     await alarm()
-    await vi.advanceTimersByTimeAsync(3001)
+    await vi.advanceTimersByTimeAsync(4000)
     expect(messagesOfType('FETCH_CONVERSATION_DETAIL').length).toBeGreaterThanOrEqual(3)
   })
 

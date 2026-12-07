@@ -730,7 +730,8 @@ export const scheduleWindow = {
     '啟用日期或時段限制後，瀏覽器每分鐘檢查一次。各平台的匯出頻率保持不變。',
   'Window end (inclusive minute)': '結束時間（包含整分鐘）',
   'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    '間隔排班按「開始時間 + N × 間隔」執行，不從儲存時間或上次執行時間重新計時。喚醒較晚時只執行最近一個到期輪次。每天/每週明確設定的時刻優先。'
+    '間隔排班按「開始時間 + N × 間隔」執行，不從儲存時間或上次執行時間重新計時。喚醒較晚時只執行最近一個到期輪次。每天/每週明確設定的時刻優先。',
+  'Rate limited. Resumes automatically after {0}.': '已被限流，將在 {0} 之後自動恢復。'
 } satisfies Partial<Record<MessageKey, string>>
 
 export const zhTW = {

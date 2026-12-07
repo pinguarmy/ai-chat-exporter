@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { PROVIDER_RATE_LIMITED_ERROR } from '../../src/core/provider-rate-limit'
+import {
+  PROVIDER_RATE_LIMITED_ERROR,
+  ProviderRateLimitError
+} from '../../src/core/provider-rate-limit'
 import type { ScheduledExportStatus } from '../../src/core/types'
 
 beforeAll(async () => {
@@ -213,16 +216,42 @@ describe('scheduled export policy', () => {
       ]
     }
 
+    // A throttled direct read must not open a whole provider page as a
+    // fallback: that is more load exactly when the provider pushes back.
+    const fetchFallback = vi.fn(async () => ({ data: recoveredConversation }))
     const result = await resolveScheduledConversation(
       item,
       async () => ({ error: PROVIDER_RATE_LIMITED_ERROR }),
-      async () => ({ data: recoveredConversation })
+      fetchFallback
     )
     expect(result).toMatchObject({
-      conversation: recoveredConversation,
+      conversation: null,
       directFailureReason: 'rate_limited',
-      fallbackRecovered: true
+      failureReason: 'rate_limited',
+      fallbackRecovered: false
     })
+    expect(result.retryAfterMs).toBeUndefined()
+    expect(fetchFallback).not.toHaveBeenCalled()
+
+    // The structured signal (and its Retry-After) is carried through.
+    const structured = await resolveScheduledConversation(
+      item,
+      async () => ({
+        error: PROVIDER_RATE_LIMITED_ERROR,
+        meta: { rateLimited: true, retryAfterMs: 42_000 }
+      }),
+      fetchFallback
+    )
+    expect(structured).toMatchObject({ directFailureReason: 'rate_limited', retryAfterMs: 42_000 })
+    const thrown = await resolveScheduledConversation(
+      item,
+      async () => {
+        throw new ProviderRateLimitError(9_000)
+      },
+      fetchFallback
+    )
+    expect(thrown).toMatchObject({ directFailureReason: 'rate_limited', retryAfterMs: 9_000 })
+    expect(fetchFallback).not.toHaveBeenCalled()
 
     const status: ScheduledExportStatus = { lastRunExported: 0, lastRunFailed: 0, isRunning: false }
     recordScheduledRateLimit(status, 'chatgpt')
