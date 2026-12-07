@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const yaml = require('yaml')
 
-const WORKFLOWS = ['ci.yml', 'release.yml', 'chrome-auth.yml']
+const WORKFLOWS = ['ci.yml', 'release.yml', 'chrome-auth.yml', 'firefox-retry.yml']
 const read = (name: string) => fs.readFileSync(`.github/workflows/${name}`, 'utf8')
 const SETUP_ACTION = '.github/actions/setup-project/action.yml'
 const PINNED_USES = /uses:\s*[\w.-]+\/[\w.-]+@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+\s*$/

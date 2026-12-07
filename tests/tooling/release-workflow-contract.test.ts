@@ -139,4 +139,80 @@ describe('release publication recovery contracts', () => {
     expect(calls).toHaveLength(2)
     expect(calls.every(call => call.method === 'GET')).toBe(true)
   })
+
+  describe('Firefox-only retry workflow', () => {
+    type RetryStep = {
+      name: string
+      run?: string
+      uses?: string
+      if?: string
+      with?: Record<string, unknown>
+      env?: Record<string, string>
+    }
+    const text = fs.readFileSync('.github/workflows/firefox-retry.yml', 'utf8')
+    const workflow = yaml.parse(text)
+    const steps = workflow.jobs.firefox.steps as RetryStep[]
+    const index = (name: string) => steps.findIndex(step => step.name === name)
+
+    it('is dispatched by hand for one released tag and serialized with releases', () => {
+      expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch'])
+      expect(workflow.on.workflow_dispatch.inputs.tag.required).toBe(true)
+      expect(workflow.on.workflow_dispatch.inputs.dry_run.default).toBe(false)
+      expect(workflow.concurrency).toEqual({
+        group: yaml.parse(fs.readFileSync('.github/workflows/release.yml', 'utf8')).concurrency
+          .group,
+        'cancel-in-progress': false
+      })
+    })
+
+    it('validates the tag before checkout and never puts inputs inside a shell script', () => {
+      expect(index('Validate tag name')).toBe(0)
+      expect(steps[0].run).toContain('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+      expect(steps[index('Checkout the released tag')].with?.ref).toBe(
+        'refs/tags/${{ inputs.tag }}'
+      )
+      for (const step of steps) expect(step.run ?? '').not.toContain('${{')
+    })
+
+    it('submits only the verified original packages to Firefox', () => {
+      const verify = steps[index('Download and verify the released Firefox packages')]
+      expect(verify.run).toContain('sha256sum --check --strict')
+      expect(verify.run).toContain('sourceCommit')
+      expect(verify.run).toContain('sourceDirty')
+      expect(index('Check tag, version and release notes')).toBeLessThan(
+        index('Download and verify the released Firefox packages')
+      )
+      expect(index('Download and verify the released Firefox packages')).toBeLessThan(
+        index('Submit to Firefox AMO')
+      )
+      expect(steps[index('Submit to Firefox AMO')].run).toContain(
+        'node scripts/publish-firefox.mjs'
+      )
+      expect(steps[index('Summarize Firefox submission')].if).toBe('always()')
+    })
+
+    it('cannot build, tag, change the Release or reach another store', () => {
+      for (const forbidden of [
+        'npm ci',
+        'npm run build',
+        'git tag',
+        'git push',
+        'gh release create',
+        'gh release upload',
+        'gh release edit',
+        '--clobber',
+        'publish-cws',
+        'publish-edge',
+        'publish-all',
+        'PLASMO_CHROME',
+        'PLASMO_EDGE',
+        'actions/cache@'
+      ]) {
+        expect(text).not.toContain(forbidden)
+      }
+      const secrets = [...text.matchAll(/secrets\.(\w+)/g)].map(match => match[1])
+      expect(new Set(secrets)).toEqual(new Set(['PLASMO_FIREFOX_ISSUER', 'PLASMO_FIREFOX_SECRET']))
+      expect(workflow.jobs.firefox.permissions).toBeUndefined()
+    })
+  })
 })
