@@ -6,6 +6,7 @@ import {
   getScheduleWindowError,
   isDueForWindowedSchedule
 } from '../../src/core/scheduled-window'
+import type { ScheduledExportSettings } from '../../src/core/types'
 import {
   getDefaultScheduledExportSettings,
   getNextScheduledRunAt,
@@ -162,8 +163,15 @@ it('finds openings at a DST gap and in the second occurrence of a repeated hour'
 it('persists disabling restrictions through a JSON settings patch without losing unrelated settings', async () => {
   const { persistSettingsPatch, settingsDifference } =
     await import('../../src/platform/settings-store')
-  const before = { ...getDefaultScheduledExportSettings(), ...weekdays, enabled: true }
-  let stored: Record<string, any> = { settings: { locale: 'ja', scheduledExport: before } }
+  const before: ScheduledExportSettings = {
+    ...getDefaultScheduledExportSettings(),
+    ...weekdays,
+    enabled: true
+  }
+  let stored: { settings: { locale: string; scheduledExport: Partial<ScheduledExportSettings> } } =
+    {
+      settings: { locale: 'ja', scheduledExport: before }
+    }
   vi.stubGlobal('chrome', {
     storage: {
       local: {

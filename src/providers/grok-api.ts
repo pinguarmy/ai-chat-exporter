@@ -17,6 +17,7 @@ import {
   normalizeReferenceTitle,
   isPrivateReferenceUrl
 } from '../core/message-references'
+import { guardFetch, isWindowClosedError, type RunGuard } from '../core/run-deadline'
 
 type JsonRecord = Record<string, unknown>
 
@@ -98,8 +99,11 @@ function extractGrokWebReferences(response: JsonRecord): MessageReference[] {
  * top-level record arrays and require an explicit conversation identifier.
  */
 export async function fetchGrokConversationList(
-  fetchFn: FetchLike = fetch
+  baseFetch: FetchLike = fetch,
+  guard?: RunGuard
 ): Promise<ConversationListItem[]> {
+  // Checked immediately before every page request.
+  const fetchFn = guardFetch(baseFetch, guard)
   const seenConversationIds = new Set<string>()
   const seenPageTokens = new Set<string>()
   const conversations: ConversationListItem[] = []
@@ -164,9 +168,12 @@ export async function fetchGrokConversationList(
  */
 export async function fetchGrokConversationDetail(
   id: string,
-  fetchFn: FetchLike = fetch
+  baseFetch: FetchLike = fetch,
+  guard?: RunGuard
 ): Promise<Conversation | null> {
   if (!id.trim()) return null
+  // Checked immediately before each of the three sequential provider requests.
+  const fetchFn = guardFetch(baseFetch, guard)
 
   const encodedId = encodeURIComponent(id)
   const requestInit: RequestInit = {
@@ -319,7 +326,7 @@ export async function fetchGrokConversationDetail(
       })
     })
   } catch (error) {
-    if (isProviderRateLimitError(error)) throw error
+    if (isProviderRateLimitError(error) || isWindowClosedError(error)) throw error
     return null
   }
 }

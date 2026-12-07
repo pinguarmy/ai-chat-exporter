@@ -16,6 +16,7 @@
  */
 import type { RecentChatGptPage } from '../core/recent-chatgpt'
 import type { Conversation, ConversationListItem, PageSnapshot } from '../core/types'
+import type { ProviderRequestOptions } from '../core/run-deadline'
 
 export interface ProviderParser {
   /** True when the current page looks like a conversation of this provider. */
@@ -37,18 +38,30 @@ export interface ProviderParser {
    * Fetch one conversation by id through the provider's authoritative source.
    * `requestedTitle` is only honoured by providers whose detail response does
    * not carry a title (Gemini).
+   *
+   * `options.guard` is present only for automatic scheduled runs. The parser
+   * must call `options.guard?.check()` immediately before EVERY provider HTTP
+   * request (pages, token refreshes, retries); a closed window must stop new
+   * requests and leave the result incomplete, never advance or retry it.
    */
-  fetchConversationDetail(id: string, requestedTitle?: string): Promise<Conversation | null>
+  fetchConversationDetail(
+    id: string,
+    requestedTitle?: string,
+    options?: ProviderRequestOptions
+  ): Promise<Conversation | null>
 
   /** Safe aggregate "the user must sign in" signal for scheduled exports. */
   isAuthenticationRequired(): boolean
 
   /** Absent on parsers that override FETCH_ALL_CONVERSATIONS (e.g. Gemini). */
-  fetchAllConversations?: () => Promise<ConversationListItem[]>
+  fetchAllConversations?: (options?: ProviderRequestOptions) => Promise<ConversationListItem[]>
 
   /** Bounded ChatGPT schedule capabilities with no provider fallback or retries. */
-  fetchRecentChatGptPage?: () => Promise<RecentChatGptPage>
-  fetchRecentChatGptDetail?: (id: string) => Promise<Conversation | null>
+  fetchRecentChatGptPage?: (options?: ProviderRequestOptions) => Promise<RecentChatGptPage>
+  fetchRecentChatGptDetail?: (
+    id: string,
+    options?: ProviderRequestOptions
+  ) => Promise<Conversation | null>
 
   /** Optional source/completeness metadata for the latest list fetch. */
   getConversationListMeta?: () => Record<string, unknown>

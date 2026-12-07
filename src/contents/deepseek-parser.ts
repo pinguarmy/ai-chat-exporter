@@ -46,6 +46,11 @@ import {
   isPrivateReferenceUrl
 } from '../core/message-references'
 import { createLogger, errorName } from '../core/logger'
+import {
+  isWindowClosedError,
+  type ProviderRequestOptions,
+  type RunGuard
+} from '../core/run-deadline'
 import { isJsonRecord } from '../core/provider-payload'
 
 const log = createLogger('DeepSeek Parser')
@@ -68,6 +73,7 @@ interface DeepSeekConversationListMeta extends Record<string, unknown> {
   source: 'api' | 'sidebar'
   complete: boolean
   pagesFetched?: number
+  windowClosed?: boolean
 }
 
 function nonEmptyString(value: unknown): string | undefined {
@@ -416,7 +422,8 @@ export class DeepSeekParser implements ProviderParser {
    * Fetch ALL conversations via DeepSeek API
    * DeepSeek uses cookie-based auth, so we can fetch directly with credentials: 'include'
    */
-  async fetchAllConversations(): Promise<ConversationListItem[]> {
+  async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
+    const guard: RunGuard | undefined = options?.guard
     this.conversationListMeta = { source: 'sidebar', complete: false }
     const conversations: ConversationListItem[] = []
     const seen = new Set<string>()
@@ -433,6 +440,7 @@ export class DeepSeekParser implements ProviderParser {
         let response: Response | null = null
         const candidates: string[] = endpoint ? [endpoint] : [...DEEPSEEK_HISTORY_ENDPOINTS]
         for (const base of candidates) {
+          guard?.check()
           response = await fetch(deepSeekHistoryUrl(base, cursor, offset), {
             method: 'GET',
             credentials: 'include',
@@ -508,13 +516,19 @@ export class DeepSeekParser implements ProviderParser {
     } catch (error) {
       if (isProviderRateLimitError(error)) throw error
       paginationFailed = true
-      log.error(`Error fetching conversations (${errorName(error)})`)
+      // The window closed before this request: paused, not an API failure.
+      if (!isWindowClosedError(error))
+        log.error(`Error fetching conversations (${errorName(error)})`)
     }
 
     // Never present a partially paginated API response as the complete list.
     // An empty, successfully parsed account is still a complete API result.
     if (paginationFailed) {
-      return this.getConversationList()
+      const list = this.getConversationList()
+      if (guard?.closed) {
+        this.conversationListMeta = { source: 'sidebar', complete: false, windowClosed: true }
+      }
+      return list
     }
 
     this.conversationListMeta = { source: 'api', complete: true, pagesFetched }
@@ -524,8 +538,13 @@ export class DeepSeekParser implements ProviderParser {
   /**
    * Fetch full conversation detail from the DeepSeek API
    */
-  async fetchConversationDetail(id: string): Promise<Conversation | null> {
+  async fetchConversationDetail(
+    id: string,
+    _requestedTitle?: string,
+    options?: ProviderRequestOptions
+  ): Promise<Conversation | null> {
     try {
+      options?.guard?.check()
       const response = await fetch(
         `https://chat.deepseek.com/api/v0/chat/history_messages?chat_session_id=${encodeURIComponent(id)}`,
         {
@@ -601,7 +620,7 @@ export class DeepSeekParser implements ProviderParser {
         })
       })
     } catch (error) {
-      if (isProviderRateLimitError(error)) throw error
+      if (isProviderRateLimitError(error) || isWindowClosedError(error)) throw error
       log.error(`Error fetching conversation detail (${errorName(error)})`)
       return null
     }

@@ -27,6 +27,7 @@ import { getGrokConversationId } from '../providers/grok-conversation-url'
 import { fetchGrokConversationDetail, fetchGrokConversationList } from '../providers/grok-api'
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
 import { createLogger, errorName } from '../core/logger'
+import { isWindowClosedError, type ProviderRequestOptions } from '../core/run-deadline'
 
 const log = createLogger('Grok Parser')
 
@@ -118,10 +119,10 @@ export class GrokParser implements ProviderParser {
    * Fetch all conversations from Grok's current API, falling back to the
    * visible sidebar only when the authenticated API cannot return a list.
    */
-  async fetchAllConversations(): Promise<ConversationListItem[]> {
+  async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
     this.conversationListMeta = { source: 'sidebar', complete: false }
     try {
-      const conversations = await fetchGrokConversationList()
+      const conversations = await fetchGrokConversationList(undefined, options?.guard)
       this.authenticationRequired = false
       this.conversationListMeta = { source: 'api', complete: true }
       return conversations
@@ -131,6 +132,11 @@ export class GrokParser implements ProviderParser {
         throw error
       }
       if (isProviderRateLimitError(error)) throw error
+      if (isWindowClosedError(error)) {
+        // Paused, not failed: report it and do not substitute a sidebar list.
+        this.conversationListMeta = { source: 'sidebar', complete: false, windowClosed: true }
+        throw error
+      }
       return this.getConversationList()
     }
   }
@@ -213,8 +219,12 @@ export class GrokParser implements ProviderParser {
   }
 
   /** Fetch a conversation by its requested ID without reading another chat's DOM. */
-  async fetchConversationDetail(id: string): Promise<Conversation | null> {
-    return fetchGrokConversationDetail(id)
+  async fetchConversationDetail(
+    id: string,
+    _requestedTitle?: string,
+    options?: ProviderRequestOptions
+  ): Promise<Conversation | null> {
+    return fetchGrokConversationDetail(id, undefined, options?.guard)
   }
 }
 

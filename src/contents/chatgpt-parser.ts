@@ -37,6 +37,11 @@ import {
   type RecentChatGptPage
 } from '../core/recent-chatgpt'
 import { createLogger, errorName } from '../core/logger'
+import {
+  isWindowClosedError,
+  type ProviderRequestOptions,
+  type RunGuard
+} from '../core/run-deadline'
 import type {
   ChatGptContentPart,
   ChatGptConversationPayload,
@@ -290,10 +295,11 @@ export class ChatGPTParser implements ProviderParser {
    * Get a ChatGPT access token by calling the session endpoint.
    * Keeps the token only in this parser instance's memory.
    */
-  private async getAccessToken(recent = false): Promise<string> {
+  private async getAccessToken(recent = false, guard?: RunGuard): Promise<string> {
     await this.legacyTokenCleanup
     if (this.accessToken) return this.accessToken
 
+    guard?.check()
     const response = await fetch(`${this.apiOrigin}/api/auth/session`, {
       credentials: 'include',
       ...(recent ? { redirect: 'error' as const } : {}),
@@ -329,7 +335,8 @@ export class ChatGPTParser implements ProviderParser {
    * Fetch ALL conversations via the ChatGPT API (same API the browser uses when scrolling the sidebar).
    * This gets far more conversations than the DOM-only approach.
    */
-  async fetchAllConversations(): Promise<ConversationListItem[]> {
+  async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
+    const guard = options?.guard
     const conversations: ConversationListItem[] = []
     this.conversationListMeta = { source: 'sidebar', complete: false }
     let offset = 0
@@ -343,18 +350,18 @@ export class ChatGPTParser implements ProviderParser {
     const maxRetries = 1
 
     // Get access token for Authorization header
-    let token = await this.getAccessToken()
+    let token = await this.getAccessToken(false, guard)
 
     while (hasMore && pagesFetched < maxPages) {
       try {
-        const response = await this.fetchConversationPage(offset, limit, token)
+        const response = await this.fetchConversationPage(offset, limit, token, false, guard)
 
         if (response.status === 401) {
           // Token expired — reset and get a new one, retry
           if (retries < maxRetries) {
             retries++
             await this.resetAccessToken()
-            token = await this.getAccessToken()
+            token = await this.getAccessToken(false, guard)
             continue
           }
           this.authenticationRequired = true
@@ -397,14 +404,22 @@ export class ChatGPTParser implements ProviderParser {
         }
       } catch (error) {
         if (isProviderRateLimitError(error)) throw error
-        log.error(`Error fetching conversations (${errorName(error)})`)
+        // The window closed before this request: paused, not an API failure.
+        if (!isWindowClosedError(error))
+          log.error(`Error fetching conversations (${errorName(error)})`)
         paginationFailed = true
         break
       }
     }
 
     if (paginationFailed || !paginationComplete) {
-      return this.getConversationList()
+      const list = this.getConversationList()
+      // Keep the paused reason distinct from a failed list (getConversationList
+      // does not touch the metadata).
+      if (guard?.closed) {
+        this.conversationListMeta = { source: 'sidebar', complete: false, windowClosed: true }
+      }
+      return list
     }
 
     this.conversationListMeta = { source: 'api', complete: true, pagesFetched }
@@ -412,9 +427,16 @@ export class ChatGPTParser implements ProviderParser {
   }
 
   /** Fetch one metadata page for the bounded schedule; never paginate or use the sidebar. */
-  async fetchRecentChatGptPage(): Promise<RecentChatGptPage> {
-    const token = await this.getAccessToken(true)
-    const response = await this.fetchConversationPage(0, RECENT_CHATGPT_PAGE_SIZE, token, true)
+  async fetchRecentChatGptPage(options?: ProviderRequestOptions): Promise<RecentChatGptPage> {
+    const guard = options?.guard
+    const token = await this.getAccessToken(true, guard)
+    const response = await this.fetchConversationPage(
+      0,
+      RECENT_CHATGPT_PAGE_SIZE,
+      token,
+      true,
+      guard
+    )
     this.checkRecentResponse(response)
     const data = await response.json()
     const items = data?.items ?? data?.conversations
@@ -438,7 +460,14 @@ export class ChatGPTParser implements ProviderParser {
     }
   }
 
-  private fetchConversationPage(offset: number, limit: number, token: string, recent = false) {
+  private fetchConversationPage(
+    offset: number,
+    limit: number,
+    token: string,
+    recent = false,
+    guard?: RunGuard
+  ) {
+    guard?.check()
     return fetch(
       `${this.apiOrigin}/backend-api/conversations?offset=${offset}&limit=${limit}&order=updated`,
       {
@@ -495,27 +524,36 @@ export class ChatGPTParser implements ProviderParser {
     if (!response.ok) throw new Error('ChatGPT request failed')
   }
 
-  fetchRecentChatGptDetail(id: string): Promise<Conversation | null> {
-    return this.fetchApiConversationDetail(id, true)
+  fetchRecentChatGptDetail(
+    id: string,
+    options?: ProviderRequestOptions
+  ): Promise<Conversation | null> {
+    return this.fetchApiConversationDetail(id, true, options?.guard)
   }
 
   /**
    * Fetch full conversation detail from the ChatGPT API.
    * Returns a complete Conversation object with messages.
    */
-  fetchConversationDetail(id: string): Promise<Conversation | null> {
-    return this.fetchApiConversationDetail(id)
+  fetchConversationDetail(
+    id: string,
+    _requestedTitle?: string,
+    options?: ProviderRequestOptions
+  ): Promise<Conversation | null> {
+    return this.fetchApiConversationDetail(id, false, options?.guard)
   }
 
   private async fetchApiConversationDetail(
     id: string,
-    recent = false
+    recent = false,
+    guard?: RunGuard
   ): Promise<Conversation | null> {
     try {
-      let token = await this.getAccessToken(recent)
+      let token = await this.getAccessToken(recent, guard)
       let data: ChatGptConversationPayload | null = null
 
       for (let attempt = 0; attempt < 2; attempt++) {
+        guard?.check()
         const response = await fetch(
           `${this.apiOrigin}/backend-api/conversation/${encodeURIComponent(id)}`,
           {
@@ -540,7 +578,7 @@ export class ChatGPTParser implements ProviderParser {
 
         if (response.status === 401 && attempt === 0) {
           await this.resetAccessToken()
-          token = await this.getAccessToken()
+          token = await this.getAccessToken(false, guard)
           continue
         }
 
@@ -753,7 +791,7 @@ export class ChatGPTParser implements ProviderParser {
         ...(recent ? {} : { rawProviderPayload: JSON.stringify(data) })
       })
     } catch (error) {
-      if (recent || isProviderRateLimitError(error)) throw error
+      if (recent || isProviderRateLimitError(error) || isWindowClosedError(error)) throw error
       log.error(`Error fetching conversation detail (${errorName(error)})`)
       return null
     }
