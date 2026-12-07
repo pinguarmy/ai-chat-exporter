@@ -265,12 +265,37 @@ describe('a throttle that needs a longer pause', () => {
     expect(status().lastRunFailureBreakdown).toEqual({})
   })
 
-  it('does not consume the repeat-cadence slot as a provider failure', async () => {
+  it('does not consume the repeat-cadence slot when resuming only refreshes overwritten files', async () => {
     schedule().platforms.chatgpt.skipAlreadyExported = false
+    schedule().platforms.chatgpt.overwriteExistingFiles = true
     await import('../../src/background')
     await wake(30_000)
     expect(detailReads()).toEqual(['a', 'b'])
     expect(lastRun('chatgpt')).toBeUndefined()
+    expect(cooldown()).toEqual({ until: expect.any(Number), streak: 1 })
+  })
+
+  it('keeps the repeat cadence once part of the batch was delivered without overwrite', async () => {
+    // Resuming would re-export "a" as a numbered copy, so the batch counts as attempted.
+    schedule().platforms.chatgpt.skipAlreadyExported = false
+    schedule().platforms.chatgpt.overwriteExistingFiles = false
+    await import('../../src/background')
+    await wake(30_000)
+    expect(detailReads()).toEqual(['a', 'b'])
+    expect(lastRun('chatgpt')).toBeTypeOf('number')
+    expect(cooldown()).toEqual({ until: expect.any(Number), streak: 1 })
+  })
+
+  it('does not consume the repeat cadence when nothing was delivered before the throttle', async () => {
+    detailScript.a = [throttled(10 * MINUTE)]
+    schedule().platforms.chatgpt.skipAlreadyExported = false
+    schedule().platforms.chatgpt.overwriteExistingFiles = false
+    await import('../../src/background')
+    await wake(30_000)
+    expect(detailReads()).toEqual(['a'])
+    expect(api.downloads.download).not.toHaveBeenCalled()
+    expect(lastRun('chatgpt')).toBeUndefined()
+    expect(cooldown()).toEqual({ until: expect.any(Number), streak: 1 })
   })
 
   it('is skipped by the due scan until the cooldown ends, then resumes and clears it', async () => {

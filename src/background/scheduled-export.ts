@@ -253,14 +253,33 @@ async function checkAndRunScheduledExports(
           runDeadline
         )
         if (runResult.rateLimited && !runResult.cancelled && !signal?.aborted) {
-          // The provider pushed back: cool it down, keep every checkpoint where
-          // it is (not even repeat mode's attempt cadence is consumed) so the
-          // same work resumes the moment the cooldown ends.
+          // The provider pushed back: cool it down and keep the checkpoint where
+          // it is, so the same work resumes the moment the cooldown ends.
           if (runResult.pausedReason === 'windowClosed') reporter.status.lastRunWindowClosed = true
           await recordScheduledPlatformCooldown(platform, {
             retryAfterMs: runResult.retryAfterMs,
             resumeAt: runResult.resumeAt
           })
+          // Repeat mode has no dedup index: resuming re-exports the batch from
+          // its start. That only refreshes files when same-name files are
+          // overwritten; otherwise it would add numbered copies of the part
+          // already delivered, so keep #27's cadence (the batch counts as
+          // attempted) once anything was processed.
+          const repeatPlatform = config.platforms[platform]
+          if (
+            !repeatPlatform.skipAlreadyExported &&
+            repeatPlatform.overwriteExistingFiles !== true &&
+            runResult.processed > 0
+          ) {
+            try {
+              await chrome.storage.local.set({
+                [`scheduledExport-lastRun-${platform}`]: platformStartedAt
+              })
+            } catch {
+              reporter.status.lastRunError = 'The scheduled checkpoint could not be saved.'
+              void reporter.persist()
+            }
+          }
           return
         }
         if (runResult.pausedReason === 'windowClosed') {
