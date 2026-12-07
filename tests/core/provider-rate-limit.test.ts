@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BULK_CONSECUTIVE_FAILURE_LIMIT,
   isProviderRateLimitError,
   isProviderThrottleResponse,
-  shouldStopBulkRun,
   isRateLimitedResponse,
   PROVIDER_RATE_LIMITED_ERROR,
   ProviderRateLimitError,
@@ -54,13 +52,6 @@ describe('provider rate-limit signal', () => {
     expect(isProviderThrottleResponse({ status: 401 })).toBe(false)
     expect(isProviderThrottleResponse({ status: 404 })).toBe(false)
     expect(isProviderThrottleResponse({ status: 200 })).toBe(false)
-  })
-
-  it('stops a bulk run at once on throttling and after repeated other failures', () => {
-    expect(shouldStopBulkRun('rate_limited', 1)).toBe(true)
-    expect(shouldStopBulkRun('verification_failed', 1)).toBe(false)
-    expect(shouldStopBulkRun('verification_failed', BULK_CONSECUTIVE_FAILURE_LIMIT - 1)).toBe(false)
-    expect(shouldStopBulkRun('verification_failed', BULK_CONSECUTIVE_FAILURE_LIMIT)).toBe(true)
   })
 
   it('reads Retry-After as seconds or an HTTP date, bounded and never negative', () => {

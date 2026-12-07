@@ -181,13 +181,8 @@ export async function readJsonOrThrottle<T = Record<string, any>>(response: Resp
   }
 }
 
-/** Bulk run circuit breaker: consecutive failures that stop adding provider pressure. */
-export const BULK_CONSECUTIVE_FAILURE_LIMIT = 5
-
 /**
- * A provider throttle stops the run at once; any other failure stops it only
- * after {@link BULK_CONSECUTIVE_FAILURE_LIMIT} failures in a row.
+ * Bulk run circuit breaker: non-throttle failures in a row that stop the run.
+ * Throttles never count here: the adaptive throttle waits them out instead.
  */
-export function shouldStopBulkRun(category: string, consecutiveFailures: number): boolean {
-  return category === 'rate_limited' || consecutiveFailures >= BULK_CONSECUTIVE_FAILURE_LIMIT
-}
+export const BULK_CONSECUTIVE_FAILURE_LIMIT = 5
