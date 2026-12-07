@@ -849,19 +849,28 @@ describe('Claude Parser', () => {
       expect(parser.isAuthenticationRequired()).toBe(true)
     })
 
-    it('reports a throttled first list page as rate limited', async () => {
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce(session)
-          .mockResolvedValueOnce({ ok: false, status: 529, json: async () => ({}) })
-      )
-      const { ClaudeParser } = await import('../../../src/contents/claude-parser')
+    it('reports a throttled first list page as rate limited once retries are exhausted', async () => {
+      vi.useFakeTimers()
+      try {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async (url: string) =>
+            String(url).endsWith('/api/auth/session')
+              ? session
+              : { ok: false, status: 529, json: async () => ({}) }
+          )
+        )
+        const { ClaudeParser } = await import('../../../src/contents/claude-parser')
 
-      await expect(new ClaudeParser().fetchAllConversations()).rejects.toBeInstanceOf(
-        ProviderRateLimitError
-      )
+        const outcome = new ClaudeParser().fetchAllConversations().then(
+          () => null,
+          error => error
+        )
+        await vi.runAllTimersAsync()
+        expect(await outcome).toBeInstanceOf(ProviderRateLimitError)
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })
