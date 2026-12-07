@@ -217,6 +217,8 @@ Browser-extension downloads remain inside the browser's download flow. Interacti
 
 For Claude, foreground bulk does not open a background tab merely to repeat the same authoritative API path after a deterministic detail failure.
 
+**Provider throttling.** Large runs (a few hundred Claude detail requests in a row was reported in issue #46) can make the provider or its CDN throttle the account. That is not a transcript problem, so Claude detail and list requests classify HTTP 429/502/503/504/529, a Cloudflare challenge (`cf-mitigated`, or an HTML body where JSON was promised) and 403/5xx responses carrying `Retry-After` as `ProviderRateLimitError`, which bulk reports as "Rate limited" rather than "Verification failed". A JSON 401/403 stays an authentication failure. A throttle stops the foreground and background runs immediately, and five consecutive failures of any kind also stop them (`shouldStopBulkRun` in `src/core/provider-rate-limit.ts`). Untried items are listed as failed so **Retry failed** (or **Resume remaining** for background runs) continues after a wait of a few minutes. Throttling is server-side, which is why it survives restarting the browser or reinstalling. Not live-tested against Claude.
+
 ### 10. Scheduled Export
 
 Scheduled export uses the same exportability contract as manual/bulk export. It must not create a weaker archive merely because it is running in the background.
