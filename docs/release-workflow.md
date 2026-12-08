@@ -128,7 +128,7 @@ Firefox身份验证通过、上传却返回`Please read and accept our Firefox A
 更新说明的去向也要分别确认：
 
 - GitHub：自动读取 `docs/releases/<版本>.md` 作为 Release 正文。
-- Firefox：上传前遍历已存在版本，目标版本已存在或在审则拒绝重复上传。创建版本后，自动从当前版本说明的`## English`与`## 中文`读取双语文本，以`release_notes`语言对象PATCH，再GET回读。若说明失败但版本已创建，只修该version ID的说明，不重传。AMO可能把Markdown转为HTML。API路径为`/api/v5/addons/addon/ai-chat-exporter%40pinguarmy.github.io/versions/<version-id>/`。
+- Firefox：上传前遍历已存在版本，目标版本已存在或在审则拒绝重复上传。创建版本后，自动从当前版本说明的`## English`与`## 中文`读取双语文本，以`release_notes`语言对象PATCH，再GET回读。若说明失败但版本已创建，只修该version ID的说明，不重传。AMO每种语言的说明最多3000字符，超出时版本已经创建、说明却被拒（1.7.0实际发生）；发布前的配置检查和`publish-firefox.mjs`现会在上传前拒绝超长或缺少语言的说明。AMO可能把Markdown转为HTML，回读长度会与提交时不同。API路径为`/api/v5/addons/addon/ai-chat-exporter%40pinguarmy.github.io/versions/<version-id>/`。
 - Edge：脚本提交的 `Automated release v<版本>` 是提审 notes，不能当作用户可见更新日志。若用户要求商店展示更新，进入对应 listing 编辑并确认。
 - Chrome：当前 API 脚本只上传包和提审，不修改商店介绍。若需在 listing 展示变化，需在开发者后台单独更新并确认。
 
