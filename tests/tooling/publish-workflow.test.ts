@@ -26,7 +26,7 @@ function fixture() {
   const rootDir = path.resolve('/publishing-test')
   const files = new Map([
     ['package.json', JSON.stringify({ version: '1.5.0' })],
-    ['docs/releases/1.5.0.md', 'Version notes'],
+    ['docs/releases/1.5.0.md', '## 中文\n\n版本说明\n\n## English\n\nVersion notes\n'],
     ['ai-chat-exporter.zip', ''],
     ['ai-chat-exporter-firefox.zip', ''],
     ['ai-chat-exporter-source.zip', '']
@@ -240,6 +240,30 @@ describe('selected publishing and summaries', () => {
     const { dependencies } = fixture()
     expect(runConfigCheck(['--upload-only'], dependencies)).toBe(1)
     expect(dependencies.fsImpl.readFileSync).not.toHaveBeenCalled()
+  })
+
+  it('rejects Firefox notes AMO would refuse before starting any child', () => {
+    const { files, dependencies, output, targets } = fixture()
+    files.set(
+      'docs/releases/1.5.0.md',
+      `## 中文\n\n版本说明\n\n## English\n\n${'x'.repeat(3001)}\n\n## Packages\n`
+    )
+    expect(runPublishAll([], dependencies)).toBe(1)
+    expect(dependencies.spawn).not.toHaveBeenCalled()
+    expect(output()).toContain('Firefox en-US release notes are 3001 characters')
+
+    expect(runPublishAll(['--only=chrome,edge'], dependencies)).toBe(0)
+    expect(targets()).toEqual(['publish-cws.mjs', 'publish-edge.mjs'])
+  })
+
+  it('requires both Firefox note languages but accepts exactly 3000 characters', () => {
+    const { files, dependencies } = fixture()
+    files.set('docs/releases/1.5.0.md', `## English\n\nVersion notes\n`)
+    expect(checkPublishingConfig(dependencies).errors).toEqual([
+      'Firefox release notes need both ## 中文 and ## English sections.'
+    ])
+    files.set('docs/releases/1.5.0.md', `## 中文\n\n说明\n\n## English\n\n${'x'.repeat(3000)}\n`)
+    expect(checkPublishingConfig(dependencies)).toEqual({ ok: true, errors: [] })
   })
 
   it('exports a side-effect-free config check using only injected files and environment', () => {

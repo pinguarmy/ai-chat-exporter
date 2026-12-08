@@ -14,6 +14,26 @@ export const publishingEnvNames = {
   edge: ['PLASMO_EDGE_CLIENT_ID', 'PLASMO_EDGE_API_KEY', 'PLASMO_EDGE_PRODUCT_ID']
 }
 
+/** AMO's per-language limit for a version's release notes. */
+export const AMO_RELEASE_NOTES_MAX_CHARS = 3000
+
+/** Problems AMO would raise with the Firefox notes, which it checks only after creating the version. */
+export function firefoxReleaseNotesErrors(text) {
+  const chinese = text.match(/^## 中文\s*\n([\s\S]*?)(?=^## English\s*$)/m)?.[1]?.trim()
+  const english = text.match(/^## English\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1]?.trim()
+  if (!chinese || !english)
+    return ['Firefox release notes need both ## 中文 and ## English sections.']
+  return [
+    ['zh-CN', chinese],
+    ['en-US', english]
+  ]
+    .filter(([, section]) => section.length > AMO_RELEASE_NOTES_MAX_CHARS)
+    .map(
+      ([language, section]) =>
+        `Firefox ${language} release notes are ${section.length} characters; AMO accepts at most ${AMO_RELEASE_NOTES_MAX_CHARS}.`
+    )
+}
+
 export function parsePublishingArgs(args, { allowModes = false } = {}) {
   let platforms = Object.keys(publishingEnvNames)
   let selected = false
@@ -77,8 +97,15 @@ export function checkPublishingConfig({
   } catch {
     errors.push('Could not read version from package.json.')
   }
-  if (version && !fsImpl.existsSync(path.join(rootDir, 'docs', 'releases', `${version}.md`))) {
+  const notesPath = version && path.join(rootDir, 'docs', 'releases', `${version}.md`)
+  if (notesPath && !fsImpl.existsSync(notesPath)) {
     errors.push(`Missing release notes: docs/releases/${version}.md.`)
+  } else if (notesPath && platforms.includes('firefox')) {
+    try {
+      errors.push(...firefoxReleaseNotesErrors(fsImpl.readFileSync(notesPath, 'utf8')))
+    } catch {
+      errors.push(`Could not read docs/releases/${version}.md.`)
+    }
   }
   return { ok: errors.length === 0, errors }
 }

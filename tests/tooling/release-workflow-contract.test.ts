@@ -140,6 +140,55 @@ describe('release publication recovery contracts', () => {
     expect(calls.every(call => call.method === 'GET')).toBe(true)
   })
 
+  it('refuses Firefox notes over the AMO limit before uploading anything', async () => {
+    let source = fs.readFileSync('scripts/publish-firefox.mjs', 'utf8')
+    source = source
+      .replace(/^import .*;?\n/gm, '')
+      .replace(
+        /^const __dirname = path\.dirname\(fileURLToPath\(import\.meta\.url\)\);?$/m,
+        "const __dirname = '/fake/scripts';"
+      )
+      .replace(/main\(\)\.catch\([\s\S]*$/, '')
+    const notes = `## 中文\n\n说明\n\n## English\n\n${'x'.repeat(3001)}\n\n## Packages\n`
+    const calls: Array<{ url: string; method: string }> = []
+    const context = vm.createContext({
+      fs: {
+        existsSync: () => true,
+        readFileSync: (file: string) =>
+          file.endsWith('package.json') ? '{"version":"1.7.0"}' : file.endsWith('.md') ? notes : '',
+        statSync: () => ({ size: 1 })
+      },
+      path: require('node:path'),
+      crypto: require('node:crypto'),
+      Buffer,
+      process: {
+        env: { PLASMO_FIREFOX_ISSUER: 'test-issuer', PLASMO_FIREFOX_SECRET: 'test-secret' },
+        argv: ['node', 'script'],
+        exit: () => {
+          throw new Error('unexpected exit')
+        }
+      },
+      console: { log: () => {}, error: () => {}, warn: () => {} },
+      fetch: async (url: string, init: { method?: string }) => {
+        calls.push({ url, method: init?.method || 'GET' })
+        return {
+          ok: true,
+          status: 200,
+          json: async () =>
+            url.includes('/versions/')
+              ? { results: [], next: null }
+              : { name: 'Test', status: 'public' }
+        }
+      }
+    })
+    vm.runInContext(source, context)
+    await expect(vm.runInContext('main()', context)).rejects.toThrow(
+      'en-US release notes are 3001 characters; AMO accepts at most 3000. No upload attempted.'
+    )
+    expect(calls).toHaveLength(2)
+    expect(calls.every(call => call.method === 'GET')).toBe(true)
+  })
+
   describe('Firefox-only retry workflow', () => {
     type RetryStep = {
       name: string

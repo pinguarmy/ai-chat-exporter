@@ -29,6 +29,8 @@ const args = process.argv.slice(2)
 const uploadOnly = args.includes('--upload-only')
 const dryRun = args.includes('--dry-run')
 const addonId = 'ai-chat-exporter@pinguarmy.github.io'
+// AMO's per-language limit for a version's release notes.
+const AMO_RELEASE_NOTES_MAX_CHARS = 3000
 const firefoxZipPath = path.resolve(rootDir, 'ai-chat-exporter-firefox.zip')
 const sourceZipPath = path.resolve(rootDir, 'ai-chat-exporter-source.zip')
 
@@ -127,6 +129,16 @@ async function main() {
   const english = notesText.match(/^## English\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1]?.trim()
   if (!chinese || !english)
     throw new Error('Firefox requires both ## 中文 and ## English release notes before upload.')
+  // AMO rejects longer notes only after the version exists, so check before uploading.
+  for (const [language, text] of [
+    ['zh-CN', chinese],
+    ['en-US', english]
+  ]) {
+    if (text.length > AMO_RELEASE_NOTES_MAX_CHARS)
+      throw new Error(
+        `Firefox ${language} release notes are ${text.length} characters; AMO accepts at most ${AMO_RELEASE_NOTES_MAX_CHARS}. No upload attempted.`
+      )
+  }
   if (!uploadOnly && !fs.existsSync(sourceZipPath))
     throw new Error('Firefox source archive missing; no upload attempted.')
   const releaseNotes = { 'en-US': english, 'zh-CN': chinese }
