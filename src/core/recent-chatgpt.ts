@@ -2,6 +2,7 @@ import type { PlatformScheduleConfig } from './types'
 
 export const RECENT_CHATGPT_SCHEDULE_KEY = 'scheduledExport-chatgptRecentSchedule'
 export const RECENT_CHATGPT_STAGING_FOLDER = 'AI Chat Exports/ChatGPT Recent'
+export const RECENT_INVENTORY_LIMIT = 1000
 export const RECENT_CHATGPT_MAX_PER_RUN = 100
 export const DEFAULT_RECENT_CHATGPT_MAX_PER_RUN = 3
 export const RECENT_CHATGPT_CONSECUTIVE_FAILURE_LIMIT = 3
@@ -28,7 +29,22 @@ export interface RecentChatGptScheduleState {
   deferred?: Record<string, { version: number; attemptedAt: number }>
 }
 
+export type CatchUpRequest = { action: 'preview' } | { action: 'apply'; previewId: string }
+
 export interface RecentChatGptRunStatus {
+  mode?: 'preview' | 'apply'
+  offset?: number
+  previewId?: string
+  hasMore?: boolean
+  endOfList?: boolean
+  windowGap?: boolean
+  oldestPendingAt?: number
+  outstanding?: number
+  discovered?: number
+  skipped?: number
+  missingActivity?: number
+  downloaded?: number
+  failed?: number
   checkedAt: number
   partialCoverage?: boolean
   retryAfterUntil?: number
@@ -65,9 +81,10 @@ export function selectRecentChatGptCandidates(
   items: RecentChatGptListItem[],
   hasMore: boolean,
   runStartedAt: number,
-  completedVersion: (id: string) => unknown
+  completedVersion: (id: string) => unknown,
+  allHistory = false
 ) {
-  const cutoff = recentChatGptWindowStart(runStartedAt)
+  const cutoff = allHistory ? 0 : recentChatGptWindowStart(runStartedAt)
   const dated = items.filter(hasActivityTime)
   const ordered = dated.every(
     (item, index) => index === 0 || dated[index - 1].updatedAt >= item.updatedAt
@@ -78,10 +95,13 @@ export function selectRecentChatGptCandidates(
     (hasMore && (!dated.length || dated[dated.length - 1].updatedAt >= cutoff))
   const byId = new Map<string, DatedItem>()
   for (const item of dated) {
-    if (item.updatedAt < cutoff || item.updatedAt > runStartedAt) {
+    // A manual page must keep versions that arrived while the tab loaded.
+    // Apply defers them until their provider time is within the next run.
+    if (item.updatedAt < cutoff || (!allHistory && item.updatedAt > runStartedAt)) {
       continue
     }
-    if ((byId.get(item.id)?.updatedAt ?? 0) < item.updatedAt) byId.set(item.id, item)
+    if ((byId.get(item.id)?.updatedAt ?? 0) < item.updatedAt)
+      byId.set(item.id, { id: item.id, updatedAt: item.updatedAt })
   }
 
   let unknownVersions = 0
@@ -101,6 +121,40 @@ export function selectRecentChatGptCandidates(
   }
   eligible.sort((a, b) => b.updatedAt - a.updatedAt)
   return { eligible, partialCoverage, unknownVersions, upToDate }
+}
+
+/** Reconcile known downloads and keep the oldest outstanding activity across checks. */
+export function updateRecentInventory(
+  previous: Record<string, number>,
+  lastRecentAt: number | undefined,
+  now: number,
+  eligible: DatedItem[],
+  version: (id: string) => unknown
+) {
+  const pending = { ...previous }
+  let windowGap = false
+  for (const [id, stamp] of Object.entries(pending)) {
+    const done = version(id)
+    if (typeof done === 'number' && Number.isFinite(done) && done >= stamp) delete pending[id]
+  }
+  // Check the last recent window even if the next check is a manual preview.
+  // Older entries discovered only by paging were never in that window.
+  if (lastRecentAt !== undefined) {
+    const cutoff = recentChatGptWindowStart(now)
+    const previousCutoff = recentChatGptWindowStart(lastRecentAt)
+    windowGap ||=
+      lastRecentAt < cutoff ||
+      Object.values(pending).some(stamp => stamp >= previousCutoff && stamp < cutoff)
+  }
+  for (const item of eligible) pending[item.id] = Math.max(pending[item.id] ?? 0, item.updatedAt)
+  // A bounded local inventory keeps old unresolved work. A dropped entry is a gap.
+  const pendingIds = Object.keys(pending)
+  if (pendingIds.length > RECENT_INVENTORY_LIMIT) {
+    windowGap = true
+    pendingIds.sort((a, b) => pending[a] - pending[b])
+    for (const id of pendingIds.slice(RECENT_INVENTORY_LIMIT)) delete pending[id]
+  }
+  return { pending, windowGap }
 }
 
 export interface RecentChatGptPage {

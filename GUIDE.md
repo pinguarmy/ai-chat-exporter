@@ -269,6 +269,10 @@ The extension filters out missing activity times and versions already saved. Set
 
 The mode stages verified Markdown in `AI Chat Exports/ChatGPT Recent` under the browser's downloads folder. It uses your language and export settings, including reference privacy and the share-copy setting. Each version has its own filename; share copies omit the ChatGPT conversation ID from the filename. The extension records the provider's activity timestamp from the detail response only after the browser confirms a download at the staging path.
 
+**ChatGPT history** uses the same worker, pacing, stop conditions, download folder and detail limits. It does not turn on the schedule or consume a scheduled slot. Its preview reads one metadata page at a saved offset. Apply requires the current preview ID and requests details only for planned IDs without matching receipts. It can download a newer verified version. The checkpoint advances only when all eligible IDs have confirmed download records. At the end of the list the offset returns to zero. List changes during paging can leave gaps.
+
+Browser local storage keeps the manual page plan, offset, up to 1,000 outstanding IDs with activity times and the recent window warning under `chatgpt-history-progress-v1`. The status reports skipped and deferred rows separately from failed attempts and browser-confirmed downloads. **Clear Logs & History** removes the plan, offset, outstanding inventory and warning.
+
 Version records are separate from the standard export history. **Clear Logs & History** and deleting a staged file keep these records. An earlier export with no record starts with an unknown version. A stopped worker can recover a download after the download ID is recorded. A crash before that write can leave a copy that the next export may download again with a unique filename. Before restoring an older extension build, pause ChatGPT and let active downloads settle. Older builds cannot interpret pending records from this mode.
 
 ### 11. Retry Behavior
@@ -288,7 +292,8 @@ Page-to-provider communication uses `chrome.tabs.sendMessage`; requests to the b
 | `FETCH_CONVERSATION_LIST` | popup → content | `{ data: ConversationListItem[] }` |
 | `FETCH_ALL_CONVERSATIONS` | popup → content | `{ data, meta: { source?, complete?, ... } }` |
 | `FETCH_CONVERSATION_DETAIL` | popup/background → content | `{ data: Conversation, meta? }` or `{ error, meta? }` |
-| `FETCH_RECENT_CHATGPT_PAGE` | background → ChatGPT content | `{ data: { items, hasMore } }` or `{ error, meta? }` |
+| `CHATGPT_CATCH_UP` | extension page → background | Preview takes no ID. Apply requires the preview ID. Returns `{ data: true }` on acceptance. |
+| `FETCH_RECENT_CHATGPT_PAGE` | background → ChatGPT content, optional `data.offset` | `{ data: { items, hasMore } }` or `{ error, meta? }` |
 | `FETCH_RECENT_CHATGPT_DETAIL` | background → ChatGPT content | `{ data: Conversation }` or `{ error, meta? }` |
 
 Provider-specific metadata is part of the integrity surface; callers should not discard it when the UI needs to distinguish verified, partial, or sidebar-only data.

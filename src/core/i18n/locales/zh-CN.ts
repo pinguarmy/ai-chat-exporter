@@ -4,6 +4,25 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'ChatGPT history': 'ChatGPT 历史补导',
+  'Preview reads one list page. Download uses the current limits and settings. Scheduling stays unchanged.':
+    '预览只读取一页列表。下载沿用当前限额和导出设置，定时任务保持不变。',
+  'Found {0} · Downloaded {1} · Skipped {2} · Failed {3} · Deferred {4}':
+    '发现 {0} · 已下载 {1} · 跳过 {2} · 失败 {3} · 待处理 {4}',
+  'This page may leave gaps. Review skipped entries and check for more pages.':
+    '本页可能有遗漏。请检查跳过的记录和后续页面。',
+  'List offset {0}': '列表起点 {0}',
+  'Missing activity time for {0} entries.': '{0} 条记录缺少活动时间。',
+  'Oldest pending activity {0} ({1} tracked)': '最早待处理时间为 {0}（共跟踪 {1} 条）',
+  'The recent window may have gaps. Check the history pages.':
+    '近期记录可能有遗漏，请检查历史列表。',
+  'End of list reached. Changes during paging can leave gaps.':
+    '已到列表末尾。翻页期间的变动仍可能造成遗漏。',
+  'Cannot start a history check. Check the background task status.':
+    '无法开始历史检查，请查看后台任务状态。',
+  'Preview history page': '预览一页历史',
+  'Download previewed batch': '下载已预览的批次',
+  'Finish page': '结束本页',
   'Export diagnostics': '导出诊断',
   unresolved_references: '未解析的引用',
   duplicate_message_ids: '重复消息 ID',

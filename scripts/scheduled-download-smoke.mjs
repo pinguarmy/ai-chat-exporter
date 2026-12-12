@@ -102,19 +102,8 @@ async function checkRecentChatGpt(context, options, worker, destination) {
     }
     await chrome.storage.local.set({ settings: { ...settings, locale: 'en', scheduledExport } })
   })
-  // Move only the schedule clock forward; leave the saved conversation version intact.
-  for (let run = 1; run <= 3; run++) {
-    if (run === 3) version += 1
-    // Reload through the attached route so every due check starts a fresh parser.
-    if (run > 1) await fixturePage.reload()
-    const previousRun = await options.evaluate(async () => {
-      const previous = (await chrome.storage.local.get('scheduledExportStatus'))
-        .scheduledExportStatus
-      await chrome.storage.local.remove('scheduledExport-chatgptRecentSchedule')
-      await chrome.alarms.create('scheduled-export-check', { when: Date.now() + 250 })
-      return previous?.runId || ''
-    })
-    await options.evaluate(async previous => {
+  const waitForRun = previousRun =>
+    options.evaluate(async previous => {
       const deadline = Date.now() + 30_000
       while (Date.now() < deadline) {
         const state = await chrome.storage.local.get([
@@ -131,8 +120,21 @@ async function checkRecentChatGpt(context, options, worker, destination) {
           return
         await new Promise(resolve => setTimeout(resolve, 50))
       }
-      throw new Error('Recent ChatGPT alarm did not complete')
+      throw new Error('ChatGPT check did not complete')
     }, previousRun)
+  // Move only the schedule clock forward; leave the saved conversation version intact.
+  for (let run = 1; run <= 3; run++) {
+    if (run === 3) version += 1
+    // Reload through the attached route so every due check starts a fresh parser.
+    if (run > 1) await fixturePage.reload()
+    const previousRun = await options.evaluate(async () => {
+      const previous = (await chrome.storage.local.get('scheduledExportStatus'))
+        .scheduledExportStatus
+      await chrome.storage.local.remove('scheduledExport-chatgptRecentSchedule')
+      await chrome.alarms.create('scheduled-export-check', { when: Date.now() + 250 })
+      return previous?.runId || ''
+    })
+    await waitForRun(previousRun)
     const { status, rows } = await options.evaluate(async () => ({
       status: (await chrome.storage.local.get('scheduledExportStatus')).scheduledExportStatus,
       rows: (await chrome.downloads.search({ orderBy: ['-startTime'] })).map(
@@ -164,6 +166,59 @@ async function checkRecentChatGpt(context, options, worker, destination) {
   }
   console.log(
     'Recent ChatGPT: three alarm checks, two changed versions saved, no detail read on the unchanged run.'
+  )
+  version++
+  await options.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings')
+    settings.scheduledExport.enabled = false
+    settings.includeMetadata = true
+    await chrome.storage.local.set({ settings })
+  })
+  await options.reload()
+  const expander = options.locator('.schedule-collapse-button')
+  if ((await expander.getAttribute('aria-expanded')) === 'false') await expander.click()
+  for (const action of ['preview', 'apply']) {
+    await fixturePage.reload()
+    const previous = await options.evaluate(
+      async () =>
+        (await chrome.storage.local.get('scheduledExportStatus')).scheduledExportStatus.runId
+    )
+    await options
+      .getByRole('button', {
+        name: action === 'preview' ? 'Preview history page' : 'Download previewed batch'
+      })
+      .click()
+    await waitForRun(previous)
+    const { page, enabled, rows } = await options.evaluate(async () => {
+      const { settings, scheduledExportStatus } = await chrome.storage.local.get([
+        'settings',
+        'scheduledExportStatus'
+      ])
+      return {
+        page: scheduledExportStatus.recentChatGpt,
+        enabled: settings.scheduledExport.enabled,
+        rows: await chrome.downloads.search({ orderBy: ['-startTime'] })
+      }
+    })
+    if (
+      enabled ||
+      page.mode !== action ||
+      pages !== 4 ||
+      rows.length !== details ||
+      (action === 'preview'
+        ? details !== 2 || page.pending !== 1 || !page.previewId
+        : details !== 3 || page.downloaded !== 1 || !page.endOfList)
+    )
+      throw new Error('Unexpected history coverage or schedule change')
+    if (action === 'apply') {
+      const filename = path.resolve(rows[0].filename)
+      if (!filename.startsWith(destination + path.sep)) throw new Error('Unexpected download path')
+      if (!readFileSync(filename, 'utf8').includes(`Answer from fixture version ${version}`))
+        throw new Error('History downloaded a stale version')
+    }
+  }
+  console.log(
+    'ChatGPT history: preview read only metadata, manual download saved the current version.'
   )
 }
 
@@ -323,11 +378,16 @@ try {
   const third = await run('Revision three', false)
   if (third === second || !readFileSync(second, 'utf8').includes('Revision two'))
     throw new Error('Opt-out did not preserve previous file')
+  // The filename uses the worker's local day, which can precede the UTC date.
+  const localDay = await worker.evaluate(() =>
+    new Date('2026-10-22T00:30:00Z').toLocaleDateString('sv-SE')
+  )
   const files = readdirSync(path.dirname(second)).filter(name => name.endsWith('.md'))
   if (
     files.length !== 2 ||
     !path.basename(second).includes('repeat-synthetic-full-id') ||
-    !/2026-10-22T\d{6}[+-]\d{4}/.test(second)
+    !path.basename(second).includes(`-${localDay}T`) ||
+    !/T\d{6}[+-]\d{4}\.md$/.test(second)
   )
     throw new Error('Filename tokens or file count wrong')
   // The worker ships English only; a configured non-English locale must be

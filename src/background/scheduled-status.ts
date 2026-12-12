@@ -25,6 +25,7 @@ export function createScheduledStatusReporter(
 
   const snapshot = (): ScheduledExportStatus => ({
     ...status,
+    recentChatGpt: status.recentChatGpt ? { ...status.recentChatGpt } : undefined,
     activePlatforms: [...(status.activePlatforms ?? [])],
     lastRunRateLimitedPlatforms: [...(status.lastRunRateLimitedPlatforms ?? [])],
     platformStatuses: status.platformStatuses

@@ -66,7 +66,7 @@ export type ParserRequest =
   | ParseRequest
   | DetailRequest
   | ListRequest
-  | { type: 'FETCH_RECENT_CHATGPT_PAGE'; data?: { deadline?: RunDeadline } }
+  | { type: 'FETCH_RECENT_CHATGPT_PAGE'; data?: { deadline?: RunDeadline; offset?: number } }
   | { type: 'FETCH_RECENT_CHATGPT_DETAIL'; data: { id: string; deadline?: RunDeadline } }
   | CaptureSnapshotRequest
   | { type: 'DETECT_PLATFORM' }
@@ -160,7 +160,13 @@ function isParserRequest(message: { type: unknown; data?: unknown }): message is
     (message.type === 'FETCH_ALL_CONVERSATIONS' || message.type === 'FETCH_RECENT_CHATGPT_PAGE') &&
     data !== undefined
   ) {
-    return hasValidDeadline(data)
+    if (!hasValidDeadline(data)) return false
+    if (message.type === 'FETCH_ALL_CONVERSATIONS') return true
+    const offset = (data as { offset?: unknown }).offset
+    return (
+      offset === undefined ||
+      (typeof offset === 'number' && Number.isSafeInteger(offset) && offset >= 0)
+    )
   }
   if (message.type === 'CAPTURE_PAGE_SNAPSHOT') {
     if (!data || typeof data !== 'object') return false
@@ -309,7 +315,9 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
       const optionArgs: [] | [ProviderRequestOptions] = options ? [options] : []
       const request =
         message.type === 'FETCH_RECENT_CHATGPT_PAGE'
-          ? parser.fetchRecentChatGptPage?.(...optionArgs)
+          ? message.data?.offset === undefined
+            ? parser.fetchRecentChatGptPage?.(...optionArgs)
+            : parser.fetchRecentChatGptPage?.({ ...options, offset: message.data.offset })
           : parser.fetchRecentChatGptDetail?.(message.data.id, ...optionArgs)
       if (!request) {
         sendResponse({ error: 'Recent export requests are unavailable for this provider.' })
