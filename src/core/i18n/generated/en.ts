@@ -2,6 +2,19 @@
 // Run `npm run i18n:generate` after changing a locale source file.
 
 export const KEYS: readonly string[] = [
+  "ChatGPT history",
+  "Preview reads one list page. Download uses the current limits and settings. Scheduling stays unchanged.",
+  "Found {0} · Downloaded {1} · Skipped {2} · Failed {3} · Deferred {4}",
+  "This page may leave gaps. Review skipped entries and check for more pages.",
+  "List offset {0}",
+  "Missing activity time for {0} entries.",
+  "Oldest pending activity {0} ({1} tracked)",
+  "The recent window may have gaps. Check the history pages.",
+  "End of list reached. Changes during paging can leave gaps.",
+  "Cannot start a history check. Check the background task status.",
+  "Preview history page",
+  "Download previewed batch",
+  "Finish page",
   "Export diagnostics",
   "unresolved_references",
   "duplicate_message_ids",
@@ -570,6 +583,19 @@ export const KEYS: readonly string[] = [
 
 /** English copy by key index; '' means the copy equals the key. */
 export const VALUES: readonly string[] = [
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
   "",
   "",
   "",

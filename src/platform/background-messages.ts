@@ -21,6 +21,7 @@ import type {
   ExportablePlatform,
   ExtensionSettings
 } from '../core/types'
+import type { CatchUpRequest } from '../core/recent-chatgpt'
 import type { ManualExportJob } from './manual-export-job'
 import type { PageSnapshot } from '../core/page-snapshot'
 import type { PageSnapshotPreview } from './page-snapshot-cache'
@@ -107,6 +108,7 @@ export interface BackgroundMessageSpec {
     Conversation
   >
   CANCEL_BACKGROUND_CONVERSATION_FETCH: Spec<{ requestId?: string }, boolean>
+  CHATGPT_CATCH_UP: Spec<CatchUpRequest, true>
   SCHEDULED_EXPORT_RUN: Spec<NoData, true>
   SCHEDULED_EXPORT_CLEAR_HISTORY: Spec<NoData, true>
   SCHEDULED_EXPORT_STOP: Spec<NoData, boolean>
@@ -155,6 +157,7 @@ const REQUEST_TYPE_TABLE: Record<BackgroundRequestType, true> = {
   EXPORT_REQUEST: true,
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: true,
   CANCEL_BACKGROUND_CONVERSATION_FETCH: true,
+  CHATGPT_CATCH_UP: true,
   SCHEDULED_EXPORT_RUN: true,
   SCHEDULED_EXPORT_CLEAR_HISTORY: true,
   SCHEDULED_EXPORT_STOP: true,

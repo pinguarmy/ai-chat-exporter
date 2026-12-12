@@ -5,6 +5,7 @@
 import type { Conversation, ExportablePlatform } from '../core/types'
 import { isConversationComplete } from '../core/conversation-integrity'
 import { clearPlatformHistory, getExportedIds, markAsExported } from '../platform/export-history'
+import { HISTORY_PROGRESS_KEY } from './history-progress'
 import { ALL_PLATFORMS } from '../core/scheduled-export'
 import {
   SCHEDULED_ACTIVE_RUN_KEY,
@@ -85,6 +86,7 @@ export async function clearExportedHistory(platform?: ExportablePlatform): Promi
   if (!platform) {
     await chrome.storage.local.remove([
       'scheduledExportStatus',
+      HISTORY_PROGRESS_KEY,
       SCHEDULED_ACTIVE_RUN_KEY,
       SCHEDULED_STOP_REQUEST_KEY,
       ...ALL_PLATFORMS.map(p => `scheduledExport-lastRun-${p}`)

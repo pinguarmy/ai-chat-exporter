@@ -290,6 +290,7 @@ describe('scheduled export policy', () => {
     await clearExportedHistory()
 
     const removedKeys = remove.mock.calls.flat(2) as string[]
+    expect(removedKeys).toContain('chatgpt-history-progress-v1')
     expect(removedKeys).toContain('scheduledExportStatus')
     expect(removedKeys).toContain('scheduledExport-activeRun')
     expect(removedKeys).toContain('scheduledExport-stopRequest')

@@ -450,12 +450,15 @@ export class ChatGPTParser implements ProviderParser {
     return conversations
   }
 
-  /** Fetch one metadata page for the bounded schedule; never paginate or use the sidebar. */
-  async fetchRecentChatGptPage(options?: ProviderRequestOptions): Promise<RecentChatGptPage> {
+  /** Fetch one metadata page at the requested offset. Scheduled checks always start at zero. */
+  async fetchRecentChatGptPage(
+    options?: ProviderRequestOptions & { offset?: number }
+  ): Promise<RecentChatGptPage> {
+    const offset = options?.offset ?? 0
     const guard = options?.guard
     const token = await this.getAccessToken(true, guard)
     const response = await this.fetchConversationPage(
-      0,
+      offset,
       RECENT_CHATGPT_PAGE_SIZE,
       token,
       true,
@@ -468,9 +471,9 @@ export class ChatGPTParser implements ProviderParser {
     const hasMore =
       data.has_more === true ||
       items.length > RECENT_CHATGPT_PAGE_SIZE ||
-      (typeof data.total === 'number' && data.total > items.length) ||
+      (typeof data.total === 'number' && data.total > offset + items.length) ||
       (data.has_more !== false &&
-        data.total !== items.length &&
+        data.total !== offset + items.length &&
         items.length === RECENT_CHATGPT_PAGE_SIZE)
     return {
       items: items.slice(0, RECENT_CHATGPT_PAGE_SIZE).map(item => {

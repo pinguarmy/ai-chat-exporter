@@ -43,6 +43,11 @@ describe('parser runtime FETCH_ALL_CONVERSATIONS', () => {
     expect(response).toHaveBeenCalledWith({ error: 'Invalid provider request' })
     expect(fetchConversationDetail).not.toHaveBeenCalled()
     response.mockClear()
+    for (const offset of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1, '1']) {
+      handle({ type: 'FETCH_RECENT_CHATGPT_PAGE', data: { offset } }, {}, response)
+      expect(response).toHaveBeenCalledWith({ error: 'Invalid provider request' })
+      response.mockClear()
+    }
     expect(() => handle(null, {}, response)).not.toThrow()
     handle({ type: 'UNRELATED_MESSAGE' }, {}, response)
     expect(response).not.toHaveBeenCalled()
