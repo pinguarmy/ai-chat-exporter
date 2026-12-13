@@ -211,6 +211,11 @@ provider is paused (at least 15 minutes) and Options shows "Rate limited.
 Resumes automatically after HH:MM". The chats it did not read are not counted as
 failed and are exported later. **Trigger Run Now** ignores the pause.
 
+The ChatGPT **Stage recently changed chats** mode of version 1.7 has been
+removed. If you used it, updating pauses the ChatGPT schedule so it does not
+start exporting your whole history; turn ChatGPT back on to use the standard
+mode.
+
 With **Create share copy** on, scheduled files are share copies too: common
 credential patterns are redacted, and `{id}` and `{full_id}` become a stable code
 instead of the provider's conversation ID, so same-name overwrite still keeps one

@@ -4,7 +4,7 @@
  * only calls addListener and must run synchronously while the worker starts
  * (MV3 requirement).
  */
-import { DEFAULT_SETTINGS } from '../core/types'
+import { DEFAULT_SETTINGS, type SettingsStorage } from '../core/types'
 import { SCHEDULE_CHECK_MINUTES } from '../core/scheduled-export'
 import { MANUAL_RESUME_ALARM } from '../core/manual-export-job'
 import { resumeManualJobFromAlarm } from '../platform/manual-export-job'
@@ -54,11 +54,27 @@ const RETIRED_KEYS = [
 ]
 
 export async function removeRetiredStorage(): Promise<void> {
-  const keys = Object.keys(await chrome.storage.local.get(null)).filter(
+  const stored = await chrome.storage.local.get(null)
+  const keys = Object.keys(stored).filter(
     key => RETIRED_KEYS.includes(key) || RETIRED_KEY_PREFIXES.some(prefix => key.startsWith(prefix))
   )
   if (keys.length > 0) await chrome.storage.local.remove(keys)
   await chrome.alarms.clear('cleanup-exports')
+
+  // The 1.7 "recent ChatGPT" mode is gone. Its users would otherwise fall back to
+  // archive-once and start exporting their whole history, so pause ChatGPT
+  // until they turn it on again.
+  const settings = (stored as SettingsStorage).settings
+  const chatgpt = settings?.scheduledExport?.platforms?.chatgpt as
+    (Record<string, unknown> & { enabled?: boolean }) | undefined
+  if (chatgpt && 'recentChangedOnly' in chatgpt) {
+    const { recentChangedOnly, recentMaxPerRun: _limit, ...rest } = chatgpt
+    const platforms = { ...settings!.scheduledExport!.platforms, chatgpt: rest }
+    if (recentChangedOnly === true) rest.enabled = false
+    await chrome.storage.local.set({
+      settings: { ...settings, scheduledExport: { ...settings!.scheduledExport, platforms } }
+    })
+  }
 }
 
 /** Listen for extension installation. */

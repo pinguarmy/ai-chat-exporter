@@ -184,4 +184,25 @@ describe('install and update', () => {
     expect(stored['exportedIds-chatgpt']).toEqual(['a'])
     expect(api.alarms.clear).toHaveBeenCalledWith('cleanup-exports')
   })
+
+  it('pauses ChatGPT for users of the retired recent mode and keeps other schedules', async () => {
+    const schedule = {
+      enabled: true,
+      platforms: {
+        chatgpt: { enabled: true, recentChangedOnly: true, recentMaxPerRun: 3, maxPerRun: 20 },
+        claude: { enabled: true }
+      }
+    }
+    stored.settings = {
+      ...DEFAULT_SETTINGS,
+      scheduledExport: schedule
+    } as unknown as typeof stored.settings
+    await import('../../src/background')
+    installedListener({ reason: 'update' })
+    await vi.advanceTimersByTimeAsync(0)
+    const saved = must(stored.settings?.scheduledExport) as unknown as typeof schedule
+    expect(saved.enabled).toBe(true)
+    expect(saved.platforms.chatgpt).toEqual({ enabled: false, maxPerRun: 20 })
+    expect(saved.platforms.claude).toEqual({ enabled: true })
+  })
 })
