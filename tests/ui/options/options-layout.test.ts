@@ -10,10 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement } from 'react'
-import {
-  MIN_SCHEDULE_CHECK_INTERVAL_MINUTES,
-  getDefaultScheduledExportSettings
-} from '../../../src/core/scheduled-export'
+import { getDefaultScheduledExportSettings } from '../../../src/core/scheduled-export'
 import { sanitizeFilename } from '../../../src/core/filename'
 import { sanitizeDownloadFolderName } from '../../../src/core/download-path'
 import type { ExtensionSettings, ScheduledExportSettings } from '../../../src/core/types'
@@ -35,7 +32,7 @@ type StoredSettings = Partial<ExtensionSettings> & { scheduledExport?: Scheduled
 
 let stored: Record<string, unknown>
 interface SettingsPatch {
-  scheduledExport?: { platforms?: Record<string, unknown>; checkIntervalMinutes?: number }
+  scheduledExport?: { platforms?: Record<string, unknown>; intervalMinutes?: number }
 }
 let patches: SettingsPatch[]
 
@@ -230,324 +227,90 @@ describe('Options page layout isolation', () => {
   })
 
   describe('scheduled export controls', () => {
-    const weekly = { enabled: true, frequency: 'weekly', timeOfDay: '08:30', dayOfWeek: 2 }
-
-    async function renderSchedule(
-      chatgpt: Record<string, unknown> = weekly,
-      extra: Record<string, unknown> = {}
-    ) {
-      await renderOptions({ scheduledExport: scheduleWith({}, chatgpt) }, extra)
+    async function renderSchedule(extra: Record<string, unknown> = {}) {
+      const scheduledExport = scheduleWith({ intervalMinutes: 60 })
+      scheduledExport.platforms.claude = { ...scheduledExport.platforms.claude, enabled: true }
+      await renderOptions({ scheduledExport }, extra)
       // An enabled saved schedule re-opens automatically.
-      await screen.findByLabelText('Scheduled export interval (minutes)')
-      fireEvent.click(document.querySelector('.platform-advanced summary')!)
+      await screen.findByLabelText('Frequency')
     }
-
-    it('uses the same control treatment for schedule frequency, time, day, and limits', async () => {
-      await renderSchedule()
-      const frequency = screen.getByLabelText('Frequency for ChatGPT')
-      const time = screen.getByLabelText('Local time for ChatGPT')
-      const day = screen.getByLabelText('Weekday for ChatGPT')
-      const max = screen.getByLabelText('Max limit for ChatGPT')
-      const concurrency = screen.getByLabelText('Conversation concurrency for ChatGPT')
-
-      for (const control of [frequency, time, day, max, concurrency]) {
-        expect(
-          control.classList.contains('schedule-control'),
-          control.getAttribute('aria-label') ?? ''
-        ).toBe(true)
-        expect(
-          control.closest('.platform-field'),
-          control.getAttribute('aria-label') ?? ''
-        ).not.toBeNull()
-      }
-      expect(time.classList.contains('schedule-time-control')).toBe(true)
-      expect(max.classList.contains('schedule-number-control')).toBe(true)
-
-      // A custom interval is a number control too.
-      fireEvent.change(frequency, { target: { value: 'custom' } })
-      const interval = await screen.findByLabelText('Custom interval for ChatGPT')
-      expect(interval.classList.contains('schedule-control')).toBe(true)
-      expect(interval.classList.contains('schedule-number-control')).toBe(true)
-
-      const css = readCss('options.css')
-      expect(css).toContain('.platform-field .schedule-control')
-      expect(css).toContain('grid-template-columns: repeat(auto-fit, minmax(132px, 1fr))')
-      expect(css).toContain('min-height: 38px')
-    })
 
     it('keeps scheduled export collapsed by default and exposes an accessible toggle', async () => {
       await renderOptions()
       const toggle = document.querySelector<HTMLButtonElement>('.schedule-collapse-button')!
       expect(toggle.getAttribute('aria-expanded')).toBe('false')
       const detailsId = toggle.getAttribute('aria-controls')!
-      expect(detailsId).toBeTruthy()
       expect(document.getElementById(detailsId)).toBeNull()
-      expect(screen.queryByLabelText('Scheduled export interval (minutes)')).toBeNull()
 
       fireEvent.click(toggle)
       expect(toggle.getAttribute('aria-expanded')).toBe('true')
-      const details = document.getElementById(detailsId)!
-      expect(details).toBeTruthy()
-      expect(details.contains(screen.getByLabelText('Scheduled export interval (minutes)'))).toBe(
+      expect(document.getElementById(detailsId)!.contains(screen.getByLabelText('Frequency'))).toBe(
         true
       )
-      expect(toggle.textContent).toContain('Collapse')
 
       fireEvent.click(toggle)
-      expect(toggle.getAttribute('aria-expanded')).toBe('false')
       expect(document.getElementById(detailsId)).toBeNull()
-
-      expect(readCss('options.css')).toContain('.schedule-collapse-button:focus-visible')
     })
 
-    it('shows per-platform next-run and authentication status metadata', async () => {
-      const lastRun = Date.now() - 60_000
-      await renderSchedule(
-        { enabled: true, frequency: 'custom', intervalMinutes: 240 },
-        {
-          'scheduledExport-lastRun-chatgpt': lastRun,
-          scheduledExportStatus: {
-            isRunning: false,
-            platformStatuses: { chatgpt: { state: 'auth_required', checkedAt: Date.now() } }
-          }
-        }
-      )
-      // The next run is derived from the stored checkpoint with the schedule's own rules.
-      await waitFor(() => expect(screen.getByText(/^Next run: /)).toBeTruthy())
-      expect(screen.getByText('Sign-in required')).toBeTruthy()
-      expect(screen.getByText(/^Checked /)).toBeTruthy()
-      expect(document.querySelector('.platform-status-chip.is-auth_required')).not.toBeNull()
-    })
-
-    it('reports a platform as due when its checkpoint is older than its interval', async () => {
-      await renderSchedule(
-        { enabled: true, frequency: 'custom', intervalMinutes: 60 },
-        {
-          'scheduledExport-lastRun-chatgpt': Date.now() - 3 * 60 * 60_000
-        }
-      )
-      await screen.findByText('Due on the next background check')
-      expect(screen.getByText('Not checked yet')).toBeTruthy()
-      expect(screen.queryByText(/^Next run: /)).toBeNull()
-    })
-
-    it('can opt in before enabling the schedules', async () => {
-      await renderOptions({
-        scheduledExport: scheduleWith({ enabled: false }, { enabled: false })
-      })
-      fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
-      const mode = await screen.findByRole('switch', { name: 'Stage recently changed chats' })
-      expect(mode).toHaveProperty('checked', false)
-      fireEvent.click(mode)
-      await waitFor(() => {
-        expect(patches).toEqual([
-          { scheduledExport: { platforms: { chatgpt: { recentChangedOnly: true } } } }
-        ])
-      })
-      expect(screen.getByRole('switch', { name: 'Enable schedule for ChatGPT' })).toHaveProperty(
-        'checked',
-        false
-      )
-      expect(screen.getByRole('switch', { name: 'Enable Scheduled Export' })).toHaveProperty(
-        'checked',
-        false
-      )
-      expect(screen.getByText(/A weekly schedule can miss several days/)).toBeTruthy()
-    })
-
-    it('preconfigures a larger recent cap and shared limits while paused', async () => {
-      const scheduledExport = scheduleWith(
-        { enabled: false },
-        {
-          enabled: false,
-          recentChangedOnly: true,
-          maxPerRun: 40
-        }
-      )
-      delete scheduledExport.platforms.chatgpt.recentMaxPerRun
-      await renderOptions({ scheduledExport })
-      fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
-      const cap = await screen.findByRole('spinbutton', {
-        name: 'Recent ChatGPT detail requests per run'
-      })
-      expect(cap).toHaveProperty('value', '3')
-      expect(cap).toHaveProperty('min', '1')
-      expect(cap).toHaveProperty('max', '100')
-      expect(screen.queryByLabelText('Max limit for ChatGPT')).toBeNull()
-      fireEvent.change(cap, { target: { value: '42' } })
-      await waitFor(() =>
-        expect(patches.at(-1)).toEqual({
-          scheduledExport: { platforms: { chatgpt: { recentMaxPerRun: 42 } } }
-        })
-      )
-
-      const delay = screen.getByRole('slider', { name: 'Request delay range' })
-      fireEvent.change(delay, { target: { value: '5000' } })
-      await waitFor(() =>
-        expect(patches.at(-1)).toEqual({ scheduledExport: { requestDelayMs: 5000 } })
-      )
-      const budget = screen.getByRole('spinbutton', { name: 'Max total conversations per run' })
-      fireEvent.change(budget, { target: { value: '100' } })
-      await waitFor(() =>
-        expect(patches.at(-1)).toEqual({ scheduledExport: { maxTotalPerRun: 100 } })
-      )
-      expect(screen.getByRole('switch', { name: 'Enable Scheduled Export' })).toHaveProperty(
-        'checked',
-        false
-      )
-    })
-
-    it('shows why a recent check stopped after consecutive item failures', async () => {
-      await renderOptions(
-        { scheduledExport: scheduleWith({}, { recentChangedOnly: true }) },
-        {
-          scheduledExportStatus: {
-            isRunning: false,
-            recentChatGpt: {
-              checkedAt: Date.now(),
-              partialCoverage: false,
-              pending: 97,
-              stoppedAfterConsecutiveFailures: true,
-              unknownVersions: 100,
-              upToDate: 0
-            }
-          }
-        }
-      )
-      await screen.findByText('Stopped after 3 failed attempts in a row.')
-      expect(screen.getByText(/97 not attempted on this page/)).toBeTruthy()
-    })
-
-    it('turns recent mode off and pauses ChatGPT in one settings patch', async () => {
-      const scheduledExport = scheduleWith(
-        {},
-        {
-          enabled: true,
-          recentChangedOnly: true,
-          maxPerRun: 80,
-          skipAlreadyExported: false,
-          overwriteExistingFiles: true
-        }
-      )
-      scheduledExport.platforms.claude.enabled = true
-      await renderOptions({ scheduledExport })
-
-      const mode = await screen.findByRole('switch', { name: 'Stage recently changed chats' })
-      expect(mode).toHaveProperty('checked', true)
-      expect(screen.getByText(/Turning this off pauses the ChatGPT schedule/)).toBeTruthy()
-      fireEvent.click(mode)
-      await waitFor(() => {
-        expect(patches).toEqual([
-          {
-            scheduledExport: {
-              platforms: { chatgpt: { recentChangedOnly: false, enabled: false } }
-            }
-          }
-        ])
-      })
-      expect(screen.getByRole('switch', { name: 'Enable schedule for Claude' })).toHaveProperty(
-        'checked',
-        true
-      )
-      expect(screen.queryByLabelText('ChatGPT: Skip Already Archived')).toBeNull()
-
-      fireEvent.click(screen.getByRole('switch', { name: 'Enable schedule for ChatGPT' }))
-      await waitFor(() => {
-        expect(patches[1]).toEqual({
-          scheduledExport: { platforms: { chatgpt: { enabled: true } } }
-        })
-      })
-      expect(screen.getByLabelText('ChatGPT: Skip Already Archived')).toHaveProperty(
-        'checked',
-        false
-      )
-      expect(screen.getByLabelText('ChatGPT: Overwrite same-name scheduled files')).toHaveProperty(
-        'checked',
-        true
-      )
-      expect(screen.getByLabelText('Max limit for ChatGPT')).toHaveProperty('value', '80')
-    })
-
-    it('exposes a per-platform skip-archived switch with a unique accessible control', async () => {
-      const claude = {
-        enabled: true,
-        frequency: 'daily',
-        skipAlreadyExported: true,
-        overwriteExistingFiles: false,
-        maxPerRun: 20,
-        maxConcurrentConversations: 1
-      }
-      const base = scheduleWith({}, weekly)
-      base.platforms.claude = { ...base.platforms.claude, ...claude } as never
-      await renderOptions({ scheduledExport: base })
-      await screen.findByLabelText('ChatGPT: Skip Already Archived')
-
-      const switches = ['ChatGPT', 'Claude'].map(
-        name => screen.getByLabelText(`${name}: Skip Already Archived`) as HTMLInputElement
-      )
-      expect(switches.map(control => control.getAttribute('role'))).toEqual(['switch', 'switch'])
-      expect(switches.map(control => control.id)).toEqual([
-        'scheduled-skip-archived-chatgpt',
-        'scheduled-skip-archived-claude'
+    it('saves one interval for every platform', async () => {
+      await renderSchedule()
+      const frequency = screen.getByLabelText('Frequency') as HTMLSelectElement
+      expect(frequency.value).toBe('60')
+      expect([...frequency.options].map(option => option.textContent)).toEqual([
+        'Hourly',
+        'Every 6 Hours',
+        'Daily',
+        'Weekly'
       ])
-      expect(new Set(switches.map(control => control.id)).size).toBe(2)
-      for (const control of switches)
-        expect(document.querySelectorAll(`#${control.id}`)).toHaveLength(1)
-      expect(switches[0].checked).toBe(true)
+      fireEvent.change(frequency, { target: { value: '1440' } })
+      await waitFor(() => expect(patches.at(-1)?.scheduledExport?.intervalMinutes).toBe(1440))
+    })
 
-      fireEvent.click(switches[0])
+    it('shows per-platform status, next run and rate-limit pause', async () => {
+      const now = Date.now()
+      await renderSchedule({
+        'scheduledExport-lastRun-chatgpt': now - 60_000,
+        scheduledExportStatus: {
+          isRunning: false,
+          lastRunExported: 0,
+          lastRunFailed: 0,
+          platformStatuses: {
+            chatgpt: { state: 'auth_required', checkedAt: now },
+            claude: { state: 'rate_limited', checkedAt: now, retryAt: now + 30 * 60_000 }
+          }
+        }
+      })
+      await waitFor(() => expect(screen.getByText(/Next run: /)).toBeTruthy())
+      expect(screen.getByText(/Sign-in required/)).toBeTruthy()
+      expect(screen.getByText(/Rate limited\. Resumes automatically after/)).toBeTruthy()
+    })
+
+    it('saves the per-platform skip-archived and overwrite switches separately', async () => {
+      await renderSchedule()
+      const skip = screen.getByLabelText('ChatGPT: Skip Already Archived') as HTMLInputElement
+      const overwrite = screen.getByLabelText(
+        'ChatGPT: Overwrite same-name scheduled files'
+      ) as HTMLInputElement
+      expect(skip.id).toBe('scheduled-skip-archived-chatgpt')
+      expect(overwrite.id).toBe('scheduled-overwrite-existing-chatgpt')
+      expect(skip.checked).toBe(true)
+      expect(overwrite.checked).toBe(false)
+
+      fireEvent.click(skip)
       await waitFor(() =>
         expect(patches.at(-1)?.scheduledExport?.platforms?.chatgpt).toEqual({
           skipAlreadyExported: false
         })
       )
-      expect(switches[1].checked).toBe(true)
-    })
-
-    it('exposes a separate opt-in scheduled overwrite switch with a stable-name warning', async () => {
-      await renderSchedule()
-      const overwrite = screen.getByLabelText(
-        'ChatGPT: Overwrite same-name scheduled files'
-      ) as HTMLInputElement
-      const skip = screen.getByLabelText('ChatGPT: Skip Already Archived') as HTMLInputElement
-      expect(overwrite.getAttribute('role')).toBe('switch')
-      expect(overwrite.id).toBe('scheduled-overwrite-existing-chatgpt')
-      expect(overwrite.id).not.toBe(skip.id)
-      // Opt-in: off until the user enables it, independent of skip-archived.
-      expect(overwrite.checked).toBe(false)
-      expect(skip.checked).toBe(true)
-
-      const warning = screen
-        .getAllByRole('tooltip')
-        .map(node => node.textContent ?? '')
-        .find(text => text.includes('Replaces an existing file'))!
-      expect(warning).toContain('Use {platform}-{full_id} for one stable file per chat.')
-      expect(warning).toContain('Manual exports are unchanged.')
-
       fireEvent.click(overwrite)
       await waitFor(() =>
         expect(patches.at(-1)?.scheduledExport?.platforms?.chatgpt).toEqual({
           overwriteExistingFiles: true
         })
       )
-    })
-
-    it('puts the editable background-check interval in the schedule rail', async () => {
-      await renderSchedule()
-      const input = screen.getByLabelText('Scheduled export interval (minutes)') as HTMLInputElement
-      expect(input.closest('.schedule-rail-interval-control')).not.toBeNull()
-      expect(input.closest('.schedule-rail')).not.toBeNull()
-      expect(input.min).toBe(String(MIN_SCHEDULE_CHECK_INTERVAL_MINUTES))
-
-      fireEvent.change(input, { target: { value: '90' } })
-      await waitFor(() => expect(patches.at(-1)?.scheduledExport?.checkIntervalMinutes).toBe(90))
-      // The interval applies to every enabled platform as a rolling custom schedule.
-      expect(patches.at(-1)?.scheduledExport?.platforms?.chatgpt).toMatchObject({
-        frequency: 'custom',
-        intervalMinutes: 90
-      })
-
-      expect(readCss('options.css')).toContain('.schedule-rail-interval-control input')
+      expect(
+        (screen.getByLabelText('Claude: Skip Already Archived') as HTMLInputElement).checked
+      ).toBe(true)
     })
   })
 })

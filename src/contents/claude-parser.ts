@@ -24,7 +24,7 @@ import {
 } from '../providers/page-metadata'
 import { buildDomMessageExtras } from '../providers/dom-message'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
-import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
+import { registerParserMessageHandler } from '../providers/parser-runtime'
 import { getApiMessageRecords, normalizeApiMessageRole } from '../providers/api-message-normalizer'
 import { extractClaudeDisplayArtifact, inferClaudeArtifactType } from '../providers/claude-artifact'
 import {
@@ -40,7 +40,6 @@ import {
 } from '../core/provider-rate-limit'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
-import type { ProviderRequestOptions, RunGuard } from '../core/run-deadline'
 import { readPath, type JsonRecord } from '../core/provider-payload'
 
 const log = createLogger('Claude Parser')
@@ -99,7 +98,6 @@ type ClaudeConversationListMeta = {
   source: 'api' | 'sidebar'
   complete: boolean
   pagesFetched?: number
-  windowClosed?: boolean
 }
 
 export type ClaudeBranchIssue = 'leaf_missing' | 'missing_parent' | 'cycle' | 'no_resolvable_leaf'
@@ -394,7 +392,7 @@ export class ClaudeParser implements ProviderParser {
   }
 
   /** Get the organization ID for API calls. Caches a valid result. */
-  private async getOrgId(guard?: RunGuard): Promise<string | null> {
+  private async getOrgId(): Promise<string | null> {
     if (this.cachedOrgId && UUID_REGEX.test(this.cachedOrgId)) return this.cachedOrgId
 
     const orgId = extractOrgId()
@@ -404,7 +402,6 @@ export class ClaudeParser implements ProviderParser {
     }
 
     try {
-      guard?.check()
       const response = await fetch('https://claude.ai/api/auth/session', {
         credentials: 'include'
       })
@@ -431,7 +428,7 @@ export class ClaudeParser implements ProviderParser {
       log.warn(`Session API unavailable (${errorName(error)})`)
     }
 
-    const bootstrapOrgId = await this.getOrgIdFromBootstrap(guard)
+    const bootstrapOrgId = await this.getOrgIdFromBootstrap()
     if (bootstrapOrgId) {
       this.cachedOrgId = bootstrapOrgId
       this.authenticationRequired = false
@@ -447,9 +444,8 @@ export class ClaudeParser implements ProviderParser {
    * several memberships (for example a personal plan plus an Enterprise seat)
    * keep each conversation under the org it was created in.
    */
-  private async getMembershipOrgIds(guard?: RunGuard): Promise<string[]> {
+  private async getMembershipOrgIds(): Promise<string[]> {
     try {
-      guard?.check()
       const response = await fetch('https://claude.ai/api/bootstrap', { credentials: 'include' })
       if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
       if (response.status === 401 || response.status === 403) {
@@ -473,8 +469,7 @@ export class ClaudeParser implements ProviderParser {
     }
   }
 
-  private fetchDetailResponse(orgId: string, id: string, guard?: RunGuard): Promise<Response> {
-    guard?.check()
+  private fetchDetailResponse(orgId: string, id: string): Promise<Response> {
     return fetch(
       `https://claude.ai/api/organizations/${encodeURIComponent(orgId)}/chat_conversations/${encodeURIComponent(id)}?tree=True&rendering_mode=messages&render_all_tools=true`,
       {
@@ -489,10 +484,9 @@ export class ClaudeParser implements ProviderParser {
    * on current Claude builds. Probe `/api/bootstrap` memberships and keep the
    * first org that can list conversations.
    */
-  private async getOrgIdFromBootstrap(guard?: RunGuard): Promise<string | null> {
+  private async getOrgIdFromBootstrap(): Promise<string | null> {
     try {
-      for (const candidate of await this.getMembershipOrgIds(guard)) {
-        guard?.check()
+      for (const candidate of await this.getMembershipOrgIds()) {
         const probe = await fetch(
           `https://claude.ai/api/organizations/${candidate}/chat_conversations?limit=1&offset=0`,
           { credentials: 'include', headers: { Accept: 'application/json' } }
@@ -508,8 +502,7 @@ export class ClaudeParser implements ProviderParser {
   }
 
   /** Fetch Claude conversation history while retaining pagination completeness. */
-  async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
-    const guard = options?.guard
+  async fetchAllConversations(): Promise<ConversationListItem[]> {
     const conversations: ConversationListItem[] = []
     let offset = 0
     const limit = 100
@@ -519,15 +512,11 @@ export class ClaudeParser implements ProviderParser {
     let complete = true
 
     const fallbackToSidebar = () => {
-      this.conversationListMeta = {
-        source: 'sidebar',
-        complete: false,
-        ...(guard?.closed ? { windowClosed: true } : {})
-      }
+      this.conversationListMeta = { source: 'sidebar', complete: false }
       return this.getConversationList()
     }
 
-    const orgId = await this.getOrgId(guard)
+    const orgId = await this.getOrgId()
     if (!orgId) {
       log.error('Could not determine organization ID')
       return fallbackToSidebar()
@@ -536,21 +525,18 @@ export class ClaudeParser implements ProviderParser {
     let throttled: unknown
     while (hasMore) {
       try {
-        const { response, data } = await retryThrottledListPage(
-          async () => {
-            const response = await fetch(
-              `https://claude.ai/api/organizations/${orgId}/chat_conversations?limit=${limit}&offset=${offset}`,
-              {
-                credentials: 'include',
-                headers: { Accept: 'application/json' }
-              }
-            )
-            if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
-            const readable = response.ok && response.status !== 401 && response.status !== 403
-            return { response, data: readable ? await readJsonOrThrottle(response) : undefined }
-          },
-          { guard }
-        )
+        const { response, data } = await retryThrottledListPage(async () => {
+          const response = await fetch(
+            `https://claude.ai/api/organizations/${orgId}/chat_conversations?limit=${limit}&offset=${offset}`,
+            {
+              credentials: 'include',
+              headers: { Accept: 'application/json' }
+            }
+          )
+          if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
+          const readable = response.ok && response.status !== 401 && response.status !== 403
+          return { response, data: readable ? await readJsonOrThrottle(response) : undefined }
+        })
 
         if (response.status === 401 || response.status === 403) {
           this.authenticationRequired = true
@@ -611,41 +597,35 @@ export class ClaudeParser implements ProviderParser {
       source: 'api',
       complete,
       pagesFetched,
-      ...(throttled ? throttledListMeta(throttled) : {}),
-      ...(guard?.closed ? { windowClosed: true } : {})
+      ...(throttled ? throttledListMeta(throttled) : {})
     }
     return conversations
   }
 
   /** Fetch structurally verified full conversation detail from the Claude API. */
-  async fetchConversationDetail(
-    id: string,
-    _requestedTitle?: string,
-    options?: ProviderRequestOptions
-  ): Promise<Conversation | null> {
-    const guard = options?.guard
+  async fetchConversationDetail(id: string): Promise<Conversation | null> {
     try {
       if (!id) {
         log.error('Missing conversation ID for detail fetch')
         return null
       }
 
-      const orgId = await this.getOrgId(guard)
+      const orgId = await this.getOrgId()
       if (!orgId) {
         log.error('Could not determine organization ID for detail fetch')
         return null
       }
 
-      let response = await this.fetchDetailResponse(orgId, id, guard)
+      let response = await this.fetchDetailResponse(orgId, id)
 
       if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
 
       // The conversation may live under another membership of the same
       // account. Try those before treating the account as signed out.
       if (response.status === 403 || response.status === 404) {
-        for (const candidate of await this.getMembershipOrgIds(guard)) {
+        for (const candidate of await this.getMembershipOrgIds()) {
           if (candidate === orgId) continue
-          const alternate = await this.fetchDetailResponse(candidate, id, guard)
+          const alternate = await this.fetchDetailResponse(candidate, id)
           if (isProviderThrottleResponse(alternate)) throw rateLimitErrorFromResponse(alternate)
           if (alternate.ok) {
             response = alternate
@@ -1030,5 +1010,3 @@ registerParserMessageHandler({
   logApiError: error => log.error(`API fetch error (${errorName(error)})`),
   logParseError: error => log.error(`parseCurrentConversation error (${errorName(error)})`)
 })
-
-runParserMain(parser)

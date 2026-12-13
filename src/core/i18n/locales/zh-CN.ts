@@ -282,6 +282,10 @@ export const options = {
   'Conversation Title': '对话标题',
   'Number (for bulk)': '序号（批量导出用）',
   'Message Count': '消息数量',
+  'Runs while the browser and the extension are running, at or shortly after each interval.':
+    '仅在浏览器和扩展运行时执行，在每个间隔到期时或稍后运行。',
+  'Runs immediately, ignoring the interval and any rate-limit pause.':
+    '立即运行，忽略间隔和限流暂停。',
   'Overwrite same-name scheduled files': '覆盖同名定时导出文件',
   'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.':
     '仅当完整下载路径相同时覆盖已有文件。使用 {platform}-{full_id} 可为每个对话保持固定文件名。不会删除旧的不同名文件；手动导出不受影响。',

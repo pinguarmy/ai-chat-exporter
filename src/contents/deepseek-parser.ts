@@ -27,7 +27,7 @@ import {
 } from '../providers/dom-message'
 import { detectRoleFromClassName, detectRoleFromIndicators } from '../providers/dom-roles'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
-import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
+import { registerParserMessageHandler } from '../providers/parser-runtime'
 import {
   extractApiMessageText,
   getApiMessageRecords,
@@ -47,11 +47,6 @@ import {
 } from '../core/message-references'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
-import {
-  isWindowClosedError,
-  type ProviderRequestOptions,
-  type RunGuard
-} from '../core/run-deadline'
 import { isJsonRecord } from '../core/provider-payload'
 
 const log = createLogger('DeepSeek Parser')
@@ -74,7 +69,6 @@ interface DeepSeekConversationListMeta extends Record<string, unknown> {
   source: 'api' | 'sidebar'
   complete: boolean
   pagesFetched?: number
-  windowClosed?: boolean
 }
 
 function nonEmptyString(value: unknown): string | undefined {
@@ -423,8 +417,7 @@ export class DeepSeekParser implements ProviderParser {
    * Fetch ALL conversations via DeepSeek API
    * DeepSeek uses cookie-based auth, so we can fetch directly with credentials: 'include'
    */
-  async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
-    const guard: RunGuard | undefined = options?.guard
+  async fetchAllConversations(): Promise<ConversationListItem[]> {
     this.conversationListMeta = { source: 'sidebar', complete: false }
     const conversations: ConversationListItem[] = []
     const seen = new Set<string>()
@@ -440,33 +433,29 @@ export class DeepSeekParser implements ProviderParser {
       let endpoint = null as string | null
       for (let page = 0; page < maxPages; page++) {
         // A throttled page is retried (same cursor/offset) a few times before giving up.
-        const rawPage = await retryThrottledListPage(
-          async () => {
-            let response: Response | null = null
-            const candidates: string[] = endpoint ? [endpoint] : [...DEEPSEEK_HISTORY_ENDPOINTS]
-            for (const base of candidates) {
-              guard?.check()
-              response = await fetch(deepSeekHistoryUrl(base, cursor, offset), {
-                method: 'GET',
-                credentials: 'include',
-                headers: { Accept: 'application/json' }
-              })
-              if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
-              if (response.status === 401 || response.status === 403) {
-                this.authenticationRequired = true
-                throw new Error(`DeepSeek history request failed: ${response.status}`)
-              }
-              if (response.ok) {
-                endpoint = base
-                break
-              }
-              response = null
+        const rawPage = await retryThrottledListPage(async () => {
+          let response: Response | null = null
+          const candidates: string[] = endpoint ? [endpoint] : [...DEEPSEEK_HISTORY_ENDPOINTS]
+          for (const base of candidates) {
+            response = await fetch(deepSeekHistoryUrl(base, cursor, offset), {
+              method: 'GET',
+              credentials: 'include',
+              headers: { Accept: 'application/json' }
+            })
+            if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
+            if (response.status === 401 || response.status === 403) {
+              this.authenticationRequired = true
+              throw new Error(`DeepSeek history request failed: ${response.status}`)
             }
-            if (!response) throw new Error('DeepSeek history request failed: no matching endpoint')
-            return await readJsonOrThrottle(response)
-          },
-          { guard }
-        )
+            if (response.ok) {
+              endpoint = base
+              break
+            }
+            response = null
+          }
+          if (!response) throw new Error('DeepSeek history request failed: no matching endpoint')
+          return await readJsonOrThrottle(response)
+        })
 
         this.authenticationRequired = false
 
@@ -529,12 +518,10 @@ export class DeepSeekParser implements ProviderParser {
         throttled = error
       }
       paginationFailed = true
-      // The window closed before this request: paused, not an API failure.
-      if (!isWindowClosedError(error) && !throttled)
-        log.error(`Error fetching conversations (${errorName(error)})`)
+      if (!throttled) log.error(`Error fetching conversations (${errorName(error)})`)
     }
 
-    if (throttled && !guard?.closed) {
+    if (throttled) {
       // Throttled partway: the pages fetched so far are real but not complete.
       this.conversationListMeta = {
         source: 'api',
@@ -547,13 +534,7 @@ export class DeepSeekParser implements ProviderParser {
 
     // Never present a partially paginated API response as the complete list.
     // An empty, successfully parsed account is still a complete API result.
-    if (paginationFailed) {
-      const list = this.getConversationList()
-      if (guard?.closed) {
-        this.conversationListMeta = { source: 'sidebar', complete: false, windowClosed: true }
-      }
-      return list
-    }
+    if (paginationFailed) return this.getConversationList()
 
     this.conversationListMeta = { source: 'api', complete: true, pagesFetched }
     return conversations
@@ -562,13 +543,8 @@ export class DeepSeekParser implements ProviderParser {
   /**
    * Fetch full conversation detail from the DeepSeek API
    */
-  async fetchConversationDetail(
-    id: string,
-    _requestedTitle?: string,
-    options?: ProviderRequestOptions
-  ): Promise<Conversation | null> {
+  async fetchConversationDetail(id: string): Promise<Conversation | null> {
     try {
-      options?.guard?.check()
       const response = await fetch(
         `https://chat.deepseek.com/api/v0/chat/history_messages?chat_session_id=${encodeURIComponent(id)}`,
         {
@@ -642,7 +618,7 @@ export class DeepSeekParser implements ProviderParser {
         })
       })
     } catch (error) {
-      if (isProviderRateLimitError(error) || isWindowClosedError(error)) throw error
+      if (isProviderRateLimitError(error)) throw error
       log.error(`Error fetching conversation detail (${errorName(error)})`)
       return null
     }
@@ -800,6 +776,3 @@ registerParserMessageHandler({
     (url.match(/\/a\/chat\/s\/([A-Za-z0-9_-]+)/) || url.match(/\/chat\/([A-Za-z0-9_-]+)/))?.[1] ??
     null
 })
-
-// Run on page load
-runParserMain(parser)

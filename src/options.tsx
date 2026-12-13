@@ -1,9 +1,6 @@
 /**
- * Options page entry point (thin shell).
- * Redesigned settings page featuring visually distinct card layouts,
- * theme configuration, auto-save feedback, and rate-limiting scheduled exports.
- * State and effects live in `components/options/hooks`, the cards in
- * `components/options`.
+ * Options page. State and effects live in `components/options/hooks`, the
+ * cards in `components/options`.
  */
 
 import './styles/popup.css'
@@ -47,7 +44,6 @@ export default function Options() {
   const {
     scheduleStatus,
     nextRunAt,
-    rateLimitedUntil,
     stoppingScheduledExport,
     triggerScheduledExport,
     stopScheduledExport,
@@ -76,14 +72,12 @@ export default function Options() {
       {/* CARD 2: Export Content Configuration */}
       <ContentCard settings={settings} T={T} updateSetting={updateSetting} />
 
-      {/* CARD 3: Scheduled Auto-Export — rail states the contract, ledger holds the detail */}
       <ScheduleCard
         scheduleSettings={scheduleSettings}
         scheduleExpanded={scheduleExpanded}
         setScheduleExpanded={setScheduleExpanded}
         scheduleStatus={scheduleStatus}
         nextRunAt={nextRunAt}
-        rateLimitedUntil={rateLimitedUntil}
         stoppingScheduledExport={stoppingScheduledExport}
         locale={locale}
         T={T}

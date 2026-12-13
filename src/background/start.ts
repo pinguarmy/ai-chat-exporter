@@ -13,7 +13,6 @@
  * during the worker's synchronous top-level run, and by `./index` for tests.
  */
 import { registerUninstallFeedback } from '../platform/support'
-import { registerDownloadListeners } from './downloads'
 import {
   allowContentScriptSessionStorage,
   ensureCleanupAlarm,
@@ -31,7 +30,6 @@ export function startBackground(): void {
   registerInstallListener()
   void allowContentScriptSessionStorage()
   initializeManualBackgroundJobs()
-  registerDownloadListeners()
   runStartupCleanup()
   void syncScheduledExportAlarm()
   registerSettingsAlarmSync()

@@ -1,389 +1,433 @@
 /**
- * Scheduled export orchestration: single-flight run state, the due-platform
- * queue, and the run/stop message handlers. Per-provider work lives in
- * scheduled-platform-run.ts.
+ * Scheduled export: on each alarm, every enabled platform whose interval has
+ * elapsed is exported in turn. A platform run opens the provider in an
+ * inactive tab, lists conversations, reads each one (falling back to its own
+ * page when the API detail is incomplete) and downloads Markdown.
+ *
+ * Status never stores conversation titles, IDs, text or raw provider errors.
  */
-import type { ExportablePlatform, ScheduledExportStatus } from '../core/types'
-import {
-  SCHEDULED_ACTIVE_RUN_KEY,
-  SCHEDULED_STOP_REQUEST_KEY,
-  type PersistedScheduledStopRequest,
-  createScheduledRunId,
-  readPersistedScheduledRun,
-  readPersistedStopRequest,
-  beginPersistedScheduledRun,
-  clearPersistedScheduledRun,
-  watchPersistedScheduledStop,
-  stoppedScheduledStatus,
-  cancelPersistedScheduledRunResources
-} from '../platform/scheduled-run-resources'
-import { reconcilePendingDownloads } from '../platform/pending-downloads'
+import type {
+  Conversation,
+  ConversationListItem,
+  ExportablePlatform,
+  ExtensionSettings,
+  ScheduledExportPlatformState,
+  ScheduledExportSettings,
+  ScheduledExportStatus,
+  SettingsStorage
+} from '../core/types'
+import { DEFAULT_SETTINGS, mergeExtensionSettings } from '../core/types'
 import {
   ALL_PLATFORMS,
-  ScheduledRunBudget,
+  PLATFORM_URLS,
+  delay,
+  isAuthenticationRequiredError,
   isExportCancelledError,
-  runWithConcurrency,
+  isLikelyProviderLoginUrl,
+  mergeScheduledExportSettings,
   throwIfExportCancelled
 } from '../core/scheduled-export'
+import { hasUsableConversation } from '../core/bulk-conversation'
+import { buildExportOptions } from '../core/export-options'
+import { conversationToMarkdown } from '../core/export-markdown'
+import { generateFilename } from '../core/filename'
+import { buildDownloadFilename } from '../core/download-path'
+import { prepareShareCopy } from '../core/share-copy'
+import { loadLocale } from '../core/i18n'
+import { readRateLimit } from '../core/provider-rate-limit'
+import { BASE_REQUEST_INTERVAL_MS } from '../core/adaptive-throttle'
+import { downloadBackgroundPayload } from '../platform/download-completion'
+import { getExportedIds, markAsExported } from '../platform/export-history'
 import {
-  canStartScheduledWork,
-  getAutomaticRunDeadline,
-  isDueForWindowedSchedule
-} from '../core/scheduled-window'
-import {
-  RECENT_CHATGPT_SCHEDULE_KEY,
-  type RecentChatGptScheduleState
-} from '../core/recent-chatgpt'
-import { runRecentChatGptExport } from './recent-chatgpt-run'
-import { runScheduledExportForPlatform } from './scheduled-platform-run'
-import { activeScheduledCooldownUntil, scheduledRateLimitKey } from '../core/scheduled-rate-limit'
-import {
-  clearScheduledPlatformCooldown,
-  recordScheduledPlatformCooldown
-} from './scheduled-rate-limit'
-import { getScheduledExportSettings } from './scheduled-settings'
-import { createScheduledStatusReporter } from './scheduled-status'
+  handleFetchConversationDetailInBackgroundTab,
+  waitForContentScript,
+  waitForTabComplete
+} from './background-fetch'
 import { createLogger } from '../core/logger'
 
 const log = createLogger('Scheduled Export')
 
-// A module-level single-flight guard closes the async gap between checking
-// storage and setting the per-platform status. The storage status remains the
-// restart-visible diagnostic; this guard prevents duplicate runs in one
-// service-worker lifetime.
-let scheduledRunPromise: Promise<void> | null = null
-let scheduledRunController: AbortController | null = null
+export const SCHEDULED_STATUS_KEY = 'scheduledExportStatus'
+export const lastRunKey = (platform: ExportablePlatform) => `scheduledExport-lastRun-${platform}`
 
-/** True while a scheduled run owns this service-worker lifetime's single-flight guard. */
+/** A throttle shorter than this is waited out in the run; a longer one pauses the platform. */
+const MAX_IN_RUN_WAIT_MS = 2 * 60_000
+/** Shortest pause after a provider throttles a scheduled run. */
+const MIN_COOLDOWN_MS = 15 * 60_000
+
+let activeRun: AbortController | null = null
+
+/** True while a scheduled run is active in this service-worker lifetime. */
 export function isScheduledRunActive(): boolean {
-  return Boolean(scheduledRunPromise)
+  return activeRun !== null
 }
 
-/**
- * Handle manual scheduled export run request
- */
-export async function handleScheduledExportRun(): Promise<{ data?: boolean; error?: string }> {
+export async function getScheduledExportSettings(): Promise<ScheduledExportSettings> {
   try {
-    // A user-triggered run must not be held back by the next scheduled due
-    // time (or by the global schedule toggle).
-    if (!startScheduledExport(true)) return { error: 'Scheduled export already running' }
-    return { data: true }
-  } catch (err) {
-    return { error: (err as Error).message }
+    const { settings } = await chrome.storage.local.get<SettingsStorage>('settings')
+    return mergeScheduledExportSettings(settings?.scheduledExport)
+  } catch {
+    return mergeScheduledExportSettings()
   }
 }
 
-/**
- * Stop the active scheduled queue. The active run and its resource IDs are
- * persisted because a Manifest V3 worker may be recreated between starting a
- * queue and a user pressing Stop.
- */
-export async function handleScheduledExportStop(): Promise<{ data?: boolean; error?: string }> {
-  const now = Date.now()
+async function getExtensionSettings(): Promise<ExtensionSettings> {
   try {
-    const stored = await chrome.storage.local.get([
-      'scheduledExportStatus',
-      SCHEDULED_ACTIVE_RUN_KEY
-    ])
-    const status = stored.scheduledExportStatus as ScheduledExportStatus | undefined
-    const persistedRun = readPersistedScheduledRun(stored[SCHEDULED_ACTIVE_RUN_KEY])
-    const activeRunId = persistedRun?.id ?? status?.runId
-    const hasInMemoryRun = Boolean(scheduledRunController && scheduledRunPromise)
+    const { settings } = await chrome.storage.local.get<SettingsStorage>('settings')
+    return mergeExtensionSettings(settings)
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
 
-    if (activeRunId) {
-      const stopUpdate: Record<string, unknown> = {
-        [SCHEDULED_STOP_REQUEST_KEY]: {
-          runId: activeRunId,
-          requestedAt: now
-        } satisfies PersistedScheduledStopRequest
+async function readStatus(): Promise<ScheduledExportStatus | undefined> {
+  const stored = await chrome.storage.local.get(SCHEDULED_STATUS_KEY)
+  return stored[SCHEDULED_STATUS_KEY] as ScheduledExportStatus | undefined
+}
+
+/** Start a run unless one is active. `force` (Run now) ignores due times and cooldowns. */
+export function startScheduledExport(force: boolean): boolean {
+  if (activeRun) return false
+  const controller = new AbortController()
+  activeRun = controller
+  void runScheduledExports(force, controller.signal)
+    .catch(() => log.error('Scheduled run stopped unexpectedly'))
+    .finally(() => {
+      if (activeRun === controller) activeRun = null
+    })
+  return true
+}
+
+export async function handleScheduledExportRun(): Promise<{ data?: boolean; error?: string }> {
+  return startScheduledExport(true) ? { data: true } : { error: 'Scheduled export already running' }
+}
+
+export async function handleScheduledExportStop(): Promise<{ data?: boolean; error?: string }> {
+  if (activeRun) {
+    activeRun.abort()
+    return { data: true }
+  }
+  // A restarted worker has no run in memory; close a status it left "running".
+  try {
+    const status = await readStatus()
+    if (!status?.isRunning) return { data: false }
+    await chrome.storage.local.set({
+      [SCHEDULED_STATUS_KEY]: {
+        ...status,
+        isRunning: false,
+        currentPlatform: undefined,
+        lastRunCancelled: true,
+        lastRunFinishedAt: Date.now()
       }
-      if (persistedRun) {
-        stopUpdate[SCHEDULED_ACTIVE_RUN_KEY] = { ...persistedRun, stopRequestedAt: now }
-      }
-      await chrome.storage.local.set(stopUpdate)
-      if (persistedRun) await cancelPersistedScheduledRunResources(persistedRun)
-    }
-
-    scheduledRunController?.abort()
-
-    if (status?.isRunning) {
-      await chrome.storage.local.set({
-        scheduledExportStatus: hasInMemoryRun
-          ? { ...status, lastRunCancelled: true, stopRequested: true }
-          : stoppedScheduledStatus(status, now)
-      })
-    }
-
-    // A controller can be temporarily absent after a worker restart. In that
-    // case we still canceled the persisted browser resources and cleared the
-    // stale running state above, so the user receives a successful stop.
-    return { data: Boolean(activeRunId || hasInMemoryRun || status?.isRunning) }
+    })
+    return { data: true }
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Could not stop scheduled export' }
   }
 }
 
-/**
- * Main entry: check all platforms and run scheduled exports as needed
- */
-async function checkAndRunScheduledExports(
-  force = false,
-  signal?: AbortSignal,
-  runId?: string
-): Promise<void> {
-  throwIfExportCancelled(signal)
+async function runScheduledExports(force: boolean, signal: AbortSignal): Promise<void> {
   const config = await getScheduledExportSettings()
   if (!config.enabled && !force) return
-  throwIfExportCancelled(signal)
-
-  // Prevent concurrent runs
-  const statusResult = await chrome.storage.local.get('scheduledExportStatus')
-  const currentStatus = statusResult.scheduledExportStatus as ScheduledExportStatus | undefined
-  // startScheduledExport's single-flight guard means this function only runs
-  // with a freshly minted runId, so a persisted "running" status with any
-  // other runId — including one this dead worker's previous lifetime wrote —
-  // belongs to a run whose JS queue no longer exists. Close that stale status
-  // before starting a new queue so it cannot make the UI look permanently
-  // "running" or block automatic retries for up to two hours.
-  if (currentStatus?.isRunning && currentStatus.runId !== runId) {
-    await chrome.storage.local.set({
-      scheduledExportStatus: stoppedScheduledStatus(currentStatus)
-    })
-  }
 
   const now = Date.now()
-  // Automatic runs honor the optional days/hours restriction; Run now never does.
-  if (!canStartScheduledWork(config, now, force)) return
-  const duePlatforms: ExportablePlatform[] = []
-  for (const platform of ALL_PLATFORMS) {
-    const platformConfig = config.platforms[platform]
-    if (!platformConfig?.enabled) continue
+  const previous = await readStatus()
+  const lastRuns = await chrome.storage.local.get(ALL_PLATFORMS.map(lastRunKey))
+  const due = ALL_PLATFORMS.filter(platform => {
+    if (!config.platforms[platform].enabled) return false
+    if (force) return true
+    const retryAt = previous?.platformStatuses?.[platform]?.retryAt ?? 0
+    const lastRun = Number(lastRuns[lastRunKey(platform)]) || 0
+    return now >= retryAt && now - lastRun >= config.intervalMinutes * 60_000
+  })
+  if (due.length === 0) return
 
-    // A provider that keeps throttling is skipped until its cooldown ends, so a
-    // one-minute alarm cannot keep hammering it. Run now is an explicit request.
-    if (!force) {
-      const rateLimitKey = scheduledRateLimitKey(platform)
-      const stored = await chrome.storage.local.get(rateLimitKey)
-      if (activeScheduledCooldownUntil(stored[rateLimitKey], now) !== undefined) continue
-    }
-
-    if (platform === 'chatgpt') {
-      const stored = await chrome.storage.local.get(RECENT_CHATGPT_SCHEDULE_KEY)
-      const state = stored[RECENT_CHATGPT_SCHEDULE_KEY] as RecentChatGptScheduleState | undefined
-      if (now < (state?.retryAfterUntil ?? 0)) continue
-      if (platformConfig.recentChangedOnly) {
-        if (
-          !force &&
-          isDueForWindowedSchedule(platformConfig, state?.lastAttemptAt ?? 0, now, config)
-        ) {
-          duePlatforms.push(platform)
-        }
-        continue
-      }
-    }
-
-    const lastRunKey = `scheduledExport-lastRun-${platform}`
-    const result = await chrome.storage.local.get(lastRunKey)
-    const lastRun = (result[lastRunKey] as number) || 0
-
-    if (force || isDueForWindowedSchedule(platformConfig, lastRun, now, config)) {
-      duePlatforms.push(platform)
-    }
-  }
-
-  if (duePlatforms.length === 0) return
-  throwIfExportCancelled(signal)
-
-  const reporter = createScheduledStatusReporter({
-    runId,
-    lastRunAt: now,
+  const status: ScheduledExportStatus = {
     isRunning: true,
+    lastRunAt: now,
     lastRunExported: 0,
     lastRunFailed: 0,
-    lastRunFailureBreakdown: {},
-    lastRunFallbackRecovered: 0,
-    lastRunRateLimitedPlatforms: [],
-    platformStatuses: currentStatus?.platformStatuses,
-    recentChatGpt: currentStatus?.recentChatGpt,
-    activePlatforms: [],
-    lastRunCancelled: false,
-    lastRunWindowClosed: false,
-    stopRequested: false
-  })
-  await reporter.persist()
+    platformStatuses: previous?.platformStatuses
+  }
+  let writes = Promise.resolve()
+  const save = () => {
+    const snapshot = structuredClone(status)
+    writes = writes
+      .then(() => chrome.storage.local.set({ [SCHEDULED_STATUS_KEY]: snapshot }))
+      .catch(() => undefined)
+    return writes
+  }
 
-  const budget = new ScheduledRunBudget(config.maxTotalPerRun)
+  await save()
   try {
-    await runWithConcurrency(duePlatforms, config.maxConcurrentPlatforms, async platform => {
-      if (signal?.aborted) {
-        reporter.status.lastRunCancelled = true
-        return
-      }
-
-      // A queued provider can start long after the first one: it needs its own
-      // window check, start time and deadline.
-      const platformStartedAt = config.dailyWindow != null ? Date.now() : now
-      if (!canStartScheduledWork(config, Date.now(), force)) {
-        reporter.status.lastRunWindowClosed = true
-        return
-      }
-      const runDeadline = getAutomaticRunDeadline(config, Date.now(), force)
-
-      reporter.markProviderActive(platform)
-      try {
-        if (platform === 'chatgpt' && config.platforms.chatgpt.recentChangedOnly) {
-          await runRecentChatGptExport(
-            platformStartedAt,
-            config,
-            budget,
-            reporter,
-            signal,
-            runId,
-            runDeadline
-          )
-          return
-        }
-        const runResult = await runScheduledExportForPlatform(
-          platform,
-          config,
-          budget,
-          reporter,
-          signal,
-          runId,
-          runDeadline
-        )
-        if (runResult.rateLimited && !runResult.cancelled && !signal?.aborted) {
-          // The provider pushed back: cool it down and keep the checkpoint where
-          // it is, so the same work resumes the moment the cooldown ends.
-          if (runResult.pausedReason === 'windowClosed') reporter.status.lastRunWindowClosed = true
-          await recordScheduledPlatformCooldown(platform, {
-            retryAfterMs: runResult.retryAfterMs,
-            resumeAt: runResult.resumeAt
-          })
-          // Repeat mode has no dedup index: resuming re-exports the batch from
-          // its start. That only refreshes files when same-name files are
-          // overwritten; otherwise it would add numbered copies of the part
-          // already delivered, so keep #27's cadence (the batch counts as
-          // attempted) once anything was processed.
-          const repeatPlatform = config.platforms[platform]
-          if (
-            !repeatPlatform.skipAlreadyExported &&
-            repeatPlatform.overwriteExistingFiles !== true &&
-            runResult.processed > 0
-          ) {
-            try {
-              await chrome.storage.local.set({
-                [`scheduledExport-lastRun-${platform}`]: platformStartedAt
-              })
-            } catch {
-              reporter.status.lastRunError = 'The scheduled checkpoint could not be saved.'
-              void reporter.persist()
-            }
-          }
-          return
-        }
-        if (runResult.pausedReason === 'windowClosed') {
-          // Paused by the allowed window, not failed: no checkpoint of any kind
-          // (the repeat-mode attempt cadence below must not consume this slot).
-          reporter.status.lastRunWindowClosed = true
-          return
-        }
-        // Reading without a throttle ends the streak of throttled runs.
-        if (
-          !runResult.cancelled &&
-          !signal?.aborted &&
-          (runResult.succeeded || runResult.attempted > 0)
-        ) {
-          await clearScheduledPlatformCooldown(platform)
-        }
-        // Repeat mode honors cadence after an actual attempt, even on failure,
-        // so retries cannot download the same successful prefix every wake-up.
-        // Archive-once retains its existing retry policy; diagnostics stay separate.
-        const repeatAttempted =
-          !config.platforms[platform].skipAlreadyExported && runResult.attempted > 0
-        if ((runResult.succeeded || repeatAttempted) && !runResult.cancelled && !signal?.aborted) {
-          try {
-            await chrome.storage.local.set({
-              [`scheduledExport-lastRun-${platform}`]: platformStartedAt
-            })
-          } catch {
-            // A checkpoint failure must not leave the visible task stuck in
-            // “running”. The dedup index still prevents duplicate files, and
-            // the next scan can retry the checkpoint safely.
-            reporter.status.lastRunError = 'The scheduled checkpoint could not be saved.'
-            void reporter.persist()
-          }
-        }
-      } finally {
-        reporter.markProviderInactive(platform)
-      }
-    })
-  } catch (error) {
-    if (isExportCancelledError(error) || signal?.aborted) {
-      reporter.status.lastRunCancelled = true
-    } else {
-      // This is a queue-level failure, not a provider response. Keep the
-      // diagnostic generic so status never stores conversation data.
-      reporter.status.lastRunError = 'The scheduled export queue stopped unexpectedly.'
+    for (const platform of due) {
+      if (signal.aborted) break
+      status.currentPlatform = platform
+      void save()
+      const advance = await runPlatform(platform, config, status, save, signal)
+      if (advance) await chrome.storage.local.set({ [lastRunKey(platform)]: now })
     }
+  } catch (error) {
+    if (!isExportCancelledError(error))
+      status.lastRunError = 'The scheduled export queue stopped unexpectedly.'
   } finally {
-    reporter.status.lastRunFinishedAt = Date.now()
-    reporter.status.isRunning = false
-    reporter.status.lastRunCancelled ||= Boolean(signal?.aborted)
-    reporter.status.stopRequested = false
-    await reporter.persist()
-    await reporter.flush()
+    status.isRunning = false
+    status.currentPlatform = undefined
+    status.lastRunFinishedAt = Date.now()
+    status.lastRunCancelled = signal.aborted
+    await save()
   }
 }
 
-export function startScheduledExport(force: boolean): boolean {
-  if (scheduledRunPromise) return false
-  const controller = new AbortController()
-  const runId = createScheduledRunId()
-  scheduledRunController = controller
-  const removeStopWatcher = watchPersistedScheduledStop(runId, controller)
-  scheduledRunPromise = (async () => {
-    await beginPersistedScheduledRun(runId)
-    const stored = await chrome.storage.local.get(SCHEDULED_STOP_REQUEST_KEY)
-    if (readPersistedStopRequest(stored[SCHEDULED_STOP_REQUEST_KEY])?.runId === runId) {
-      controller.abort()
+type DetailResult = { data?: Conversation | null; error?: string; meta?: Record<string, unknown> }
+
+/**
+ * Export one platform. Returns whether its last-run checkpoint may advance:
+ * not after a stop, and (when skipping exported chats) not while a backlog
+ * remains that a throttle or the per-run limit left behind, so the next check
+ * continues it instead of waiting a full interval.
+ */
+async function runPlatform(
+  platform: ExportablePlatform,
+  config: ScheduledExportSettings,
+  status: ScheduledExportStatus,
+  save: () => Promise<void>,
+  signal: AbortSignal
+): Promise<boolean> {
+  const platformConfig = config.platforms[platform]
+  const setState = (state: ScheduledExportPlatformState, retryAt?: number) => {
+    status.platformStatuses = {
+      ...status.platformStatuses,
+      [platform]: { state, checkedAt: Date.now(), ...(retryAt ? { retryAt } : {}) }
     }
-    await checkAndRunScheduledExports(force, controller.signal, runId)
-  })()
-    .catch(async () => {
-      // Keep the service worker promise handled while retaining a diagnostic
-      // that does not include conversation text or credentials.
-      log.error('Run could not start or finish; retained state will be retried')
-      try {
-        const stored = await chrome.storage.local.get<{
-          scheduledExportStatus?: Record<string, unknown>
-        }>('scheduledExportStatus')
-        await chrome.storage.local.set({
-          scheduledExportStatus: {
-            lastRunExported: 0,
-            lastRunFailed: 0,
-            ...stored.scheduledExportStatus,
-            isRunning: false,
-            lastRunError:
-              'Scheduled export state could not be reconciled. Please retry after pending downloads finish.'
-          }
-        })
-      } catch {
-        log.warn('Could not save reconciliation status')
+    void save()
+  }
+  const fail = () => {
+    status.lastRunFailed += 1
+    void save()
+  }
+  const pauseForThrottle = (retryAfterMs?: number) =>
+    setState('rate_limited', Date.now() + Math.max(retryAfterMs ?? 0, MIN_COOLDOWN_MS))
+
+  let tabId: number | undefined
+  try {
+    const settings = await getExtensionSettings()
+    const tab = await chrome.tabs.create({ url: PLATFORM_URLS[platform], active: false })
+    tabId = tab.id
+    if (!tabId) throw new Error('Failed to create tab')
+    await waitForTabComplete(tabId, 30_000, signal)
+    await waitForContentScript(tabId, platform, 10_000, signal)
+
+    const loaded = await Promise.resolve(chrome.tabs.get(tabId)).catch(() => undefined)
+    if (isLikelyProviderLoginUrl(platform, loaded?.url)) {
+      setState('auth_required')
+      fail()
+      return true
+    }
+
+    const list = await fetchConversationList(tabId, signal)
+    const listLimit = readRateLimit(list)
+    if (listLimit.rateLimited) {
+      pauseForThrottle(listLimit.retryAfterMs)
+      return false
+    }
+    if (list?.meta?.authRequired || isAuthenticationRequiredError(list?.error)) {
+      setState('auth_required')
+      fail()
+      return true
+    }
+    if (!Array.isArray(list?.data)) throw new Error('Conversation list unavailable')
+    setState('ready')
+    if (list.meta?.complete === false || list.meta?.source === 'sidebar') {
+      status.lastRunError =
+        'The conversation list was incomplete; only available conversations were attempted.'
+    }
+
+    const exportedIds = platformConfig.skipAlreadyExported
+      ? await getExportedIds(platform)
+      : new Set<string>()
+    const eligible = list.data.filter(item => !exportedIds.has(item.id))
+    // Repeat mode refreshes the most recently active chats first.
+    if (!platformConfig.skipAlreadyExported && eligible.every(c => Number.isFinite(c.updatedAt)))
+      eligible.sort((a, b) => b.updatedAt! - a.updatedAt!)
+    const queue = eligible.slice(0, platformConfig.maxPerRun)
+
+    const exportOptions = buildExportOptions('markdown', settings)
+    await loadLocale(exportOptions.locale)
+    const intervalMs = Math.max(config.requestDelayMs, BASE_REQUEST_INTERVAL_MS[platform])
+    let processed = 0
+    let failed = 0
+    let throttled = false
+
+    for (const [index, item] of queue.entries()) {
+      throwIfExportCancelled(signal)
+      if (index > 0) await delay(intervalMs, signal)
+
+      let result = await readConversation(tabId, item, signal)
+      let limit = readRateLimit(result)
+      if (limit.rateLimited && (limit.retryAfterMs ?? 0) <= MAX_IN_RUN_WAIT_MS) {
+        await delay(Math.max(limit.retryAfterMs ?? 0, 30_000), signal)
+        result = await readConversation(tabId, item, signal)
+        limit = readRateLimit(result)
       }
-    })
-    .finally(async () => {
-      removeStopWatcher()
-      try {
-        if (!(await reconcilePendingDownloads(true))) {
-          log.warn('Downloads still running; retained for reconciliation')
-        }
-        await clearPersistedScheduledRun(runId)
-      } catch {
-        log.warn('Resource reconciliation failed; records retained')
+      if (limit.rateLimited) {
+        // Not a failure: the chat was never read, so it stays eligible.
+        pauseForThrottle(limit.retryAfterMs)
+        throttled = true
+        break
       }
-      if (scheduledRunController === controller) scheduledRunController = null
-      scheduledRunPromise = null
-    })
-  return true
+
+      processed += 1
+      const conversation = result.data
+      if (!conversation || !hasUsableConversation(conversation, item.id)) {
+        if (isAuthenticationRequiredError(result.error)) setState('auth_required')
+        failed += 1
+        fail()
+        continue
+      }
+      try {
+        await downloadConversation(conversation, platformConfig, settings, signal)
+        status.lastRunExported += 1
+        void save()
+      } catch (error) {
+        if (isExportCancelledError(error)) throw error
+        log.error('Scheduled download did not complete')
+        failed += 1
+        fail()
+      }
+    }
+
+    const backlog = eligible.length > processed
+    return !(platformConfig.skipAlreadyExported && backlog && (throttled || failed === 0))
+  } catch (error) {
+    if (isExportCancelledError(error)) return false
+    // Raw provider errors may contain private URLs, titles or response text.
+    log.error(`Platform ${platform} failed`)
+    setState(isAuthenticationRequiredError(error) ? 'auth_required' : 'error')
+    status.lastRunError = 'A scheduled provider could not be prepared.'
+    void save()
+    return true
+  } finally {
+    if (tabId) {
+      try {
+        await chrome.tabs.remove(tabId)
+      } catch {
+        // The tab may already be closed.
+      }
+    }
+  }
+}
+
+/**
+ * Ask the content script for the conversation list. A provider page can still
+ * be hydrating when the first request arrives, so an empty answer is retried.
+ */
+async function fetchConversationList(
+  tabId: number,
+  signal: AbortSignal
+): Promise<
+  { data?: ConversationListItem[]; error?: string; meta?: Record<string, unknown> } | undefined
+> {
+  let response
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await delay(1000, signal)
+    response = await chrome.tabs
+      .sendMessage(tabId, { type: 'FETCH_ALL_CONVERSATIONS' })
+      .catch(() => undefined)
+    throwIfExportCancelled(signal)
+    if (
+      response?.error ||
+      response?.meta?.authRequired ||
+      response?.meta?.rateLimited ||
+      response?.data?.length
+    )
+      break
+  }
+  return response
+}
+
+/** API detail first; an incomplete answer falls back to the conversation's own page. */
+async function readConversation(
+  tabId: number,
+  item: ConversationListItem,
+  signal: AbortSignal
+): Promise<DetailResult> {
+  const direct: DetailResult =
+    (await chrome.tabs
+      .sendMessage(tabId, {
+        type: 'FETCH_CONVERSATION_DETAIL',
+        data: { id: item.id, title: item.title }
+      })
+      .catch(() => undefined)) ?? {}
+  throwIfExportCancelled(signal)
+  if (hasUsableConversation(direct.data, item.id)) return direct
+  // A throttled provider must not get a whole extra page load on top.
+  if (readRateLimit(direct).rateLimited || isAuthenticationRequiredError(direct.error))
+    return direct
+  return handleFetchConversationDetailInBackgroundTab(item, signal)
+}
+
+async function downloadConversation(
+  conversation: Conversation,
+  platformConfig: ScheduledExportSettings['platforms'][ExportablePlatform],
+  settings: ExtensionSettings,
+  signal: AbortSignal
+): Promise<void> {
+  const options = buildExportOptions('markdown', settings)
+  const markdown = conversationToMarkdown(conversation, options)
+  const filename = buildDownloadFilename(
+    generateFilename(settings.filenamePattern, filenameConversation(conversation, settings)),
+    conversation.platform,
+    '.md',
+    settings.downloadFolder,
+    settings.customFolderName
+  )
+  await downloadBackgroundPayload(
+    markdown,
+    'text/markdown',
+    {
+      filename,
+      saveAs: false,
+      ...(platformConfig.overwriteExistingFiles ? { conflictAction: 'overwrite' as const } : {})
+    },
+    { signal }
+  )
+  await markAsExported({
+    id: conversation.id,
+    platform: conversation.platform as ExportablePlatform,
+    title: conversation.title,
+    exportedAt: Date.now(),
+    filename
+  })
+}
+
+/**
+ * Filename source for scheduled Markdown. A share copy redacts the title and
+ * replaces the provider ID with a stable pseudonym, so {id} and {full_id} stay
+ * unique per conversation (same-name overwrite keeps working) without writing
+ * the provider ID.
+ */
+export function filenameConversation(
+  conversation: Conversation,
+  settings: Pick<ExtensionSettings, 'safeShare'>
+): Conversation {
+  if (!settings.safeShare) return conversation
+  const key = `${conversation.platform}:${conversation.id}`
+  return { ...prepareShareCopy(conversation), id: `${stableHash(key, 1)}${stableHash(key, 2)}` }
+}
+
+/** Non-cryptographic 53-bit string hash (cyrb53): a filename pseudonym, not a secret. */
+function stableHash(text: string, seed: number): string {
+  let h1 = 0xdeadbeef ^ seed
+  let h2 = 0x41c6ce57 ^ seed
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ code, 2654435761)
+    h2 = Math.imul(h2 ^ code, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507)
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507)
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0')
 }

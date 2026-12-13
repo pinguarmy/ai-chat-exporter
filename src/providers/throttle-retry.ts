@@ -11,7 +11,6 @@
  * storage dependencies, and never log or retain provider text.
  */
 import { isProviderRateLimitError, readRateLimit } from '../core/provider-rate-limit'
-import type { RunGuard } from '../core/run-deadline'
 
 /** Waits before retry 1, 2 and 3; the provider's Retry-After raises (never lowers) them. */
 export const LIST_PAGE_RETRY_WAITS_MS: readonly number[] = [5_000, 15_000, 45_000]
@@ -20,7 +19,6 @@ export const LIST_PAGE_RETRY_WAITS_MS: readonly number[] = [5_000, 15_000, 45_00
 export const MAX_IN_PARSER_RETRY_AFTER_MS = 120_000
 
 export interface ListPageRetryOptions {
-  guard?: RunGuard
   /** Test seam. Defaults to a timer-based sleep. */
   sleep?: (ms: number) => Promise<void>
 }
@@ -30,10 +28,9 @@ const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(res
 /**
  * Run `attempt` (one page fetch + JSON read that throws a rate-limit error when
  * throttled). On a throttle, wait and run it again, up to three retries. The
- * guard is checked immediately before every retry, after the wait. The final
- * throttle error is rethrown for the caller to turn into "nothing fetched"
- * (throw) or "partial list" (rateLimited metadata). Any other error, including
- * a closed-window error, propagates immediately.
+ * final throttle error is rethrown for the caller to turn into "nothing
+ * fetched" (throw) or "partial list" (rateLimited metadata). Any other error
+ * propagates immediately.
  */
 export async function retryThrottledListPage<T>(
   attempt: () => Promise<T>,
@@ -42,7 +39,6 @@ export async function retryThrottledListPage<T>(
   const sleep = options.sleep ?? defaultSleep
   for (let retry = 0; ; retry++) {
     try {
-      options.guard?.check()
       return await attempt()
     } catch (error) {
       if (!isProviderRateLimitError(error) || retry >= LIST_PAGE_RETRY_WAITS_MS.length) throw error

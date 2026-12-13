@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildScheduledExportOptions,
-  scheduledFilenameConversation
-} from '../../src/background/scheduled-policy'
+import { filenameConversation } from '../../src/background/scheduled-export'
 import type { Conversation } from '../../src/core/types'
 
 const conversation = (id: string, title = 'Synthetic notes'): Conversation =>
@@ -14,26 +11,22 @@ const conversation = (id: string, title = 'Synthetic notes'): Conversation =>
     messages: []
   }) as unknown as Conversation
 
-describe('scheduled share copy', () => {
-  it('passes the share-copy setting to scheduled Markdown', () => {
-    expect(buildScheduledExportOptions('markdown', { safeShare: true }).safeShare).toBe(true)
-    expect(buildScheduledExportOptions('markdown', {}).safeShare).toBe(false)
-  })
-
-  it('keeps the original conversation for filenames when sharing is off', () => {
+describe('scheduled share copy filenames', () => {
+  it('keeps the original conversation when sharing is off', () => {
     const original = conversation('conv-123')
-    expect(scheduledFilenameConversation(original, false)).toBe(original)
+    expect(filenameConversation(original, { safeShare: false })).toBe(original)
   })
 
   it('names share copies with a stable pseudonym and a redacted title', () => {
-    const named = scheduledFilenameConversation(
+    const on = { safeShare: true }
+    const named = filenameConversation(
       conversation('conv-123', 'Notes password=example-private-value'),
-      true
+      on
     )
     expect(named.id).toMatch(/^[0-9a-f]{28}$/)
     expect(named.title).not.toContain('example-private-value')
     expect(named.url).toBe('')
-    expect(scheduledFilenameConversation(conversation('conv-123'), true).id).toBe(named.id)
-    expect(scheduledFilenameConversation(conversation('conv-456'), true).id).not.toBe(named.id)
+    expect(filenameConversation(conversation('conv-123'), on).id).toBe(named.id)
+    expect(filenameConversation(conversation('conv-456'), on).id).not.toBe(named.id)
   })
 })

@@ -6,12 +6,7 @@ import type { BackgroundConversationDetailRequest } from '../platform/background
 import type { Conversation, ConversationListItem, ExportablePlatform } from '../core/types'
 import { hasUsableConversation } from '../core/bulk-conversation'
 import { rateLimitedResponse, readRateLimit } from '../core/provider-rate-limit'
-import type { RunDeadline } from '../core/run-deadline'
 import { delay, isExportCancelledError, throwIfExportCancelled } from '../core/scheduled-export'
-import {
-  registerScheduledRunTab,
-  releaseScheduledRunResource
-} from '../platform/scheduled-run-resources'
 
 /**
  * Conversation detail fetches may need an inactive tab on the provider site.
@@ -54,17 +49,12 @@ const foregroundDetailFetchControllers = new Map<string, AbortController>()
 export async function handleFetchConversationDetailInBackgroundTab(
   item: ConversationListItem,
   signal?: AbortSignal,
-  scheduledRunId?: string,
-  onManualTab?: (id?: number) => Promise<void>,
-  /** Automatic scheduled runs only: no tab or provider read may start at/after this instant. */
-  runDeadline?: RunDeadline
+  onManualTab?: (id?: number) => Promise<void>
 ): Promise<{
   data?: Conversation
   error?: string
-  meta?: { windowClosed?: boolean; rateLimited?: boolean; retryAfterMs?: number }
+  meta?: { rateLimited?: boolean; retryAfterMs?: number }
 }> {
-  const windowClosed = () => (runDeadline ? Date.now() >= runDeadline.notAfter : false)
-  const paused = { meta: { windowClosed: true } }
   if (!item?.url || !item?.id) {
     return { error: 'Conversation URL is unavailable' }
   }
@@ -75,11 +65,9 @@ export async function handleFetchConversationDetailInBackgroundTab(
   let tabId: number | null = null
   try {
     throwIfExportCancelled(signal)
-    if (windowClosed()) return paused
     const tab = await chrome.tabs.create({ url: item.url, active: false })
     tabId = tab.id ?? null
     if (!tabId) return { error: 'Failed to open the selected conversation' }
-    await registerScheduledRunTab(scheduledRunId, tabId)
     await onManualTab?.(tabId)
 
     await waitForTabComplete(tabId, 30000, signal)
@@ -88,13 +76,8 @@ export async function handleFetchConversationDetailInBackgroundTab(
     const deadline = Date.now() + 20000
     while (Date.now() < deadline) {
       throwIfExportCancelled(signal)
-      if (windowClosed()) return paused
       try {
-        const response = await chrome.tabs.sendMessage(tabId, {
-          type: 'PARSE_CONVERSATION',
-          ...(runDeadline ? { data: { deadline: runDeadline } } : {})
-        })
-        if (response?.meta?.windowClosed === true) return paused
+        const response = await chrome.tabs.sendMessage(tabId, { type: 'PARSE_CONVERSATION' })
         // A throttled provider will not recover by asking again in 750 ms:
         // stop polling and let the caller back off.
         if (readRateLimit(response).rateLimited) return rateLimitedResponse(response)
@@ -122,13 +105,6 @@ export async function handleFetchConversationDetailInBackgroundTab(
         // The tab may already have been closed.
       }
       await onManualTab?.(undefined)
-      if (scheduledRunId) {
-        try {
-          await releaseScheduledRunResource(scheduledRunId, 'tabIds', tabId)
-        } catch {
-          // The enclosing scheduled run clears any remaining resource record.
-        }
-      }
     }
   }
 }

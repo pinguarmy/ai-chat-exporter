@@ -146,8 +146,6 @@ describe('background download filename behavior', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(must(api.downloads.onDeterminingFilename).addListener).not.toHaveBeenCalled()
-    // The only downloads listener is the reconciliation hook on onChanged.
-    expect(must(api.downloads.onChanged).addListener).toHaveBeenCalledTimes(1)
   })
 
   it('downloads scheduled Markdown through a data: URL and never creates a blob URL', async () => {

@@ -188,6 +188,10 @@ export const options = {
   'Conversation Title': '대화 제목',
   'Number (for bulk)': '번호(일괄 내보내기용)',
   'Message Count': '메시지 수',
+  'Runs while the browser and the extension are running, at or shortly after each interval.':
+    '브라우저와 확장 프로그램이 실행 중일 때만, 각 간격이 되었을 때 또는 그 직후에 실행됩니다.',
+  'Runs immediately, ignoring the interval and any rate-limit pause.':
+    '간격과 속도 제한 일시 중지를 무시하고 즉시 실행합니다.',
   'Overwrite same-name scheduled files': '같은 이름의 예약 내보내기 파일 덮어쓰기',
   'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.':
     '전체 다운로드 경로가 같을 때만 기존 파일을 덮어씁니다. {platform}-{full_id}로 대화별 고정 이름을 사용할 수 있습니다. 이름이 다른 기존 파일은 삭제하지 않으며 수동 내보내기는 변경하지 않습니다.',

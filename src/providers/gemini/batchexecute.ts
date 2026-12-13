@@ -27,8 +27,6 @@ export interface GeminiConversationListResult {
   conversations: ConversationListItem[]
   source: 'api' | 'sidebar'
   complete: boolean
-  /** The automatic-run window closed mid-list: paused, not failed. */
-  windowClosed?: boolean
   /** The list stopped partway because Gemini throttled a page; carries Retry-After. */
   rateLimited?: boolean
   retryAfterMs?: number

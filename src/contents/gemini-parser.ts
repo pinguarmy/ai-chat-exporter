@@ -24,12 +24,7 @@ import {
   preferMoreCompleteConversation,
   shouldUseApiFallback
 } from '../providers/parser-fallback'
-import {
-  registerParserMessageHandler,
-  requestGuard,
-  runParserMain,
-  windowClosedResponse
-} from '../providers/parser-runtime'
+import { registerParserMessageHandler } from '../providers/parser-runtime'
 import {
   isProviderRateLimitError,
   rateLimitErrorFromResponse,
@@ -67,11 +62,6 @@ import {
 import { injectGeminiHookScript } from '../providers/gemini/hook-script'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
-import {
-  isWindowClosedError,
-  type ProviderRequestOptions,
-  type RunGuard
-} from '../core/run-deadline'
 
 const log = createLogger('Gemini Parser')
 
@@ -313,14 +303,11 @@ export class GeminiParser implements ProviderParser {
     sourcePath: string,
     requestPayload: string,
     authToken: string,
-    sessionId: string,
-    guard?: RunGuard
+    sessionId: string
   ): Promise<string | null> {
     const url = buildGeminiBatchExecuteUrl(rpcids, sourcePath, sessionId)
     const body = buildGeminiBatchExecuteBody(requestPayload, authToken)
 
-    // Every batchexecute call (list pages, list retries, detail) passes here.
-    guard?.check()
     const response = await fetch(url, {
       method: 'POST',
       credentials: 'include',
@@ -361,10 +348,7 @@ export class GeminiParser implements ProviderParser {
    * follows its cursor serially. This keeps the list complete without asking a
    * user to scroll through virtualized DOM rows.
    */
-  async fetchAllConversationsWithStatus(
-    options?: ProviderRequestOptions
-  ): Promise<GeminiConversationListResult> {
-    const guard = options?.guard
+  async fetchAllConversationsWithStatus(): Promise<GeminiConversationListResult> {
     try {
       const authToken = await this.getAuthToken()
       if (!authToken) {
@@ -375,7 +359,7 @@ export class GeminiParser implements ProviderParser {
       const sessionId = await this.getSessionId()
       const settled = await Promise.allSettled(
         GEMINI_LIST_MODES.map(mode =>
-          this.fetchGeminiConversationListStream(authToken, sessionId, mode, guard)
+          this.fetchGeminiConversationListStream(authToken, sessionId, mode)
         )
       )
       const failure = settled.find(r => r.status === 'rejected') as
@@ -407,14 +391,6 @@ export class GeminiParser implements ProviderParser {
       }
     } catch (error) {
       if (isProviderRateLimitError(error)) throw error
-      if (isWindowClosedError(error)) {
-        return {
-          conversations: this.getConversationList(),
-          source: 'sidebar',
-          complete: false,
-          windowClosed: true
-        }
-      }
       log.error(`Error fetching account history (${errorName(error)})`)
       return { conversations: this.getConversationList(), source: 'sidebar', complete: false }
     }
@@ -424,8 +400,7 @@ export class GeminiParser implements ProviderParser {
   private async fetchGeminiConversationListStream(
     authToken: string,
     sessionId: string,
-    mode: (typeof GEMINI_LIST_MODES)[number],
-    guard?: RunGuard
+    mode: (typeof GEMINI_LIST_MODES)[number]
   ): Promise<GeminiConversationListStreamResult> {
     const conversations: ConversationListItem[] = []
     const seenPageTokens = new Set<string>()
@@ -436,29 +411,21 @@ export class GeminiParser implements ProviderParser {
       let text: string | null
       try {
         // A throttled page is retried (same cursor) a few times before giving up.
-        text = await retryThrottledListPage(
-          async () => {
-            let body: string | null = null
-            for (let attempt = 0; attempt <= 2; attempt++) {
-              body = await this.makeBatchExecuteCall(
-                'MaZiqc',
-                '/app',
-                buildGeminiRpcRequest('MaZiqc', [
-                  GEMINI_LIST_PAGE_SIZE,
-                  pageToken,
-                  [mode, null, 1]
-                ]),
-                authToken,
-                sessionId,
-                guard
-              )
-              if (body) break
-              if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1_000))
-            }
-            return body
-          },
-          { guard }
-        )
+        text = await retryThrottledListPage(async () => {
+          let body: string | null = null
+          for (let attempt = 0; attempt <= 2; attempt++) {
+            body = await this.makeBatchExecuteCall(
+              'MaZiqc',
+              '/app',
+              buildGeminiRpcRequest('MaZiqc', [GEMINI_LIST_PAGE_SIZE, pageToken, [mode, null, 1]]),
+              authToken,
+              sessionId
+            )
+            if (body) break
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1_000))
+          }
+          return body
+        })
       } catch (error) {
         if (isProviderRateLimitError(error) && receivedPayload) {
           return { conversations, complete: false, receivedPayload, throttled: error }
@@ -490,11 +457,7 @@ export class GeminiParser implements ProviderParser {
    * Fetch full conversation detail from the Gemini API.
    * Uses batchexecute to get the full conversation content.
    */
-  async fetchConversationDetail(
-    id: string,
-    requestedTitle?: string,
-    options?: ProviderRequestOptions
-  ): Promise<Conversation | null> {
+  async fetchConversationDetail(id: string, requestedTitle?: string): Promise<Conversation | null> {
     try {
       const normalizedId = id.replace(/^c_/, '')
       if (!normalizedId) return null
@@ -531,8 +494,7 @@ export class GeminiParser implements ProviderParser {
         `/app/${normalizedId}`,
         requestPayload,
         authToken,
-        sessionId,
-        options?.guard
+        sessionId
       )
 
       if (!text) {
@@ -572,7 +534,7 @@ export class GeminiParser implements ProviderParser {
         })
       })
     } catch (error) {
-      if (isProviderRateLimitError(error) || isWindowClosedError(error)) throw error
+      if (isProviderRateLimitError(error)) throw error
       log.error(`Error fetching conversation detail (${errorName(error)})`)
       return null
     }
@@ -628,16 +590,16 @@ export class GeminiParser implements ProviderParser {
 export async function resolveCurrentGeminiConversation(
   currentParser: Pick<GeminiParser, 'parseCurrentConversation' | 'fetchConversationDetail'>,
   conversationId: string,
-  requestedTitle?: string,
-  options?: ProviderRequestOptions
+  requestedTitle?: string
 ): Promise<Conversation | null> {
   const domConversation = await currentParser.parseCurrentConversation()
   if (!shouldUseApiFallback(domConversation)) return domConversation
 
   try {
-    const apiConversation = options
-      ? await currentParser.fetchConversationDetail(conversationId, requestedTitle, options)
-      : await currentParser.fetchConversationDetail(conversationId, requestedTitle)
+    const apiConversation = await currentParser.fetchConversationDetail(
+      conversationId,
+      requestedTitle
+    )
     const preferred = preferMoreCompleteConversation(domConversation, apiConversation)
     const renderedFallback = preferred === apiConversation ? domConversation : apiConversation
     return mergeRenderedImageAttachments(preferred, renderedFallback) || null
@@ -674,18 +636,13 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
   registerParserMessageHandler({
     platform: 'gemini',
     parser,
-    handleParseConversation: (message, sendResponse) => {
+    handleParseConversation: (_message, sendResponse) => {
       const conversationId = window.location.pathname.match(/\/app\/([a-zA-Z0-9_-]+)/)?.[1]
-      const { guard, options } = requestGuard(message.data?.deadline)
       const conversationPromise = conversationId
-        ? resolveCurrentGeminiConversation(parser, conversationId, undefined, options)
+        ? resolveCurrentGeminiConversation(parser, conversationId)
         : parser.parseCurrentConversation()
       conversationPromise
         .then(conversation => {
-          if (guard.closed) {
-            sendResponse(windowClosedResponse())
-            return
-          }
           sendResponse({
             data: conversation,
             ...(!conversationId && !conversation ? { meta: { noConversation: true } } : {})
@@ -698,15 +655,10 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
         })
       return true
     },
-    handleFetchAllConversations: (message, sendResponse) => {
-      const { guard, options } = requestGuard(message.data?.deadline)
+    handleFetchAllConversations: (_message, sendResponse) => {
       parser
-        .fetchAllConversationsWithStatus(...(options ? [options] : []))
+        .fetchAllConversationsWithStatus()
         .then(result => {
-          if (guard.closed || result.windowClosed) {
-            sendResponse(windowClosedResponse())
-            return
-          }
           sendResponse({
             data: result.conversations,
             meta: {
@@ -728,10 +680,6 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
           })
         })
         .catch(error => {
-          if (guard.closed || isWindowClosedError(error)) {
-            sendResponse(windowClosedResponse())
-            return
-          }
           if (isProviderRateLimitError(error)) {
             const limited = rateLimitedResponse(error)
             sendResponse({
@@ -764,31 +712,19 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     handleFetchConversationDetail: (message, sendResponse) => {
       const requestedId = String(message.data?.id || '').replace(/^c_/, '')
       const currentId = window.location.pathname.match(/\/app\/([a-zA-Z0-9_-]+)/)?.[1]
-      const { guard, options } = requestGuard(message.data?.deadline)
       const detailPromise =
         requestedId && requestedId === currentId
-          ? resolveCurrentGeminiConversation(parser, requestedId, message.data?.title, options)
-          : options
-            ? parser.fetchConversationDetail(requestedId, message.data?.title, options)
-            : parser.fetchConversationDetail(requestedId, message.data?.title)
+          ? resolveCurrentGeminiConversation(parser, requestedId, message.data?.title)
+          : parser.fetchConversationDetail(requestedId, message.data?.title)
 
       detailPromise
-        .then(conversation => {
-          sendResponse(guard.closed ? windowClosedResponse() : { data: conversation })
-        })
+        .then(conversation => sendResponse({ data: conversation }))
         .catch(error => {
           sendResponse(
-            guard.closed || isWindowClosedError(error)
-              ? windowClosedResponse()
-              : isProviderRateLimitError(error)
-                ? rateLimitedResponse(error)
-                : { error: error.message }
+            isProviderRateLimitError(error) ? rateLimitedResponse(error) : { error: error.message }
           )
         })
       return true
     }
   })
 }
-
-// Run on page load
-runParserMain(parser)

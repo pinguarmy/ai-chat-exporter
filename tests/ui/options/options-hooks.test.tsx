@@ -5,10 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import {
-  getDefaultScheduledExportSettings,
-  getNextScheduledRunAt
-} from '../../../src/core/scheduled-export'
+import { getDefaultScheduledExportSettings } from '../../../src/core/scheduled-export'
 import type { ScheduledExportSettings, ScheduledExportStatus } from '../../../src/core/types'
 import { useScheduledExportStatus } from '../../../src/components/options/hooks/useScheduledExportStatus'
 import { useOptionsSettings } from '../../../src/components/options/hooks/useOptionsSettings'
@@ -38,12 +35,12 @@ afterEach(() => {
 function enabledSchedule(): ScheduledExportSettings {
   const schedule = getDefaultScheduledExportSettings()
   schedule.enabled = true
-  schedule.platforms.chatgpt = { ...schedule.platforms.chatgpt, enabled: true, frequency: 'hourly' }
+  schedule.intervalMinutes = 60
   return schedule
 }
 
 describe('useScheduledExportStatus', () => {
-  it('reads status and checkpoints, deriving next runs only for enabled platforms', async () => {
+  it('reads status and checkpoints and derives each next run from the interval', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW })
     const status = { isRunning: false, lastRunAt: NOW - 1000 } as ScheduledExportStatus
     stored = { scheduledExportStatus: status, 'scheduledExport-lastRun-chatgpt': NOW - 60_000 }
@@ -59,40 +56,17 @@ describe('useScheduledExportStatus', () => {
         'scheduledExport-lastRun-grok'
       ])
     )
-    expect(Object.keys(result.current.nextRunAt)).toEqual(['chatgpt'])
-    expect(result.current.nextRunAt.chatgpt).toBe(
-      getNextScheduledRunAt(schedule.platforms.chatgpt, NOW - 60_000, NOW)
-    )
+    await waitFor(() => expect(result.current.nextRunAt.chatgpt).toBe(NOW - 60_000 + 3_600_000))
+    // Never run: due now.
+    expect(result.current.nextRunAt.claude).toBe(NOW)
   })
 
-  it('exposes each provider cooldown and pushes the next run past it', async () => {
+  it('polls every 5s', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW })
     const schedule = enabledSchedule()
-    schedule.platforms.claude = { ...schedule.platforms.claude, enabled: true, frequency: 'hourly' }
-    stored = {
-      'scheduledExport-lastRun-chatgpt': NOW - 2 * 60 * 60_000,
-      'scheduledExport-lastRun-claude': NOW - 2 * 60 * 60_000,
-      'scheduledExport-rateLimit-claude': { until: NOW + 25 * 60_000, streak: 2 },
-      // An expired or malformed record is not a cooldown.
-      'scheduledExport-rateLimit-chatgpt': { until: NOW - 1000, streak: 1 },
-      'scheduledExport-rateLimit-gemini': { until: 'soon' }
-    }
-
-    const { result } = renderHook(() => useScheduledExportStatus(schedule))
-
-    await waitFor(() => expect(result.current.nextRunAt.claude).toBeDefined())
-    expect(result.current.rateLimitedUntil).toEqual({ claude: NOW + 25 * 60_000 })
-    expect(result.current.nextRunAt.claude).toBe(NOW + 25 * 60_000)
-    expect(result.current.nextRunAt.chatgpt).toBe(NOW)
-  })
-
-  it('reports no next runs while the schedule is disabled and polls every 5s', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW })
-    const schedule = { ...enabledSchedule(), enabled: false }
-
     const { result } = renderHook(() => useScheduledExportStatus(schedule))
     await waitFor(() => expect(storageGet).toHaveBeenCalledTimes(1))
-    expect(result.current.nextRunAt).toEqual({})
+    expect(result.current.scheduleStatus).toBeNull()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)
@@ -120,7 +94,7 @@ describe('useScheduledExportStatus', () => {
   it('keeps Stop disabled until storage confirms the run finished', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW })
     const schedule = enabledSchedule()
-    stored = { scheduledExportStatus: { isRunning: true, activePlatforms: ['chatgpt'] } }
+    stored = { scheduledExportStatus: { isRunning: true, currentPlatform: 'chatgpt' } }
     const { result } = renderHook(() => useScheduledExportStatus(schedule))
     await waitFor(() => expect(result.current.scheduleStatus?.isRunning).toBe(true))
 
@@ -129,11 +103,6 @@ describe('useScheduledExportStatus', () => {
     })
     expect(sendMessage).toHaveBeenCalledWith({ type: 'SCHEDULED_EXPORT_STOP' })
     expect(result.current.stoppingScheduledExport).toBe(true)
-    expect(result.current.scheduleStatus).toMatchObject({
-      isRunning: true,
-      stopRequested: true,
-      lastRunCancelled: true
-    })
 
     stored = { scheduledExportStatus: { isRunning: false, lastRunAt: NOW } }
     await act(async () => {
@@ -231,10 +200,7 @@ describe('useOptionsSettings', () => {
   it('saves a schedule change as a nested diff and mirrors it into settings', async () => {
     sendMessage.mockResolvedValue({ data: {} })
     const { result } = renderHook(() => useOptionsSettings())
-    const next = {
-      ...result.current.scheduleSettings,
-      closeTabAfterExport: !result.current.scheduleSettings.closeTabAfterExport
-    }
+    const next = { ...result.current.scheduleSettings, intervalMinutes: 360 }
 
     await act(async () => {
       await result.current.saveScheduleSettings(next)
@@ -242,12 +208,10 @@ describe('useOptionsSettings', () => {
 
     expect(sendMessage).toHaveBeenCalledWith({
       type: 'PATCH_SETTINGS',
-      data: { scheduledExport: { closeTabAfterExport: next.closeTabAfterExport } }
+      data: { scheduledExport: { intervalMinutes: 360 } }
     })
-    expect(result.current.scheduleSettings.closeTabAfterExport).toBe(next.closeTabAfterExport)
-    expect(result.current.settings.scheduledExport?.closeTabAfterExport).toBe(
-      next.closeTabAfterExport
-    )
+    expect(result.current.scheduleSettings.intervalMinutes).toBe(360)
+    expect(result.current.settings.scheduledExport?.intervalMinutes).toBe(360)
   })
 
   it('alerts instead of flashing saved when the background rejects the patch', async () => {

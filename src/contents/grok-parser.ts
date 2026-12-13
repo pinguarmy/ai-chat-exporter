@@ -21,7 +21,7 @@ import {
 } from '../providers/dom-message'
 import { detectRoleFromIndicators } from '../providers/dom-roles'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
-import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
+import { registerParserMessageHandler } from '../providers/parser-runtime'
 import { getGrokConversationId } from '../providers/grok-conversation-url'
 import {
   fetchGrokConversationDetail,
@@ -30,7 +30,6 @@ import {
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
 import { throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
-import { isWindowClosedError, type ProviderRequestOptions } from '../core/run-deadline'
 
 const log = createLogger('Grok Parser')
 
@@ -122,13 +121,10 @@ export class GrokParser implements ProviderParser {
    * Fetch all conversations from Grok's current API, falling back to the
    * visible sidebar only when the authenticated API cannot return a list.
    */
-  async fetchAllConversations(options?: ProviderRequestOptions): Promise<ConversationListItem[]> {
+  async fetchAllConversations(): Promise<ConversationListItem[]> {
     this.conversationListMeta = { source: 'sidebar', complete: false }
     try {
-      const { conversations, throttled } = await fetchGrokConversationListWithStatus(
-        undefined,
-        options?.guard
-      )
+      const { conversations, throttled } = await fetchGrokConversationListWithStatus()
       this.authenticationRequired = false
       this.conversationListMeta = throttled
         ? { source: 'api', complete: false, ...throttledListMeta(throttled) }
@@ -140,11 +136,6 @@ export class GrokParser implements ProviderParser {
         throw error
       }
       if (isProviderRateLimitError(error)) throw error
-      if (isWindowClosedError(error)) {
-        // Paused, not failed: report it and do not substitute a sidebar list.
-        this.conversationListMeta = { source: 'sidebar', complete: false, windowClosed: true }
-        throw error
-      }
       return this.getConversationList()
     }
   }
@@ -227,12 +218,8 @@ export class GrokParser implements ProviderParser {
   }
 
   /** Fetch a conversation by its requested ID without reading another chat's DOM. */
-  async fetchConversationDetail(
-    id: string,
-    _requestedTitle?: string,
-    options?: ProviderRequestOptions
-  ): Promise<Conversation | null> {
-    return fetchGrokConversationDetail(id, undefined, options?.guard)
+  async fetchConversationDetail(id: string): Promise<Conversation | null> {
+    return fetchGrokConversationDetail(id)
   }
 }
 
@@ -245,6 +232,3 @@ registerParserMessageHandler({
   parser,
   extractConversationId: getGrokConversationId
 })
-
-// Run on page load
-runParserMain(parser)

@@ -275,6 +275,10 @@ export const options = {
   'Conversation Title': 'Conversation Title',
   'Number (for bulk)': 'Number (for bulk)',
   'Message Count': 'Message Count',
+  'Runs while the browser and the extension are running, at or shortly after each interval.':
+    'Runs while the browser and the extension are running, at or shortly after each interval.',
+  'Runs immediately, ignoring the interval and any rate-limit pause.':
+    'Runs immediately, ignoring the interval and any rate-limit pause.',
   'Overwrite same-name scheduled files': 'Overwrite same-name scheduled files',
   'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.':
     'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.',

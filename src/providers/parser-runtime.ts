@@ -21,20 +21,6 @@ import {
   rateLimitedResponse,
   readRateLimit
 } from '../core/provider-rate-limit'
-import {
-  createRunGuard,
-  isRunDeadline,
-  isWindowClosedError,
-  type ProviderRequestOptions,
-  type RunDeadline,
-  type RunGuard
-} from '../core/run-deadline'
-import {
-  isRecentChatGptId,
-  RecentChatGptRestrictionError,
-  type RecentChatGptPage
-} from '../core/recent-chatgpt'
-import { requestPreviewSnapshot } from '../platform/preview-snapshots'
 
 /**
  * The runtime depends on the full provider contract; kept as an alias so
@@ -42,26 +28,13 @@ import { requestPreviewSnapshot } from '../platform/preview-snapshots'
  */
 export type ParserRuntimeParser = ProviderParser
 
-/**
- * Automatic scheduled runs attach a serialized `deadline` ({ notAfter }) to the
- * requests that read from the provider. The parser checks it immediately
- * before every provider HTTP request; manual requests never carry one.
- */
-type ParseRequest = {
-  type: 'PARSE_CONVERSATION'
-  data?: { forceVerify?: boolean; deadline?: RunDeadline }
-}
-type DetailRequest = {
-  type: 'FETCH_CONVERSATION_DETAIL'
-  data: { id: string; title?: string; deadline?: RunDeadline }
-}
-type ListRequest = { type: 'FETCH_ALL_CONVERSATIONS'; data?: { deadline?: RunDeadline } }
+type ParseRequest = { type: 'PARSE_CONVERSATION'; data?: { forceVerify?: boolean } }
+type DetailRequest = { type: 'FETCH_CONVERSATION_DETAIL'; data: { id: string; title?: string } }
+type ListRequest = { type: 'FETCH_ALL_CONVERSATIONS' }
 export type ParserRequest =
   | ParseRequest
   | DetailRequest
   | ListRequest
-  | { type: 'FETCH_RECENT_CHATGPT_PAGE'; data?: { deadline?: RunDeadline } }
-  | { type: 'FETCH_RECENT_CHATGPT_DETAIL'; data: { id: string; deadline?: RunDeadline } }
   | { type: 'DETECT_PLATFORM' }
   | { type: 'FETCH_CONVERSATION_LIST' }
 
@@ -69,7 +42,6 @@ export interface ParserResponse {
   data?:
     | Conversation
     | ConversationListItem[]
-    | RecentChatGptPage
     | null
     | { platform: string; isConversationPage: boolean; title: string | null }
   error?: string
@@ -86,46 +58,9 @@ const REQUEST_TYPES = new Set([
   'PARSE_CONVERSATION',
   'FETCH_CONVERSATION_DETAIL',
   'FETCH_ALL_CONVERSATIONS',
-  'FETCH_RECENT_CHATGPT_PAGE',
-  'FETCH_RECENT_CHATGPT_DETAIL',
   'DETECT_PLATFORM',
   'FETCH_CONVERSATION_LIST'
 ])
-
-/** An absent deadline is valid (manual); a present but malformed one is rejected, never ignored. */
-function hasValidDeadline(data: unknown): boolean {
-  if (data === undefined) return true
-  if (!data || typeof data !== 'object') return false
-  const deadline = (data as { deadline?: unknown }).deadline
-  return deadline === undefined || isRunDeadline(deadline)
-}
-
-export function windowClosedResponse(): ParserResponse {
-  return {
-    error: 'The allowed automatic-export window closed before the provider request started.',
-    meta: { windowClosed: true, complete: false }
-  }
-}
-
-/** Guard plus the options handed to the parser; no deadline means no options (manual). */
-export function requestGuard(deadline: RunDeadline | undefined): {
-  guard: RunGuard
-  options: ProviderRequestOptions | undefined
-} {
-  const guard = createRunGuard(deadline)
-  return { guard, options: deadline ? { guard } : undefined }
-}
-
-/** Preserve the exact legacy call shape when no deadline is attached (manual requests). */
-function readDetail(
-  parser: ParserRuntimeParser,
-  id: string,
-  options: ProviderRequestOptions | undefined
-): Promise<Conversation | null> {
-  return options
-    ? parser.fetchConversationDetail(id, undefined, options)
-    : parser.fetchConversationDetail(id)
-}
 
 function isParserRequest(message: { type: unknown; data?: unknown }): message is ParserRequest {
   const data = message.data
@@ -135,33 +70,13 @@ function isParserRequest(message: { type: unknown; data?: unknown }): message is
     return (
       typeof detail.id === 'string' &&
       Boolean(detail.id.trim()) &&
-      (detail.title === undefined || typeof detail.title === 'string') &&
-      hasValidDeadline(data)
+      (detail.title === undefined || typeof detail.title === 'string')
     )
-  }
-  if (message.type === 'FETCH_RECENT_CHATGPT_DETAIL') {
-    return Boolean(
-      data &&
-      typeof data === 'object' &&
-      isRecentChatGptId((data as { id?: unknown }).id) &&
-      hasValidDeadline(data)
-    )
-  }
-  if (
-    (message.type === 'FETCH_ALL_CONVERSATIONS' || message.type === 'FETCH_RECENT_CHATGPT_PAGE') &&
-    data !== undefined
-  ) {
-    return hasValidDeadline(data)
-  }
-  if (message.type === 'CAPTURE_PAGE_SNAPSHOT') {
-    if (!data || typeof data !== 'object') return false
-    const requestId = (data as { requestId?: unknown }).requestId
-    return typeof requestId === 'string' && requestId.trim().length > 0 && requestId.length <= 128
   }
   if (message.type === 'PARSE_CONVERSATION' && data !== undefined) {
     if (!data || typeof data !== 'object') return false
     const force = (data as { forceVerify?: unknown }).forceVerify
-    return (force === undefined || typeof force === 'boolean') && hasValidDeadline(data)
+    return force === undefined || typeof force === 'boolean'
   }
   return typeof message.type === 'string' && REQUEST_TYPES.has(message.type)
 }
@@ -182,21 +97,6 @@ export interface ParserRuntimeConfig {
   handleParseConversation?: BranchHandler<ParseRequest>
   handleFetchAllConversations?: BranchHandler<ListRequest>
   handleFetchConversationDetail?: BranchHandler<DetailRequest>
-}
-
-/**
- * Page-load routine. Providers may mark a cached DOM snapshot unverified; the
- * preview/export gates honor that marker and will not silently archive it.
- */
-export async function runParserMain(
-  parser: Pick<ParserRuntimeParser, 'isConversationPage' | 'parseCurrentConversation'>
-): Promise<void> {
-  if (parser.isConversationPage()) {
-    const conversation = await parser.parseCurrentConversation()
-    if (conversation) {
-      await requestPreviewSnapshot(conversation).catch(() => undefined)
-    }
-  }
 }
 
 function apiDetailError(
@@ -265,7 +165,7 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
     })
   }
 
-  chrome.runtime.onMessage.addListener((raw: unknown, sender, sendResponse: SendResponse) => {
+  chrome.runtime.onMessage.addListener((raw: unknown, _sender, sendResponse: SendResponse) => {
     if (!raw || typeof raw !== 'object') return
     const candidate = raw as { type: unknown; data?: unknown }
     if (typeof candidate.type !== 'string' || !REQUEST_TYPES.has(candidate.type)) return
@@ -274,56 +174,6 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
       return
     }
     const message = candidate as ParserRequest
-    if (
-      message.type === 'FETCH_RECENT_CHATGPT_PAGE' ||
-      message.type === 'FETCH_RECENT_CHATGPT_DETAIL'
-    ) {
-      if (sender.id !== chrome.runtime.id || sender.tab) return
-      const { guard, options } = requestGuard(message.data?.deadline)
-      const optionArgs: [] | [ProviderRequestOptions] = options ? [options] : []
-      const request =
-        message.type === 'FETCH_RECENT_CHATGPT_PAGE'
-          ? parser.fetchRecentChatGptPage?.(...optionArgs)
-          : parser.fetchRecentChatGptDetail?.(message.data.id, ...optionArgs)
-      if (!request) {
-        sendResponse({ error: 'Recent export requests are unavailable for this provider.' })
-        return
-      }
-      request
-        .then(data => sendResponse(guard.closed ? windowClosedResponse() : { data }))
-        .catch(error => {
-          if (guard.closed || isWindowClosedError(error)) {
-            sendResponse(windowClosedResponse())
-            return
-          }
-          const restricted = error instanceof RecentChatGptRestrictionError
-          if (
-            isProviderRateLimitError(error) ||
-            (restricted && error.restriction.reason === 'rate_limited')
-          ) {
-            const until = restricted ? error.restriction.retryAfterUntil : undefined
-            const limited = rateLimitedResponse(
-              restricted && until !== undefined
-                ? {
-                    error: undefined,
-                    meta: { rateLimited: true, retryAfterMs: until - Date.now() }
-                  }
-                : error
-            )
-            sendResponse({
-              ...limited,
-              meta: { ...limited.meta, ...(restricted ? { restriction: error.restriction } : {}) }
-            })
-            return
-          }
-          sendResponse({
-            error: 'ChatGPT recent export request failed.',
-            ...(restricted ? { meta: { restriction: error.restriction } } : {})
-          })
-        })
-      return true
-    }
-
     if (message.type === 'PARSE_CONVERSATION') {
       if (config.handleParseConversation)
         return config.handleParseConversation(message, sendResponse)
@@ -355,13 +205,9 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
             }
           }
 
-          const { guard, options } = requestGuard(message.data?.deadline)
-          readDetail(parser, id, options)
+          parser
+            .fetchConversationDetail(id)
             .then(apiConv => {
-              if (guard.closed) {
-                sendResponse(windowClosedResponse())
-                return
-              }
               const apiIntegrity = analyzeConversationIntegrity(apiConv)
               const apiExportable = isConversationExportable(apiConv)
               if (config.requireApiDetailForCurrentExport && !apiExportable) {
@@ -390,11 +236,6 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
               })
             })
             .catch(error => {
-              if (guard.closed || isWindowClosedError(error)) {
-                // Paused, not failed: never cache it as a detail failure.
-                sendResponse(windowClosedResponse())
-                return
-              }
               config.logApiError?.(error)
               if (config.requireApiDetailForCurrentExport) {
                 // A throttle is not "detail unavailable": answer the rate-limited
@@ -443,15 +284,9 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
         sendResponse({ error: 'Full conversation history is unavailable for this provider.' })
         return
       }
-      const { guard, options } = requestGuard(message.data?.deadline)
       fetchAll
-        .call(parser, ...(options ? [options] : []))
+        .call(parser)
         .then(list => {
-          if (guard.closed) {
-            // The sidebar/partial list the parser fell back to is not a result.
-            sendResponse(windowClosedResponse())
-            return
-          }
           sendResponse({
             data: list,
             meta: {
@@ -461,10 +296,6 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
           })
         })
         .catch(error => {
-          if (guard.closed || isWindowClosedError(error)) {
-            sendResponse(windowClosedResponse())
-            return
-          }
           if (isProviderRateLimitError(error)) {
             const limited = rateLimitedResponse(error)
             sendResponse({
@@ -501,13 +332,9 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
       if (config.handleFetchConversationDetail)
         return config.handleFetchConversationDetail(message, sendResponse)
       const requestedId = message.data?.id
-      const { guard, options } = requestGuard(message.data?.deadline)
-      readDetail(parser, requestedId, options)
+      parser
+        .fetchConversationDetail(requestedId)
         .then(conversation => {
-          if (guard.closed) {
-            sendResponse(windowClosedResponse())
-            return
-          }
           if (config.requireApiDetailForCurrentExport && !isConversationExportable(conversation)) {
             const response = apiDetailError(config, null, conversation)
             if (typeof requestedId === 'string' && requestedId) cacheFailure(requestedId, response)
@@ -527,10 +354,6 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
           })
         })
         .catch(error => {
-          if (guard.closed || isWindowClosedError(error)) {
-            sendResponse(windowClosedResponse())
-            return
-          }
           config.logApiError?.(error)
           if (isProviderRateLimitError(error)) {
             const response = rateLimitedResponse(error)

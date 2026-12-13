@@ -167,7 +167,7 @@ export function createManualProviderReader() {
       }
     if (!isProviderConversationUrl(item.url)) return { error: 'Conversation URL is unavailable' }
     await context.beforeRequest()
-    return handleFetchConversationDetailInBackgroundTab(item, signal, undefined, context.onTab)
+    return handleFetchConversationDetailInBackgroundTab(item, signal, context.onTab)
   }
 
   async function release(): Promise<void> {

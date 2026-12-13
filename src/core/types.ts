@@ -3,7 +3,6 @@
  */
 
 import type { Locale, MessageKey } from './i18n'
-import type { RecentChatGptRunStatus } from './recent-chatgpt'
 
 /**
  * Represents a single message in a conversation
@@ -185,8 +184,6 @@ export interface Conversation {
   messages: ChatMessage[]
   /** Optional creation timestamp */
   createdAt?: number
-  /** Provider activity timestamp verified on a recent ChatGPT detail response. */
-  providerUpdatedAt?: number
   /** Optional model identifier supplied by the provider API */
   modelName?: string
   /** Platform where the conversation originates */
@@ -221,8 +218,6 @@ export type ReferenceExportMode = 'off' | 'titles' | 'safe-links' | 'all-links'
  * Options for exporting a conversation
  */
 export interface ExportOptions {
-  /** Provider activity time to include in metadata for a staged version. */
-  providerUpdatedAt?: number
   /** Fixed export instant shared across an archive manifest and renderers. */
   exportedAt?: number
   archiveBundle?: boolean
@@ -450,76 +445,25 @@ export function mergeExtensionSettings(settings?: Partial<ExtensionSettings>): E
 /** Supported platforms for scheduled export */
 export type ExportablePlatform = 'chatgpt' | 'claude' | 'gemini' | 'deepseek' | 'grok'
 
-/** Schedule frequency options */
-export type ScheduleFrequency = 'hourly' | 'every6h' | 'daily' | 'weekly' | 'custom'
-
 /** Scheduled export configuration for a single platform */
 export interface PlatformScheduleConfig {
-  /** Whether this platform's schedule is enabled */
   enabled: boolean
-  /** How often to check for new conversations */
-  frequency: ScheduleFrequency
-  /** Skip conversations already in this platform's export history (default: true). */
+  /** Skip conversations already in this platform's export history. */
   skipAlreadyExported: boolean
-  /** Opt in to staging recent changed ChatGPT conversations. */
-  recentChangedOnly?: boolean
-  /** ChatGPT detail request limit in recent mode. Omitted in older settings. */
-  recentMaxPerRun?: number
-  /** Opt in to replacing same-name scheduled downloads; defaults to false. */
-  overwriteExistingFiles?: boolean
-  /** Max conversations to export per run (prevents runaway exports) */
+  /** Replace same-name scheduled downloads instead of adding numbered copies. */
+  overwriteExistingFiles: boolean
+  /** Max conversations to export per run. */
   maxPerRun: number
-  /**
-   * Maximum detail reads allowed to overlap for this provider. A higher value
-   * can improve throughput, but each provider applies its own rate limits.
-   */
-  maxConcurrentConversations: number
-  /** Export format override (falls back to defaultFormat) */
-  format?: ExportFormat
-  /**
-   * Optional local wall-clock time (HH:mm) for daily and weekly schedules.
-   * When omitted, those schedules use relative intervals unless an optional
-   * daily window anchors their eligible runs to its start.
-   */
-  timeOfDay?: string
-  /** Local Sunday-first weekday (0–6) used by weekly schedules. */
-  dayOfWeek?: number
-  /**
-   * Custom interval in minutes (rolling without a daily window). Used when `frequency` is
-   * `custom`; values are clamped by the scheduler before they are persisted.
-   */
-  intervalMinutes?: number
 }
 
-/** Complete scheduled export settings */
+/** Scheduled export settings. Scheduled files are always Markdown. */
 export interface ScheduledExportSettings {
-  /** Whether scheduled export is globally enabled */
   enabled: boolean
-  /** How often the background worker wakes up to inspect due platforms. */
-  checkIntervalMinutes: number
-  /**
-   * Optional Sunday-first weekdays (0–6) on which automatic runs may start.
-   * null/absent means every day (the default); [] pauses automatic runs.
-   */
-  allowedDays?: number[] | null
-  /**
-   * Optional local daily window (HH:mm, device time zone). Both endpoint minutes
-   * are inclusive; an overnight window belongs to its starting weekday.
-   * null/absent means all hours (the default).
-   */
-  dailyWindow?: { start: string; end: string } | null
-  /** Per-platform schedule configurations */
-  platforms: Record<ExportablePlatform, PlatformScheduleConfig>
-  /** Export format for scheduled exports (default: markdown) */
-  defaultFormat: ExportFormat
-  /** Whether to close the tab after export completes */
-  closeTabAfterExport: boolean
-  /** Delay in ms between conversation exports (rate limiting) */
+  /** Minutes between runs for each enabled platform. */
+  intervalMinutes: number
+  /** Minimum gap between provider detail reads. */
   requestDelayMs: number
-  /** Max total conversations across all platforms per run */
-  maxTotalPerRun: number
-  /** Number of provider workers allowed to run at the same time (1–3). */
-  maxConcurrentPlatforms: number
+  platforms: Record<ExportablePlatform, PlatformScheduleConfig>
 }
 
 /** Record of a single exported conversation (for dedup tracking) */
@@ -536,70 +480,31 @@ export interface ExportedConversationRecord {
   filename: string
 }
 
-/** Safe, aggregate reasons a scheduled export can fail. Never store chat text or titles here. */
-export type ScheduledExportFailureReason =
-  | 'rate_limited'
-  | 'authentication_required'
-  | 'detail_unavailable'
-  | 'detail_incomplete'
-  | 'fallback_unavailable'
-  | 'fallback_incomplete'
-  | 'serialization_failed'
-  | 'download_request_failed'
-  | 'download_interrupted'
-  | 'download_timed_out'
-  | 'history_write_failed'
-
 /** Safe provider-level state from the most recent scheduled check. */
 export type ScheduledExportPlatformState = 'ready' | 'auth_required' | 'rate_limited' | 'error'
 
 export interface ScheduledExportPlatformStatus {
-  /** The last safe state observed for this provider. */
   state: ScheduledExportPlatformState
-  /** When the provider check produced this state. */
   checkedAt: number
+  /** Rate limited: automatic runs skip this platform until then. */
+  retryAt?: number
 }
 
-/** Status of the last scheduled export run */
+/**
+ * Status of the last scheduled export run. Never stores conversation titles,
+ * IDs, text or raw provider errors.
+ */
 export interface ScheduledExportStatus {
-  /** Opaque identifier for the active run. It contains no conversation data. */
-  runId?: string
-  /** When the last run started */
-  lastRunAt?: number
-  /** When the last run finished */
-  lastRunFinishedAt?: number
-  /** Total conversations exported in last run */
-  lastRunExported: number
-  /** Total conversations that failed in last run */
-  lastRunFailed: number
-  /** Aggregate failure categories for the last run, with no conversation identifiers or content. */
-  lastRunFailureBreakdown?: Partial<Record<ScheduledExportFailureReason, number>>
-  /** Conversations rescued by opening their own inactive page after API detail was incomplete. */
-  lastRunFallbackRecovered?: number
-  /** Providers that rate limited this run. Names only; never chat data or raw provider errors. */
-  lastRunRateLimitedPlatforms?: ExportablePlatform[]
-  /** Last safe authentication/request state for each provider. */
-  platformStatuses?: Partial<Record<ExportablePlatform, ScheduledExportPlatformStatus>>
-  /** Aggregate results from the last recent ChatGPT check. */
-  recentChatGpt?: RecentChatGptRunStatus
-  /** Any error message from the last run */
-  lastRunError?: string
-  /** Currently running? */
   isRunning: boolean
-  /** Which platform is currently being processed */
   currentPlatform?: ExportablePlatform
-  /** Providers currently active in this run. `currentPlatform` remains for older UI clients. */
-  activePlatforms?: ExportablePlatform[]
-  /** True when a user stopped the run before its queue was exhausted. */
+  lastRunAt?: number
+  lastRunFinishedAt?: number
+  lastRunExported: number
+  lastRunFailed: number
+  lastRunError?: string
+  /** A user stopped the run before its queue was exhausted. */
   lastRunCancelled?: boolean
-  /**
-   * The allowed days/hours window closed while this run was active. New provider
-   * requests stopped, the affected providers kept their previous checkpoint and
-   * queued work stays eligible. Distinct from a provider failure.
-   */
-  lastRunWindowClosed?: boolean
-  /** A stop request was accepted and the queue is unwinding. */
-  stopRequested?: boolean
+  platformStatuses?: Partial<Record<ExportablePlatform, ScheduledExportPlatformStatus>>
 }
 
 /**

@@ -65,15 +65,7 @@ export function conversationToMarkdown(conversation: Conversation, options: Expo
 
   // Add header with metadata if enabled
   if (options.includeMetadata) {
-    lines.push(
-      ...generateMetadataHeader(
-        conversation,
-        locale,
-        exportedAt,
-        collapsedCount,
-        options.providerUpdatedAt
-      )
-    )
+    lines.push(...generateMetadataHeader(conversation, locale, exportedAt, collapsedCount))
     lines.push('')
   }
 
@@ -181,8 +173,7 @@ function generateMetadataHeader(
   conversation: Conversation,
   locale: Locale,
   exportedAt: number,
-  collapsedDraftsCount?: number,
-  providerUpdatedAt?: number
+  collapsedDraftsCount?: number
 ): string[] {
   const lines: string[] = []
 
@@ -226,8 +217,6 @@ function generateMetadataHeader(
     )
   }
 
-  const updatedAt = isoTimestamp(providerUpdatedAt)
-  if (updatedAt) lines.push(`- **provider_updated_at:** ${updatedAt}`)
   const metadata = transcriptMetadata(conversation, exportedAt)
   for (const [key, value] of Object.entries(metadata)) {
     if (value && (!Array.isArray(value) || value.length))

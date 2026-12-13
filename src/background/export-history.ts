@@ -6,10 +6,7 @@ import type { Conversation, ExportablePlatform } from '../core/types'
 import { isConversationComplete } from '../core/conversation-integrity'
 import { clearPlatformHistory, getExportedIds, markAsExported } from '../platform/export-history'
 import { ALL_PLATFORMS } from '../core/scheduled-export'
-import {
-  SCHEDULED_ACTIVE_RUN_KEY,
-  SCHEDULED_STOP_REQUEST_KEY
-} from '../platform/scheduled-run-resources'
+import { SCHEDULED_STATUS_KEY, lastRunKey } from './scheduled-export'
 import { createLogger, errorName } from '../core/logger'
 
 const log = createLogger('Export History')
@@ -82,11 +79,6 @@ export async function clearExportedHistory(platform?: ExportablePlatform): Promi
   // as well, otherwise a successful clear still looks like the previous failed
   // run and the next automatic check remains artificially delayed.
   if (!platform) {
-    await chrome.storage.local.remove([
-      'scheduledExportStatus',
-      SCHEDULED_ACTIVE_RUN_KEY,
-      SCHEDULED_STOP_REQUEST_KEY,
-      ...ALL_PLATFORMS.map(p => `scheduledExport-lastRun-${p}`)
-    ])
+    await chrome.storage.local.remove([SCHEDULED_STATUS_KEY, ...ALL_PLATFORMS.map(lastRunKey)])
   }
 }

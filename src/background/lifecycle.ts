@@ -4,49 +4,21 @@
  * Every register* function only calls addListener and is meant to run
  * synchronously while the worker's top level evaluates (MV3 requirement).
  */
-import type { ScheduledExportSettings } from '../core/types'
 import { DEFAULT_SETTINGS } from '../core/types'
-import {
-  ALL_PLATFORMS,
-  clampScheduledCheckIntervalMinutes,
-  clampScheduledIntervalMinutes
-} from '../core/scheduled-export'
-import { reconcilePendingDownloads } from '../platform/pending-downloads'
+import { SCHEDULE_CHECK_MINUTES } from '../core/scheduled-export'
 import {
   cleanupExpiredPreviewSnapshots,
   sweepUnindexedPreviewSnapshots
 } from '../platform/preview-snapshots'
 import { MANUAL_RESUME_ALARM } from '../core/manual-export-job'
 import { resumeManualJobFromAlarm } from '../platform/manual-export-job'
-import { isScheduledRunActive, startScheduledExport } from './scheduled-export'
-import { getScheduledExportSettings } from './scheduled-settings'
+import { getScheduledExportSettings, startScheduledExport } from './scheduled-export'
 import { createLogger, errorName } from '../core/logger'
 
 const log = createLogger('Lifecycle')
 
 const SCHEDULED_EXPORT_ALARM_NAME = 'scheduled-export-check'
 const CLEANUP_ALARM_NAME = 'cleanup-exports'
-
-/**
- * Chrome alarms are only the wake-up mechanism; each platform still decides
- * whether it is due from its own last-run checkpoint. The global cadence is
- * user-configurable; a shorter enabled platform interval still wins so its
- * configured due time is never postponed by the wake-up cadence.
- */
-export function getScheduledExportAlarmPeriodMinutes(
-  config: Pick<ScheduledExportSettings, 'platforms'> &
-    Partial<Pick<ScheduledExportSettings, 'checkIntervalMinutes' | 'allowedDays' | 'dailyWindow'>>
-): number {
-  // Minute-precision restrictions need minute checks: a longer alarm phase can
-  // otherwise miss a narrow window forever. Provider frequencies stay unchanged.
-  if (config.allowedDays != null || config.dailyWindow != null) return 1
-  const configuredInterval = clampScheduledCheckIntervalMinutes(config.checkIntervalMinutes)
-  const customIntervals = ALL_PLATFORMS.map(platform => config.platforms[platform])
-    .filter(platform => platform?.enabled && platform.frequency === 'custom')
-    .map(platform => clampScheduledIntervalMinutes(platform?.intervalMinutes))
-
-  return Math.max(1, Math.min(configuredInterval, ...customIntervals))
-}
 
 export async function syncScheduledExportAlarm(): Promise<void> {
   try {
@@ -55,7 +27,6 @@ export async function syncScheduledExportAlarm(): Promise<void> {
       await chrome.alarms.clear(SCHEDULED_EXPORT_ALARM_NAME)
       return
     }
-    const targetPeriod = getScheduledExportAlarmPeriodMinutes(config)
     const existing = await new Promise<chrome.alarms.Alarm | undefined>(resolve => {
       try {
         chrome.alarms.get(SCHEDULED_EXPORT_ALARM_NAME, alarm => resolve(alarm))
@@ -63,18 +34,29 @@ export async function syncScheduledExportAlarm(): Promise<void> {
         resolve(undefined)
       }
     })
-    if (existing && existing.periodInMinutes === targetPeriod) return
+    if (existing?.periodInMinutes === SCHEDULE_CHECK_MINUTES) return
     await chrome.alarms.create(SCHEDULED_EXPORT_ALARM_NAME, {
-      periodInMinutes: targetPeriod
+      periodInMinutes: SCHEDULE_CHECK_MINUTES
     })
   } catch {
     // Alarm setup is best-effort. The next worker start retries it.
   }
 }
 
-/** Storage left behind by features removed in 1.8 (page snapshots, local recovery). */
-const RETIRED_KEY_PREFIXES = ['recoveryDraft', 'recoveryPendingPauses', 'page-snapshot-preview-']
-const RETIRED_KEYS = ['pageSnapshotPreviewIndex']
+/** Storage left behind by features removed in 1.8 (page snapshots, local recovery, old scheduler state). */
+const RETIRED_KEY_PREFIXES = [
+  'recoveryDraft',
+  'recoveryPendingPauses',
+  'page-snapshot-preview-',
+  'scheduledExport-rateLimit-',
+  'scheduledExport-chatgptRecent'
+]
+const RETIRED_KEYS = [
+  'pageSnapshotPreviewIndex',
+  'scheduledExport-pendingDownloads',
+  'scheduledExport-activeRun',
+  'scheduledExport-stopRequest'
+]
 
 export async function removeRetiredStorage(): Promise<void> {
   const keys = Object.keys(await chrome.storage.local.get(null)).filter(
@@ -170,7 +152,6 @@ export function registerAlarmListener(): void {
       // area with get(null) would deserialize every cached conversation and
       // credential on each pass just to filter by prefix.
       await cleanupExpiredPreviewSnapshots()
-      if (!isScheduledRunActive()) await reconcilePendingDownloads()
     } catch (error) {
       log.warn(`Cleanup failed; retained state will be retried (${errorName(error)})`)
     }

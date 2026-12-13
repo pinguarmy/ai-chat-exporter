@@ -194,6 +194,10 @@ export const options = {
   'Conversation Title': 'Gesprächstitel',
   'Number (for bulk)': 'Nummer (für Sammelexport)',
   'Message Count': 'Anzahl der Nachrichten',
+  'Runs while the browser and the extension are running, at or shortly after each interval.':
+    'Läuft, solange Browser und Erweiterung laufen, zum jeweiligen Intervall oder kurz danach.',
+  'Runs immediately, ignoring the interval and any rate-limit pause.':
+    'Startet sofort und ignoriert Intervall und Pausen wegen Ratenbegrenzung.',
   'Overwrite same-name scheduled files': 'Gleichnamige geplante Exporte überschreiben',
   'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.':
     'Ersetzt eine Datei nur bei identischem vollständigem Downloadpfad. {platform}-{full_id} ergibt einen stabilen Namen pro Chat. Anders benannte Altdateien bleiben erhalten. Manuelle Exporte bleiben unverändert.',

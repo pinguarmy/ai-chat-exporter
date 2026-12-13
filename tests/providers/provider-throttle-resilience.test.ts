@@ -13,7 +13,6 @@ import {
   type ProviderRateLimitError,
   readRateLimit
 } from '../../src/core/provider-rate-limit'
-import { createRunGuard } from '../../src/core/run-deadline'
 import { globalWithChrome, withSessionMirror, type StorageData } from '../helpers/chrome-mock'
 
 type Respond = (value?: unknown) => void
@@ -186,20 +185,6 @@ describe('Claude', () => {
     })
   })
 
-  it('stops retrying when the automatic-run guard closes during the wait', async () => {
-    const fetchMock = listFetch(() => throttled('1'))
-    vi.stubGlobal('fetch', fetchMock)
-    const parser = await claude()
-    const guard = createRunGuard({ notAfter: Date.now() + 3_000 })
-
-    // Page 1 succeeds; page 2 throttles; the 5 s wait crosses the deadline.
-    await settle(parser.fetchAllConversations({ guard }))
-
-    expect(guard.closed).toBe(true)
-    expect(listCalls(fetchMock, 100)).toBe(1)
-    expect(parser.getConversationListMeta()).toMatchObject({ windowClosed: true })
-  })
-
   it('reports a Cloudflare 403 HTML detail as throttling with Retry-After, JSON 403 as auth', async () => {
     vi.stubGlobal(
       'fetch',
@@ -301,23 +286,6 @@ describe('Claude', () => {
       vi.advanceTimersByTime(20_000)
       await send(l, { type: 'PARSE_CONVERSATION' })
       expect(fetchMock.mock.calls.length).toBeGreaterThan(afterFirst)
-    })
-
-    it('windowClosed keeps precedence over a throttle', async () => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: string) =>
-          url.endsWith('/api/auth/session') ? session() : throttled('1')
-        )
-      )
-      const l = await listener()
-      // The in-parser 5 s wait crosses the deadline, so the list pauses.
-      const pending = send(l, {
-        type: 'FETCH_ALL_CONVERSATIONS',
-        data: { deadline: { notAfter: Date.now() + 3_000 } }
-      })
-      await vi.runAllTimersAsync()
-      expect((await pending).meta).toMatchObject({ windowClosed: true })
     })
   })
 })
@@ -463,33 +431,6 @@ describe('ChatGPT', () => {
         meta: { rateLimited: true, retryAfterMs: 4000 }
       })
     })
-
-    it('FETCH_RECENT_CHATGPT_PAGE answers rate-limited and keeps the restriction meta', async () => {
-      vi.stubGlobal('fetch', fetchWith({ page1: () => throttled('30') }))
-      const l = await listener()
-      const response = await send(l, { type: 'FETCH_RECENT_CHATGPT_PAGE' })
-      expect(response.error).toBe(PROVIDER_RATE_LIMITED_ERROR)
-      expect(response.meta).toMatchObject({
-        rateLimited: true,
-        restriction: { reason: 'rate_limited' }
-      })
-      expect(response.meta?.retryAfterMs).toBeGreaterThan(29_000)
-      expect(response.meta?.retryAfterMs).toBeLessThanOrEqual(30_000)
-    })
-
-    it('FETCH_RECENT_CHATGPT_PAGE treats a Cloudflare challenge as rate-limited and JSON 403 as auth', async () => {
-      vi.stubGlobal('fetch', fetchWith({ page1: cloudflare403 }))
-      const l = await listener()
-      const blocked = await send(l, { type: 'FETCH_RECENT_CHATGPT_PAGE' })
-      expect(blocked.meta).toMatchObject({ rateLimited: true })
-
-      vi.stubGlobal('fetch', fetchWith({ page1: json403 }))
-      const auth = await send(l, { type: 'FETCH_RECENT_CHATGPT_PAGE' })
-      expect(auth.error).toBe('ChatGPT recent export request failed.')
-      expect(auth.meta).toEqual({
-        restriction: expect.objectContaining({ reason: 'authentication_required' })
-      })
-    })
   })
 })
 
@@ -623,7 +564,7 @@ describe('Grok', () => {
         : reply(200, { conversations: [{ conversationId: 'last' }] })
     })
     const sleep = vi.fn(async (_ms: number) => {})
-    const result = await fetchGrokConversationListWithStatus(fetchFn, undefined, sleep)
+    const result = await fetchGrokConversationListWithStatus(fetchFn, sleep)
     expect(result.conversations).toHaveLength(3)
     expect(result.throttled).toBeUndefined()
     expect(sleep).toHaveBeenCalledWith(5000)
@@ -634,13 +575,12 @@ describe('Grok', () => {
     const { fetchGrokConversationListWithStatus, fetchGrokConversationList } = await grok()
     const sleep = vi.fn(async (_ms: number) => {})
     await expect(
-      fetchGrokConversationListWithStatus(async () => throttled('6'), undefined, sleep)
+      fetchGrokConversationListWithStatus(async () => throttled('6'), sleep)
     ).rejects.toMatchObject({ retryAfterMs: 6000 })
     expect(sleep.mock.calls.map(c => c[0])).toEqual([6000, 15000, 45000])
 
     const partial = await fetchGrokConversationListWithStatus(
       async (url: string) => (url.includes('pageToken') ? throttled('9') : listPage(2, 'next')),
-      undefined,
       async () => {}
     )
     expect(partial.conversations).toHaveLength(2)
@@ -653,19 +593,6 @@ describe('Grok', () => {
         url.includes('pageToken') ? reply(429, {}, { 'retry-after': '121' }) : listPage(2, 'next')
       )
     ).rejects.toMatchObject({ name: 'ProviderRateLimitError' })
-  })
-
-  it('stops when the guard closes during the wait', async () => {
-    const { fetchGrokConversationListWithStatus } = await grok()
-    let now = 0
-    const guard = createRunGuard({ notAfter: 1000 }, () => now)
-    const fetchFn = vi.fn(async () => throttled('1'))
-    await expect(
-      fetchGrokConversationListWithStatus(fetchFn, guard, async () => {
-        now = 5000
-      })
-    ).rejects.toMatchObject({ name: 'WindowClosedError' })
-    expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
   it('classifies detail throttles (HTML 403, 503) and keeps JSON 403 non-throttle', async () => {

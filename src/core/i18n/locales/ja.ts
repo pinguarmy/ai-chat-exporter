@@ -202,6 +202,10 @@ export const options = {
   'Conversation Title': '会話のタイトル',
   'Number (for bulk)': '番号（一括エクスポート用）',
   'Message Count': 'メッセージ数',
+  'Runs while the browser and the extension are running, at or shortly after each interval.':
+    'ブラウザと拡張機能の実行中のみ、各間隔の時刻またはその少し後に実行されます。',
+  'Runs immediately, ignoring the interval and any rate-limit pause.':
+    '間隔やレート制限による一時停止を無視して、すぐに実行します。',
   'Overwrite same-name scheduled files': '同名の定期エクスポートファイルを上書き',
   'Replaces an existing file only when the full download path matches. Use {platform}-{full_id} for one stable file per chat. Old differently named files are not removed. Manual exports are unchanged.':
     'ダウンロード先の完全なパスが一致する場合のみ上書きします。{platform}-{full_id} で会話ごとに固定名にできます。異なる名前の古いファイルは削除せず、手動エクスポートは変更しません。',

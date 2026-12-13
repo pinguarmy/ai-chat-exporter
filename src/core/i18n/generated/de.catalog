@@ -218,6 +218,8 @@
 "Gesprächstitel",
 "Nummer (für Sammelexport)",
 "Anzahl der Nachrichten",
+"Läuft, solange Browser und Erweiterung laufen, zum jeweiligen Intervall oder kurz danach.",
+"Startet sofort und ignoriert Intervall und Pausen wegen Ratenbegrenzung.",
 "Gleichnamige geplante Exporte überschreiben",
 "Ersetzt eine Datei nur bei identischem vollständigem Downloadpfad. {platform}-{full_id} ergibt einen stabilen Namen pro Chat. Anders benannte Altdateien bleiben erhalten. Manuelle Exporte bleiben unverändert.",
 "Vollständige Gesprächs-ID",

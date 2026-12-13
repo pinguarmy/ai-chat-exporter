@@ -19,7 +19,6 @@ import {
   isPrivateReferenceUrl
 } from '../core/message-references'
 import { retryThrottledListPage } from './throttle-retry'
-import { guardFetch, isWindowClosedError, type RunGuard } from '../core/run-deadline'
 
 type JsonRecord = Record<string, unknown>
 
@@ -102,10 +101,9 @@ function extractGrokWebReferences(response: JsonRecord): MessageReference[] {
  * top-level record arrays and require an explicit conversation identifier.
  */
 export async function fetchGrokConversationList(
-  baseFetch: FetchLike = fetch,
-  guard?: RunGuard
+  baseFetch: FetchLike = fetch
 ): Promise<ConversationListItem[]> {
-  const result = await fetchGrokConversationListWithStatus(baseFetch, guard)
+  const result = await fetchGrokConversationListWithStatus(baseFetch)
   // This plain form has no way to flag a partial list, so a partial one fails.
   if (result.throttled) throw result.throttled
   return result.conversations
@@ -117,12 +115,9 @@ export async function fetchGrokConversationList(
  * instead of throwing. A throttle before any page succeeded still throws.
  */
 export async function fetchGrokConversationListWithStatus(
-  baseFetch: FetchLike = fetch,
-  guard?: RunGuard,
+  fetchFn: FetchLike = fetch,
   sleep?: (ms: number) => Promise<void>
 ): Promise<{ conversations: ConversationListItem[]; throttled?: Error }> {
-  // Checked immediately before every page request.
-  const fetchFn = guardFetch(baseFetch, guard)
   const seenConversationIds = new Set<string>()
   const seenPageTokens = new Set<string>()
   const conversations: ConversationListItem[] = []
@@ -148,7 +143,7 @@ export async function fetchGrokConversationListWithStatus(
             if (!response.ok) throw new Error('Grok history request failed')
             return await readJsonOrThrottle(response as unknown as Response)
           },
-          { guard, sleep }
+          { sleep }
         )
       } catch (error) {
         if (isProviderRateLimitError(error) && conversations.length > 0) {
@@ -200,12 +195,9 @@ export async function fetchGrokConversationListWithStatus(
  */
 export async function fetchGrokConversationDetail(
   id: string,
-  baseFetch: FetchLike = fetch,
-  guard?: RunGuard
+  fetchFn: FetchLike = fetch
 ): Promise<Conversation | null> {
   if (!id.trim()) return null
-  // Checked immediately before each of the three sequential provider requests.
-  const fetchFn = guardFetch(baseFetch, guard)
 
   const encodedId = encodeURIComponent(id)
   const requestInit: RequestInit = {
@@ -359,7 +351,7 @@ export async function fetchGrokConversationDetail(
       })
     })
   } catch (error) {
-    if (isProviderRateLimitError(error) || isWindowClosedError(error)) throw error
+    if (isProviderRateLimitError(error)) throw error
     return null
   }
 }
