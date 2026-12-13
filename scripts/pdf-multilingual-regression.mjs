@@ -289,7 +289,10 @@ run(path.join(repoRoot, 'node_modules/.bin/esbuild'), [
   '--log-level=error'
 ])
 
-const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+const browser = await chromium.launch({
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+})
 const results = []
 try {
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 } })

@@ -1,9 +1,8 @@
 import { defineConfig } from 'vitest/config'
 
 // Core contract modules carry the export-integrity invariants and keep a
-// stricter per-file gate. A lower global floor over all of src/ prevents broad
-// decline without inviting low-value tests. Measured 2026-11: statements 81.9%,
-// branches 75.3%, functions 83.8%, lines 84.6%; floors sit a few points below.
+// stricter per-file gate; a lower global floor over all of src/ prevents
+// broad decline.
 const CORE_CONTRACT_PATTERNS = [
   'src/core/conversation-integrity.ts',
   'src/core/message-references.ts',
