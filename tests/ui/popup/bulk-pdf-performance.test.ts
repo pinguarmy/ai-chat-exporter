@@ -39,8 +39,8 @@ vi.mock('../../../src/components/ExportDiagnostics', () => ({ ExportDiagnostics:
 vi.mock('../../../src/components/ExportCoverage', () => ({ ExportCoverage: () => null }))
 vi.mock('../../../src/hooks/use-theme-sync', () => ({ useThemeSync: () => undefined }))
 vi.mock('../../../src/hooks/use-locale-sync', () => ({ useLocaleSync: () => undefined }))
-vi.mock('../../../src/platform/preview-snapshots', () => ({
-  requestPreviewSnapshot: vi.fn(async () => undefined)
+vi.mock('../../../src/platform/preview-handoff', () => ({
+  storePreviewConversation: vi.fn(async () => undefined)
 }))
 vi.mock('../../../src/platform/export-download', () => ({ exportConversationFile: vi.fn() }))
 vi.mock('../../../src/core/export-markdown', () => ({

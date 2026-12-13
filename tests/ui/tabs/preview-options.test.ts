@@ -42,7 +42,10 @@ function mountPreview(
     configurable: true,
     value: {
       storage: {
-        local: { get: vi.fn().mockResolvedValue({ settings, 'conversation-test': conversation }) }
+        local: { get: vi.fn().mockResolvedValue({ settings, 'preview:test': conversation }) },
+        get session() {
+          return this.local
+        }
       },
       runtime: { sendMessage: vi.fn(), getURL: (path: string) => path }
     }

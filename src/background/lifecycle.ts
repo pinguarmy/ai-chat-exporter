@@ -1,24 +1,16 @@
 /**
- * Worker lifecycle: install defaults, the scheduled-export and cleanup alarms,
- * startup cleanup passes, and session-storage access for content scripts.
- * Every register* function only calls addListener and is meant to run
- * synchronously while the worker's top level evaluates (MV3 requirement).
+ * Worker lifecycle: install defaults, alarms, one-time cleanup after an update,
+ * and session-storage access for content scripts. Every register* function
+ * only calls addListener and must run synchronously while the worker starts
+ * (MV3 requirement).
  */
 import { DEFAULT_SETTINGS } from '../core/types'
 import { SCHEDULE_CHECK_MINUTES } from '../core/scheduled-export'
-import {
-  cleanupExpiredPreviewSnapshots,
-  sweepUnindexedPreviewSnapshots
-} from '../platform/preview-snapshots'
 import { MANUAL_RESUME_ALARM } from '../core/manual-export-job'
 import { resumeManualJobFromAlarm } from '../platform/manual-export-job'
 import { getScheduledExportSettings, startScheduledExport } from './scheduled-export'
-import { createLogger, errorName } from '../core/logger'
-
-const log = createLogger('Lifecycle')
 
 const SCHEDULED_EXPORT_ALARM_NAME = 'scheduled-export-check'
-const CLEANUP_ALARM_NAME = 'cleanup-exports'
 
 export async function syncScheduledExportAlarm(): Promise<void> {
   try {
@@ -43,8 +35,9 @@ export async function syncScheduledExportAlarm(): Promise<void> {
   }
 }
 
-/** Storage left behind by features removed in 1.8 (page snapshots, local recovery, old scheduler state). */
+/** Storage left behind by 1.7 (preview cache, page snapshots, recovery, old scheduler state). */
 const RETIRED_KEY_PREFIXES = [
+  'conversation-',
   'recoveryDraft',
   'recoveryPendingPauses',
   'page-snapshot-preview-',
@@ -52,6 +45,8 @@ const RETIRED_KEY_PREFIXES = [
   'scheduledExport-chatgptRecent'
 ]
 const RETIRED_KEYS = [
+  'conversationSnapshotKeys',
+  'conversationSnapshotSweepDoneV2',
   'pageSnapshotPreviewIndex',
   'scheduledExport-pendingDownloads',
   'scheduledExport-activeRun',
@@ -63,6 +58,7 @@ export async function removeRetiredStorage(): Promise<void> {
     key => RETIRED_KEYS.includes(key) || RETIRED_KEY_PREFIXES.some(prefix => key.startsWith(prefix))
   )
   if (keys.length > 0) await chrome.storage.local.remove(keys)
+  await chrome.alarms.clear('cleanup-exports')
 }
 
 /** Listen for extension installation. */
@@ -74,7 +70,6 @@ export function registerInstallListener(): void {
       void chrome.storage.local
         .set({ settings: DEFAULT_SETTINGS })
         .then(() => syncScheduledExportAlarm())
-      chrome.alarms.create(CLEANUP_ALARM_NAME, { periodInMinutes: 60 })
     }
   })
 }
@@ -107,14 +102,6 @@ export async function allowContentScriptSessionStorage(): Promise<boolean> {
 }
 
 /**
- * Snapshots written by releases before the key index existed have no index
- * entry, so index-based cleanup can never reach them. Reconcile them once.
- */
-export function runStartupCleanup(): void {
-  void sweepUnindexedPreviewSnapshots()
-}
-
-/**
  * The options page persists settings directly so every control can autosave.
  * React to that storage event as well, otherwise a newly selected interval
  * would not change the alarm until the next worker restart.
@@ -125,35 +112,11 @@ export function registerSettingsAlarmSync(): void {
   })
 }
 
-/**
- * Conversation snapshots are only needed briefly for the preview page. Keep
- * their expiry alarm alive across extension restarts and upgrades.
- */
-export function ensureCleanupAlarm(): void {
-  chrome.alarms.get(CLEANUP_ALARM_NAME, alarm => {
-    if (!alarm) {
-      chrome.alarms.create(CLEANUP_ALARM_NAME, { periodInMinutes: 60 })
-    }
-  })
-}
-
 export function registerAlarmListener(): void {
   chrome.alarms.onAlarm.addListener(async alarm => {
     if (alarm.name === SCHEDULED_EXPORT_ALARM_NAME) {
       startScheduledExport(false)
     }
-    if (alarm.name === MANUAL_RESUME_ALARM) {
-      void resumeManualJobFromAlarm()
-      return
-    }
-    if (alarm.name !== CLEANUP_ALARM_NAME) return
-    try {
-      // Read only the indexed preview snapshot keys. Scanning the whole storage
-      // area with get(null) would deserialize every cached conversation and
-      // credential on each pass just to filter by prefix.
-      await cleanupExpiredPreviewSnapshots()
-    } catch (error) {
-      log.warn(`Cleanup failed; retained state will be retried (${errorName(error)})`)
-    }
+    if (alarm.name === MANUAL_RESUME_ALARM) void resumeManualJobFromAlarm()
   })
 }

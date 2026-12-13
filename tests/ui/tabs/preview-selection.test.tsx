@@ -35,8 +35,11 @@ beforeEach(() => {
         local: {
           get: vi.fn().mockResolvedValue({
             settings: { archiveBundle: true },
-            'conversation-c': conversation
+            'preview:c': conversation
           })
+        },
+        get session() {
+          return this.local
         }
       },
       runtime: { sendMessage: vi.fn() }
@@ -122,7 +125,7 @@ describe('preview message selection', () => {
   it('saves a partial export of an unverified source as an unverified copy', async () => {
     storageGetMock().mockResolvedValue({
       settings: {},
-      'conversation-c': { ...conversation, sourceCompleteness: 'unverified' }
+      'preview:c': { ...conversation, sourceCompleteness: 'unverified' }
     })
     render(<Preview />)
     fireEvent.click(await screen.findByRole('button', { name: 'Last answer' }))
@@ -133,7 +136,7 @@ describe('preview message selection', () => {
   it('disables actions when no assistant answer exists', async () => {
     storageGetMock().mockResolvedValue({
       settings: {},
-      'conversation-c': { ...conversation, messages: [messages[0]] }
+      'preview:c': { ...conversation, messages: [messages[0]] }
     })
     render(<Preview />)
     fireEvent.click(await screen.findByRole('button', { name: 'Last answer' }))

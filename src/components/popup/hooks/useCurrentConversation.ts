@@ -6,7 +6,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { withReadTimeout } from '../../../providers/provider-read'
-import { requestPreviewSnapshot } from '../../../platform/preview-snapshots'
 import { resolveConversationTitle } from '../../../core/conversation-title'
 import type { Conversation } from '../../../core/types'
 import { detectPlatformFromUrl, targetTabs, type Translate } from '../popup-utils'
@@ -97,9 +96,6 @@ export function useCurrentConversation({
         )
         setConversation(resolvedConversation)
         setCurrentReadError(null)
-        // This cache is only a preview hand-off. Do not let its best-effort
-        // storage write delay or supersede the latest visible conversation.
-        void requestPreviewSnapshot(resolvedConversation).catch(() => undefined)
       } else if (response?.meta?.noConversation) {
         setConversation(null)
         setCurrentReadError(null)

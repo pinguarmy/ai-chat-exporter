@@ -24,7 +24,10 @@ function stubBrowser(conversation: unknown) {
     value: {
       storage: {
         local: {
-          get: vi.fn().mockResolvedValue({ settings: {}, 'conversation-c': conversation })
+          get: vi.fn().mockResolvedValue({ settings: {}, 'preview:c': conversation })
+        },
+        get session() {
+          return this.local
         }
       },
       runtime: { sendMessage: vi.fn() }

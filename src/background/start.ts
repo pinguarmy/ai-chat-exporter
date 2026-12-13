@@ -15,11 +15,9 @@
 import { registerUninstallFeedback } from '../platform/support'
 import {
   allowContentScriptSessionStorage,
-  ensureCleanupAlarm,
   registerAlarmListener,
   registerInstallListener,
   registerSettingsAlarmSync,
-  runStartupCleanup,
   syncScheduledExportAlarm
 } from './lifecycle'
 import { initializeManualBackgroundJobs } from './manual-export'
@@ -30,10 +28,8 @@ export function startBackground(): void {
   registerInstallListener()
   void allowContentScriptSessionStorage()
   initializeManualBackgroundJobs()
-  runStartupCleanup()
   void syncScheduledExportAlarm()
   registerSettingsAlarmSync()
-  ensureCleanupAlarm()
   chrome.runtime.onMessage.addListener(onRuntimeMessage)
   registerAlarmListener()
 }

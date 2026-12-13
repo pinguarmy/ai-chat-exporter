@@ -12,7 +12,7 @@ import { ExportOptionsPanel } from '../ExportOptionsPanel'
 import { localizeProviderError } from '../../providers/provider-errors'
 import { buildExportOptions } from '../../core/export-options'
 import { isConversationExportable, isTranscriptVerified } from '../../core/conversation-integrity'
-import { requestPreviewSnapshot } from '../../platform/preview-snapshots'
+import { storePreviewConversation } from '../../platform/preview-handoff'
 import { t, type Locale } from '../../core/i18n'
 import type {
   Conversation,
@@ -104,7 +104,7 @@ export function CurrentConversationView({
             className="link-btn"
             onClick={async () => {
               try {
-                await requestPreviewSnapshot({
+                await storePreviewConversation({
                   ...conversation,
                   previewSettings: settings || undefined
                 })

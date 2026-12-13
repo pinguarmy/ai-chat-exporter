@@ -26,8 +26,8 @@ vi.mock('../../../src/components/ExportDiagnostics', () => ({ ExportDiagnostics:
 vi.mock('../../../src/components/ExportCoverage', () => ({ ExportCoverage: () => null }))
 vi.mock('../../../src/hooks/use-theme-sync', () => ({ useThemeSync: () => undefined }))
 vi.mock('../../../src/hooks/use-locale-sync', () => ({ useLocaleSync: () => undefined }))
-vi.mock('../../../src/platform/preview-snapshots', () => ({
-  requestPreviewSnapshot: vi.fn(async () => undefined)
+vi.mock('../../../src/platform/preview-handoff', () => ({
+  storePreviewConversation: vi.fn(async () => undefined)
 }))
 vi.mock('../../../src/platform/export-download', () => ({ exportConversationFile: vi.fn() }))
 vi.mock('../../../src/core/export-markdown', () => ({
@@ -327,9 +327,9 @@ describe('current-chat orientation and receipt', () => {
     expect(screen.getByText(/Will download:/).textContent).toContain('000-Synthetic-chat.md')
   })
   it('makes message selection discoverable and reports preview failures without losing the source', async () => {
-    const { requestPreviewSnapshot } = await import('../../../src/platform/preview-snapshots')
+    const { storePreviewConversation } = await import('../../../src/platform/preview-handoff')
     await openPopup()
-    vi.mocked(requestPreviewSnapshot).mockRejectedValueOnce(new Error('storage full'))
+    vi.mocked(storePreviewConversation).mockRejectedValueOnce(new Error('storage full'))
     fireEvent.click(screen.getByRole('button', { name: 'Preview & select messages' }))
     await screen.findByText('Preview is unavailable right now.')
     expect(screen.getByText('Synthetic chat')).toBeTruthy()

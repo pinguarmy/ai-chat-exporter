@@ -24,7 +24,6 @@ import {
 } from './export-history'
 import { handleStartManualExport, handleStopManualExport } from './manual-export'
 import { handleScheduledExportRun, handleScheduledExportStop } from './scheduled-export'
-import { handleStorePreviewSnapshot } from './snapshot-preview'
 
 export type BackgroundHandler<T extends BackgroundRequestType> = (
   request: BackgroundRequestOf<T>,
@@ -37,7 +36,6 @@ export const HANDLERS: BackgroundHandlerTable = {
   START_MANUAL_EXPORT: handleStartManualExport,
   STOP_MANUAL_EXPORT: handleStopManualExport,
   PATCH_SETTINGS: async ({ data }) => ({ data: await persistSettingsPatch(data) }),
-  STORE_PREVIEW_SNAPSHOT: handleStorePreviewSnapshot,
   EXPORT_REQUEST: ({ data }) => handleExportRequest(data),
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: ({ data }) =>
     handleForegroundConversationDetailRequest(data),

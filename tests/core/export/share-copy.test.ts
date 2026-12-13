@@ -68,8 +68,11 @@ beforeEach(() => {
       local: {
         get: vi.fn().mockResolvedValue({
           settings: { safeShare: true, archiveBundle: true, includeMetadata: false },
-          'conversation-synthetic': source
+          'preview:synthetic': source
         })
+      },
+      get session() {
+        return this.local
       }
     },
     runtime: { sendMessage: vi.fn() }
@@ -162,8 +165,11 @@ describe('share copy for selected exports', () => {
               referenceExportMode: 'off',
               assistantDisplayName: secret
             },
-            'conversation-synthetic': source
+            'preview:synthetic': source
           })
+        },
+        get session() {
+          return this.local
         }
       },
       runtime: { sendMessage: vi.fn() }

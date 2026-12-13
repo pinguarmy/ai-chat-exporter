@@ -28,7 +28,7 @@ const conversation = {
   title: 'Synthetic',
   url: item.url,
   messages: [{ id: 'u', role: 'user', content: 'Hi' }]
-} as BackgroundRequestOf<'STORE_PREVIEW_SNAPSHOT'>['data']
+} as BackgroundRequestOf<'EXPORT_REQUEST'>['data']['conversation']
 
 /** One valid request per message type. The mapped type makes a missing entry a compile error. */
 const VALID: { [T in BackgroundRequestType]: BackgroundRequestOf<T> } = {
@@ -38,7 +38,6 @@ const VALID: { [T in BackgroundRequestType]: BackgroundRequestOf<T> } = {
   },
   STOP_MANUAL_EXPORT: { type: 'STOP_MANUAL_EXPORT' },
   PATCH_SETTINGS: { type: 'PATCH_SETTINGS', data: { locale: 'en' } },
-  STORE_PREVIEW_SNAPSHOT: { type: 'STORE_PREVIEW_SNAPSHOT', data: conversation },
   EXPORT_REQUEST: {
     type: 'EXPORT_REQUEST',
     data: { conversation, format: 'markdown', filename: 'a.md' }

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type ExportablePlatform } from '../../src/core/types'
 import { getDefaultScheduledExportSettings, PLATFORM_URLS } from '../../src/core/scheduled-export'
 import {
-  asRecord,
   must,
   type SchedulerChromeApi,
   type DownloadFn,
@@ -18,7 +17,6 @@ import {
 let stored: ExtensionStorageState
 let messageListener: RuntimeMessageListener
 let installedListener: (details: { reason: string }) => void
-let existingCleanupAlarm: unknown
 let api: SchedulerChromeApi
 let createObjectURL: ReturnType<typeof vi.fn>
 
@@ -71,9 +69,7 @@ function buildChrome() {
     },
     alarms: {
       onAlarm: event(),
-      get: vi.fn((name: string, cb: (value?: unknown) => void) =>
-        cb(name === 'cleanup-exports' ? existingCleanupAlarm : undefined)
-      ),
+      get: vi.fn((_name: string, cb: (value?: unknown) => void) => cb(undefined)),
       create: vi.fn(),
       clear: vi.fn()
     },
@@ -123,7 +119,6 @@ function buildChrome() {
 beforeEach(() => {
   vi.resetModules()
   vi.useFakeTimers()
-  existingCleanupAlarm = undefined
   createObjectURL = vi.fn(() => {
     throw new Error('Blob URLs are unavailable in the MV3 service worker')
   })
@@ -165,57 +160,28 @@ describe('background download filename behavior', () => {
   })
 })
 
-describe('snapshot cleanup alarm and expiry', () => {
-  it('creates the cleanup alarm on first install', async () => {
+describe('install and update', () => {
+  it('stores the default settings on first install', async () => {
     await import('../../src/background')
     installedListener({ reason: 'install' })
     await vi.advanceTimersByTimeAsync(0)
-
-    expect(api.alarms.create).toHaveBeenCalledWith('cleanup-exports', { periodInMinutes: 60 })
     expect(stored.settings).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('does not reset the install state on updates', async () => {
+  it('removes data left by retired features on update and keeps everything else', async () => {
+    Object.assign(stored, {
+      'conversation-old': { id: 'old' },
+      conversationSnapshotKeys: ['conversation-old'],
+      'recoveryDraftSlotV1:abc': {},
+      'exportedIds-chatgpt': ['a']
+    })
     await import('../../src/background')
-    api.alarms.create.mockClear()
     installedListener({ reason: 'update' })
     await vi.advanceTimersByTimeAsync(0)
-
-    expect(api.alarms.create).not.toHaveBeenCalledWith('cleanup-exports', expect.anything())
-  })
-
-  it('recreates a missing cleanup alarm at worker start and keeps an existing one', async () => {
-    await import('../../src/background')
-    expect(api.alarms.get).toHaveBeenCalledWith('cleanup-exports', expect.any(Function))
-    expect(api.alarms.create).toHaveBeenCalledWith('cleanup-exports', { periodInMinutes: 60 })
-
-    vi.resetModules()
-    existingCleanupAlarm = { name: 'cleanup-exports', periodInMinutes: 60 }
-    api.alarms.create.mockClear()
-    await import('../../src/background')
-    await vi.advanceTimersByTimeAsync(0)
-    expect(api.alarms.create).not.toHaveBeenCalledWith('cleanup-exports', expect.anything())
-  })
-
-  it('stamps stored preview conversations with an expiry timestamp', async () => {
-    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
-    await import('../../src/background')
-    const conversation = {
-      id: 'preview-1',
-      platform: 'chatgpt',
-      title: 'Synthetic',
-      url: `${PLATFORM_URLS.chatgpt}c/preview-1`,
-      messages: [{ id: 'u', role: 'user', content: 'Hello' }]
-    }
-    const response = await new Promise(resolve =>
-      messageListener(
-        { type: 'STORE_PREVIEW_SNAPSHOT', data: conversation },
-        { id: 'test' },
-        resolve
-      )
-    )
-
-    expect(response).toEqual({ data: true })
-    expect(asRecord(stored['conversation-preview-1']).timestamp).toBe(Date.now())
+    expect(stored['conversation-old']).toBeUndefined()
+    expect(stored.conversationSnapshotKeys).toBeUndefined()
+    expect(stored['recoveryDraftSlotV1:abc']).toBeUndefined()
+    expect(stored['exportedIds-chatgpt']).toEqual(['a'])
+    expect(api.alarms.clear).toHaveBeenCalledWith('cleanup-exports')
   })
 })

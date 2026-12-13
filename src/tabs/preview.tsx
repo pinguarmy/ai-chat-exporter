@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import '../styles/popup.css'
 import '../styles/print.css'
-import type { Conversation, ChatMessage, ExtensionSettings } from '../core/types'
+import type { Conversation, ChatMessage, ExtensionSettings, SettingsStorage } from '../core/types'
 import { DEFAULT_SETTINGS, mergeExtensionSettings } from '../core/types'
 import { conversationToMarkdown } from '../core/export-markdown'
 import {
@@ -29,6 +29,7 @@ import { DownloadIcon, SunIcon, MoonIcon } from '../components/icons'
 import { ExportDiagnostics } from '../components/ExportDiagnostics'
 import { ExportCoverage } from '../components/ExportCoverage'
 import { requestSettingsPatch } from '../platform/settings-store'
+import { loadPreviewConversation } from '../platform/preview-handoff'
 import { transcriptMetadata } from '../core/transcript-metadata'
 import { prepareShareCopy } from '../core/share-copy'
 import { redactShareText } from '../core/share-redaction'
@@ -229,17 +230,13 @@ export default function Preview() {
         const params = new URLSearchParams(window.location.search)
         const id = params.get('id')
         if (!id) throw new Error('No conversation to preview')
-        const result = await chrome.storage.local.get<Record<string, unknown>>([
-          'settings',
-          `conversation-${id}`
+        const [stored, conv] = await Promise.all([
+          chrome.storage.local.get<SettingsStorage>('settings'),
+          loadPreviewConversation(id)
         ])
         if (!active) return
-        const conv = result[`conversation-${id}`] as Conversation | undefined
-        if (!conv) throw new Error(`Conversation ${id} is unavailable for preview`)
-        const next = mergeExtensionSettings({
-          ...(result.settings as Partial<ExtensionSettings> | undefined),
-          ...conv.previewSettings
-        })
+        if (!conv) throw new Error('Conversation is unavailable')
+        const next = mergeExtensionSettings({ ...stored.settings, ...conv.previewSettings })
         await loadLocale(next.locale)
         if (!active) return
         setSettings(next)

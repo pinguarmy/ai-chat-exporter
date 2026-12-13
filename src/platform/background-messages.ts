@@ -23,9 +23,6 @@ import type {
 } from '../core/types'
 import type { ManualExportJob } from './manual-export-job'
 
-/** Sent by the conversation-preview path; a literal here avoids an import cycle. */
-export const PREVIEW_SNAPSHOT_MESSAGE = 'STORE_PREVIEW_SNAPSHOT' as const
-
 /** A conversation as it crosses the process boundary: archive-only payload removed. */
 export type TransferableConversation = Omit<Conversation, 'rawProviderPayload'>
 
@@ -61,7 +58,6 @@ export interface BackgroundMessageSpec {
   START_MANUAL_EXPORT: Spec<StartManualExportData, ManualExportJob>
   STOP_MANUAL_EXPORT: Spec<NoData, true>
   PATCH_SETTINGS: Spec<Partial<ExtensionSettings>, ExtensionSettings>
-  STORE_PREVIEW_SNAPSHOT: Spec<TransferableConversation, true>
   EXPORT_REQUEST: Spec<ExportRequestData, string>
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: Spec<
     ConversationListItem | BackgroundConversationDetailRequest,
@@ -99,7 +95,6 @@ const REQUEST_TYPE_TABLE: Record<BackgroundRequestType, true> = {
   START_MANUAL_EXPORT: true,
   STOP_MANUAL_EXPORT: true,
   PATCH_SETTINGS: true,
-  STORE_PREVIEW_SNAPSHOT: true,
   EXPORT_REQUEST: true,
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: true,
   CANCEL_BACKGROUND_CONVERSATION_FETCH: true,
