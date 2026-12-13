@@ -8,6 +8,11 @@ import { exportConversationFile, finalizeExport } from '../../../src/platform/ex
 import { isConversationExportable } from '../../../src/core/conversation-integrity'
 import { selectConversationMessages } from '../../../src/core/message-selection'
 import { exportCoverage } from '../../../src/core/export-coverage'
+import {
+  asUnverifiedCopy,
+  isPartialExport,
+  partialFilenameSuffix
+} from '../../../src/core/export-scope'
 import type { Conversation, ExportOptions } from '../../../src/core/types'
 
 const source: Conversation = {
@@ -139,5 +144,19 @@ describe('partial export contract', () => {
         includeCodeBlocks: false
       })
     ).toMatchObject({ references: 1, attachmentLabels: 0, artifactBodies: 0, unavailableImages: 0 })
+  })
+})
+
+describe('unverified copies', () => {
+  it('label the document and filename, and never enter export history', async () => {
+    const copy = asUnverifiedCopy(source)
+    expect(isPartialExport(copy)).toBe(true)
+    expect(partialFilenameSuffix(copy)).toBe('-unverified')
+    expect(conversationToMarkdown(copy, options)).toContain('Unverified copy:')
+    await exportConversationFile(copy, options)
+    expect(sendMessage).not.toHaveBeenCalled()
+    await expect(
+      exportConversationFile(copy, { ...options, archiveBundle: true })
+    ).rejects.toThrow()
   })
 })

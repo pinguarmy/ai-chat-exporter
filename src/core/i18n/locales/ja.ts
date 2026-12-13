@@ -4,6 +4,15 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Save what this page shows': 'このページの表示内容を保存',
+  'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
+    '未検証のコピーとして保存します：ページに読み込まれた内容のみで、不完全な場合があり、エクスポート履歴には記録されません。',
+  'This chat could not be verified as complete.':
+    'このチャットが完全かどうか確認できませんでした。',
+  'Save unverified copy': '未検証のコピーを保存',
+  'Nothing readable was found on this page.': 'このページに読み取れる内容が見つかりませんでした。',
+  'Unverified copy: contains only what the page had loaded. The provider could not confirm that this conversation is complete.':
+    '未検証のコピー：その時点でページに読み込まれていた内容のみを含みます。プロバイダーはこの会話が完全であることを確認できませんでした。',
   'Export diagnostics': 'エクスポート診断',
   unresolved_references: '未解決の参照',
   duplicate_message_ids: '重複メッセージ ID',

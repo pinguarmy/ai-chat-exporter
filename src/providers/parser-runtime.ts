@@ -36,6 +36,7 @@ export type ParserRequest =
   | DetailRequest
   | ListRequest
   | { type: 'DETECT_PLATFORM' }
+  | { type: 'PARSE_PAGE' }
   | { type: 'FETCH_CONVERSATION_LIST' }
 
 export interface ParserResponse {
@@ -59,6 +60,7 @@ const REQUEST_TYPES = new Set([
   'FETCH_CONVERSATION_DETAIL',
   'FETCH_ALL_CONVERSATIONS',
   'DETECT_PLATFORM',
+  'PARSE_PAGE',
   'FETCH_CONVERSATION_LIST'
 ])
 
@@ -254,6 +256,16 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
           config.logParseError?.(error)
           sendResponse({ error: error instanceof Error ? error.message : String(error) })
         })
+      return true
+    }
+
+    // The rendered page only, for an explicitly unverified copy when the
+    // provider cannot verify the transcript. Never routed through overrides.
+    if (message.type === 'PARSE_PAGE') {
+      parser
+        .parseCurrentConversation()
+        .then(conversation => sendResponse({ data: conversation }))
+        .catch(() => sendResponse({ error: 'Page content could not be read.' }))
       return true
     }
 

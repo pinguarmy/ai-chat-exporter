@@ -149,7 +149,7 @@ export function conversationToHtml(conversation: Conversation, options: ExportOp
   <div class="conversation">
     ${options.safeShare ? `<aside class="export-notice">${escapeHtml(t('Heuristic credential redaction only. Review names, private content and unrecognized secrets before sharing.', locale))}</aside>` : ''}
     ${options.includeMetadata ? generateMetadataSection(conversation, platform, locale) : ''}
-    ${conversation.selection ? `<aside class="export-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale) || '')}</aside>` : ''}
+    ${partialExportNotice(conversation, locale) ? `<aside class="export-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale)!)}</aside>` : ''}
 
     <div class="messages">
       ${conversation.messages.map(msg => generateMessageHtml(msg, conversation, options)).join('\n')}

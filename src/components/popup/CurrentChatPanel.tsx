@@ -40,6 +40,7 @@ interface CurrentChatPanelProps {
   saveExportDefaults: () => void
   resetExportDefaults: () => void
   handleExport: () => void
+  savePageCopy: () => void
   stopActiveExport: () => void
   openDownloadFolder: () => void
   openOptions: () => void
@@ -59,6 +60,7 @@ export function CurrentChatPanel({
   format,
   detectPlatformAndConversation,
   switchToBulk,
+  savePageCopy,
   ...view
 }: CurrentChatPanelProps) {
   const platformLabel = getPlatformLabel(platform)
@@ -77,8 +79,11 @@ export function CurrentChatPanel({
           noCurrentConversation={noCurrentConversation}
           locale={locale}
           T={T}
+          loading={view.loading}
+          exportResult={view.exportResult}
           onRefresh={detectPlatformAndConversation}
           onOpenBulk={switchToBulk}
+          onSavePageCopy={savePageCopy}
         />
       ) : (
         <CurrentConversationView

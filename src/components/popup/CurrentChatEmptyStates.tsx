@@ -8,6 +8,9 @@ import { localizeProviderError } from '../../providers/provider-errors'
 import type { Locale } from '../../core/i18n'
 import type { Translate } from './popup-utils'
 
+export const UNVERIFIED_COPY_HINT =
+  'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.'
+
 export function NoChatDetectedState({ locale, T }: { locale: Locale; T: Translate }) {
   return (
     <div className="empty-state">
@@ -40,8 +43,11 @@ interface ConversationPendingStateProps {
   noCurrentConversation: boolean
   locale: Locale
   T: Translate
+  loading: boolean
+  exportResult: string | null
   onRefresh: () => void
   onOpenBulk: () => void
+  onSavePageCopy: () => void
 }
 
 export function ConversationPendingState({
@@ -49,8 +55,11 @@ export function ConversationPendingState({
   noCurrentConversation,
   locale,
   T,
+  loading,
+  exportResult,
   onRefresh,
-  onOpenBulk
+  onOpenBulk,
+  onSavePageCopy
 }: ConversationPendingStateProps) {
   return (
     <div className="empty-state">
@@ -89,6 +98,26 @@ export function ConversationPendingState({
           <button type="button" className="btn btn-outline btn-compact mt-1" onClick={onRefresh}>
             {T('Refresh')}
           </button>
+        )}
+        {currentError && (
+          <>
+            <button
+              type="button"
+              className="btn btn-outline btn-compact mt-1"
+              onClick={onSavePageCopy}
+              disabled={loading}
+            >
+              {T('Save what this page shows')}
+            </button>
+            <p className="text-xs text-muted" style={{ textAlign: 'center', maxWidth: '280px' }}>
+              {T(UNVERIFIED_COPY_HINT)}
+            </p>
+          </>
+        )}
+        {exportResult && (
+          <p className="message success" role="status">
+            {T('Exported: {0}', exportResult)}
+          </p>
         )}
         {noCurrentConversation && (
           <button type="button" className="btn btn-outline btn-compact mt-1" onClick={onOpenBulk}>

@@ -4,6 +4,14 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Save what this page shows': '이 페이지에 표시된 내용 저장',
+  'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
+    '검증되지 않은 사본으로 저장합니다: 페이지에 로드된 내용만 포함되어 불완전할 수 있으며 내보내기 기록에 추가되지 않습니다.',
+  'This chat could not be verified as complete.': '이 채팅이 완전한지 확인할 수 없습니다.',
+  'Save unverified copy': '검증되지 않은 사본 저장',
+  'Nothing readable was found on this page.': '이 페이지에서 읽을 수 있는 내용을 찾지 못했습니다.',
+  'Unverified copy: contains only what the page had loaded. The provider could not confirm that this conversation is complete.':
+    '검증되지 않은 사본: 당시 페이지에 로드된 내용만 포함합니다. 제공자가 이 대화가 완전한지 확인하지 못했습니다.',
   'Export diagnostics': '내보내기 진단',
   unresolved_references: '해결되지 않은 참조',
   duplicate_message_ids: '중복 메시지 ID',

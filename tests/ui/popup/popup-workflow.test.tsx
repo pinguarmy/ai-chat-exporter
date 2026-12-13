@@ -42,7 +42,7 @@ vi.mock('../../../src/core/conversation-integrity', () => ({
 
 import Popup from '../../../src/popup'
 import { exportConversationFile } from '../../../src/platform/export-download'
-import { storageGetMock } from '../../helpers/chrome-mock'
+import { must, storageGetMock } from '../../helpers/chrome-mock'
 
 const exportMock = vi.mocked(exportConversationFile)
 
@@ -411,5 +411,39 @@ describe('bulk background export outcome reset', () => {
     // must not stay visible next to the new job's status.
     await screen.findByText(/Background export/)
     await waitFor(() => expect(screen.queryByText('Synthetic provider outage')).toBeNull())
+  })
+})
+
+describe('unverified copy', () => {
+  it('saves an unverified chat as a labelled copy, never as a ZIP archive', async () => {
+    const integrity = await import('../../../src/core/conversation-integrity')
+    vi.mocked(integrity.isConversationExportable).mockReturnValue(false)
+    storageGetMock().mockResolvedValue({
+      settings: { locale: 'en', defaultFormat: 'markdown', archiveBundle: true }
+    })
+    exportMock.mockResolvedValueOnce('synthetic-chat-unverified.md')
+    render(<Popup />)
+    await screen.findByText('Synthetic chat')
+    expect(screen.getByText(/This chat could not be verified as complete\./)).toBeTruthy()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Save unverified copy/ }))
+    await screen.findByText('Exported: synthetic-chat-unverified.md')
+    const [saved, options] = must(exportMock.mock.calls[0])
+    expect(saved.sourceCompleteness).toBe('unverified')
+    expect(options.archiveBundle).toBe(false)
+  })
+
+  it('saves what the page shows when the provider read failed', async () => {
+    tabSendMessage.mockImplementation(async (_id: number, message: TabMessage) => {
+      if (message.type === 'PARSE_CONVERSATION') return { error: 'Provider API unavailable' }
+      if (message.type === 'PARSE_PAGE') return { data: conversation }
+      throw new Error(`Unexpected tab message: ${message.type}`)
+    })
+    exportMock.mockResolvedValueOnce('synthetic-chat-unverified.md')
+    render(<Popup />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save what this page shows' }))
+    await screen.findByText('Exported: synthetic-chat-unverified.md')
+    expect(must(exportMock.mock.calls[0])[0].sourceCompleteness).toBe('unverified')
   })
 })

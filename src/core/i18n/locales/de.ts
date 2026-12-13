@@ -4,6 +4,16 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Save what this page shows': 'Angezeigten Seiteninhalt speichern',
+  'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
+    'Wird als unbestätigte Kopie gespeichert: nur der geladene Seiteninhalt, möglicherweise unvollständig, und nicht im Exportverlauf vermerkt.',
+  'This chat could not be verified as complete.':
+    'Dieser Chat konnte nicht als vollständig bestätigt werden.',
+  'Save unverified copy': 'Unbestätigte Kopie speichern',
+  'Nothing readable was found on this page.':
+    'Auf dieser Seite wurde kein lesbarer Inhalt gefunden.',
+  'Unverified copy: contains only what the page had loaded. The provider could not confirm that this conversation is complete.':
+    'Unbestätigte Kopie: enthält nur den zu diesem Zeitpunkt geladenen Seiteninhalt. Der Anbieter konnte nicht bestätigen, dass diese Unterhaltung vollständig ist.',
   'Export diagnostics': 'Exportdiagnose',
   unresolved_references: 'Nicht aufgelöste Quellen',
   duplicate_message_ids: 'Doppelte Nachrichten-IDs',

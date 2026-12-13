@@ -119,17 +119,16 @@ describe('preview message selection', () => {
       'true'
     )
   })
-  it('does not allow partial export to bypass unverified original source', async () => {
+  it('saves a partial export of an unverified source as an unverified copy', async () => {
     storageGetMock().mockResolvedValue({
       settings: {},
       'conversation-c': { ...conversation, sourceCompleteness: 'unverified' }
     })
     render(<Preview />)
     fireEvent.click(await screen.findByRole('button', { name: 'Last answer' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
     fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }))
-    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
-    expect(download).not.toHaveBeenCalled()
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(1))
+    expect(download.mock.calls[0][0].sourceCompleteness).toBe('unverified')
   })
   it('disables actions when no assistant answer exists', async () => {
     storageGetMock().mockResolvedValue({

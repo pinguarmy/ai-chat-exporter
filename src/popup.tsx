@@ -77,7 +77,7 @@ export default function Popup() {
   useThemeSync(settings?.theme)
   useLocaleSync(locale)
 
-  const { handleExport, openDownloadFolder } = useCurrentExport({
+  const { handleExport, savePageCopy, openDownloadFolder } = useCurrentExport({
     T,
     conversation: current.conversation,
     format,
@@ -183,6 +183,7 @@ export default function Popup() {
             saveExportDefaults={saveExportDefaults}
             resetExportDefaults={resetExportDefaults}
             handleExport={handleExport}
+            savePageCopy={savePageCopy}
             stopActiveExport={run.stopActiveExport}
             openDownloadFolder={openDownloadFolder}
             openOptions={openOptions}

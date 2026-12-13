@@ -110,26 +110,15 @@ describe('Preview export-option consistency', () => {
     expect(document.querySelectorAll('time.timestamp').length).toBeGreaterThan(0)
   })
 
-  it('gates clipboard copy and download with the same exportability check', async () => {
-    // An unverified source is not exportable: neither action may proceed, and
-    // the copy path must not touch the clipboard before the gate.
+  it('copies and downloads an unverified source only as a labelled unverified copy', async () => {
     const unverified = { ...baseConversation, sourceCompleteness: 'unverified' } as Conversation
     mountPreview({}, unverified)
-    const copy = await screen.findByRole('button', { name: 'Copy Markdown' })
-    fireEvent.click(copy)
-    fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }))
-    // Both handlers surface a reason instead of acting.
-    await waitFor(() => expect(document.body.textContent).toMatch(/verif|complete|export/i))
-    expect(clipboard()).not.toHaveBeenCalled()
-    expect(download).not.toHaveBeenCalled()
-    cleanup()
-
-    // The same conversation, once verified, passes both gates.
-    mountPreview({})
     fireEvent.click(await screen.findByRole('button', { name: 'Copy Markdown' }))
     await waitFor(() => expect(clipboard()).toHaveBeenCalledTimes(1))
+    expect(String(clipboard().mock.calls[0][0])).toContain('Unverified copy:')
     fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }))
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1))
+    expect(download.mock.calls[0][0].sourceCompleteness).toBe('unverified')
   })
 
   it('keeps system messages separate from assistant messages and formats dates by locale', async () => {

@@ -11,7 +11,7 @@ import { ExportCoverage } from '../ExportCoverage'
 import { ExportOptionsPanel } from '../ExportOptionsPanel'
 import { localizeProviderError } from '../../providers/provider-errors'
 import { buildExportOptions } from '../../core/export-options'
-import { isTranscriptVerified } from '../../core/conversation-integrity'
+import { isConversationExportable, isTranscriptVerified } from '../../core/conversation-integrity'
 import { requestPreviewSnapshot } from '../../platform/preview-snapshots'
 import { t, type Locale } from '../../core/i18n'
 import type {
@@ -22,6 +22,7 @@ import type {
 } from '../../core/types'
 import { AiIcon } from './popup-icons'
 import { estimateSize, type Translate } from './popup-utils'
+import { UNVERIFIED_COPY_HINT } from './CurrentChatEmptyStates'
 
 interface CurrentConversationViewProps {
   conversation: Conversation
@@ -84,6 +85,7 @@ export function CurrentConversationView({
   openDownloadFolder,
   openOptions
 }: CurrentConversationViewProps) {
+  const verified = isConversationExportable(conversation)
   return (
     <>
       <div className="conversation-info">
@@ -129,21 +131,28 @@ export function CurrentConversationView({
           value={format}
           onChange={setFormat}
           disabled={loading}
-          archiveBundle={settings?.archiveBundle}
-          onArchiveChange={value => handleOptionChange('archiveBundle', value)}
+          archiveBundle={verified && settings?.archiveBundle}
+          onArchiveChange={
+            verified ? value => handleOptionChange('archiveBundle', value) : undefined
+          }
           locale={locale}
         />
         <p className="text-xs text-muted format-purpose">
           {T(
             format === 'pdf'
               ? 'PDF for reading or printing.'
-              : settings?.archiveBundle
+              : verified && settings?.archiveBundle
                 ? 'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.'
                 : 'Markdown for editing in a notes app.'
           )}
         </p>
       </div>
 
+      {!verified && (
+        <p className="message notice" role="note">
+          {T('This chat could not be verified as complete.')} {T(UNVERIFIED_COPY_HINT)}
+        </p>
+      )}
       {currentError && (
         <div className="message error" role="alert">
           {localizeProviderError(currentError, locale)}
@@ -175,9 +184,10 @@ export function CurrentConversationView({
           disabled={!conversation}
           loading={loading}
           format={format}
+          text={verified ? undefined : T('Save unverified copy')}
           isSuccess={!!(exportResult || success)}
           locale={locale}
-          archiveBundle={settings?.archiveBundle}
+          archiveBundle={verified && settings?.archiveBundle}
         />
         {loading && (
           <button
@@ -214,9 +224,11 @@ export function CurrentConversationView({
             )}
           </p>
         )}
-        <p className="text-xs text-muted mt-1">
-          {T('Source structure is verified, not authenticity or all external resources.')}
-        </p>
+        {verified && (
+          <p className="text-xs text-muted mt-1">
+            {T('Source structure is verified, not authenticity or all external resources.')}
+          </p>
+        )}
         {/* Real coverage of what this export includes (messages,
             citations, attachments, artifacts) — distinct from source
             structure verification. Provided by the shared component. */}

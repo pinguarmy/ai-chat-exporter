@@ -3,6 +3,14 @@
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Save what this page shows': 'Save what this page shows',
+  'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
+    'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.',
+  'This chat could not be verified as complete.': 'This chat could not be verified as complete.',
+  'Save unverified copy': 'Save unverified copy',
+  'Nothing readable was found on this page.': 'Nothing readable was found on this page.',
+  'Unverified copy: contains only what the page had loaded. The provider could not confirm that this conversation is complete.':
+    'Unverified copy: contains only what the page had loaded. The provider could not confirm that this conversation is complete.',
   'Export diagnostics': 'Export diagnostics',
   unresolved_references: 'unresolved_references',
   duplicate_message_ids: 'duplicate_message_ids',

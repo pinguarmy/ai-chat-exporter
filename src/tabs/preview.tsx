@@ -33,6 +33,7 @@ import { transcriptMetadata } from '../core/transcript-metadata'
 import { prepareShareCopy } from '../core/share-copy'
 import { redactShareText } from '../core/share-redaction'
 import { selectConversationMessages, type MessageSelectionMode } from '../core/message-selection'
+import { asUnverifiedCopy, isPartialExport } from '../core/export-scope'
 
 type PreviewMode = 'rendered' | 'markdown'
 
@@ -205,7 +206,7 @@ export default function Preview() {
     () => (source ? selectConversationMessages(source, scope, selectedIndexes) : null),
     [source, scope, selectedIndexes]
   )
-  const partial = !!displayed?.selection
+  const partial = !!displayed && isPartialExport(displayed)
   const coverageOptions = buildExportOptions('markdown', settings)
   if (partial) {
     coverageOptions.archiveBundle = false
@@ -244,10 +245,11 @@ export default function Preview() {
         setSettings(next)
         setTheme(next.theme)
         setLocale(next.locale)
-        setConversation(conv)
-        const integrity = analyzeConversationIntegrity(conv)
+        // An unverified source can still be read and saved, as a labelled copy.
+        const verified = isConversationExportable(conv)
+        setConversation(verified ? conv : asUnverifiedCopy(conv))
         setIntegrityWarning(
-          isConversationExportable(conv) ? null : conversationIntegrityError(integrity)
+          verified ? null : conversationIntegrityError(analyzeConversationIntegrity(conv))
         )
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Failed to load conversation')
@@ -290,12 +292,8 @@ export default function Preview() {
    */
   const copyToClipboard = async () => {
     setSavedFilename(null)
-    if (!displayed || !isConversationExportable(conversation)) {
-      setFeedback(
-        conversation
-          ? conversationIntegrityError(analyzeConversationIntegrity(conversation))
-          : T('Conversation is unavailable')
-      )
+    if (!displayed) {
+      setFeedback(T('Conversation is unavailable'))
       return
     }
     // Always build the copy from the current prepared conversation; the cached
@@ -338,12 +336,8 @@ export default function Preview() {
    */
   const downloadContent = async (format: 'markdown' | 'pdf' = 'markdown') => {
     if (downloading) return
-    if (!displayed || !isConversationExportable(conversation)) {
-      setFeedback(
-        conversation
-          ? conversationIntegrityError(analyzeConversationIntegrity(conversation))
-          : T('Conversation is unavailable')
-      )
+    if (!displayed) {
+      setFeedback(T('Conversation is unavailable'))
       return
     }
     const controller = new AbortController()
@@ -553,7 +547,7 @@ export default function Preview() {
         {displayed && (
           <ExportCoverage conversation={displayed} options={coverageOptions} locale={locale} />
         )}
-        {partial && (
+        {!!displayed?.selection && (
           <div className="message preview-partial-notice" role="note">
             {T(
               'Partial export: only the selected messages are included. This is not a complete archive.'

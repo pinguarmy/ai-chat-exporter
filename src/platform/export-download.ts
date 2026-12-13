@@ -10,7 +10,7 @@ import type { Conversation, ExportFormat } from '../core/types'
 import { sendBackgroundMessage } from './background-messages'
 import { downloadAndWait, resolveDownloadedFilename } from './download-completion'
 import { throwIfExportCancelled } from '../core/export-cancel'
-import { partialFilenameSuffix } from '../core/export-scope'
+import { isPartialExport, partialFilenameSuffix } from '../core/export-scope'
 import { loadLocale } from '../core/i18n'
 import { prepareShareCopy } from '../core/share-copy'
 import { conversationToMarkdown } from '../core/export-markdown'
@@ -119,7 +119,8 @@ export async function exportConversationFile(
   settings?: Partial<ExtensionSettings>,
   control: ConversationDownloadControl = {}
 ): Promise<string> {
-  if (conversation.selection && (options.archiveBundle || options.includeRawPayload)) {
+  const partial = isPartialExport(conversation)
+  if (partial && (options.archiveBundle || options.includeRawPayload)) {
     throw new Error(
       'Selected messages support PDF or Markdown only, not complete archives or raw provider data'
     )
@@ -160,13 +161,12 @@ export async function exportConversationFile(
     // Re-render partial copies and share copies rather than trusting cached
     // Markdown that may predate the current scope or redaction settings.
     actualFilename = await downloadMarkdownFile(
-      conversation.selection || options.safeShare
+      partial || options.safeShare
         ? conversationToMarkdown(conversation, options)
         : (control.markdown ?? conversationToMarkdown(conversation, options)),
       download
     )
   }
-  if (!conversation.selection)
-    await finalizeExport(conversation, options.format, actualFilename, control.signal)
+  if (!partial) await finalizeExport(conversation, options.format, actualFilename, control.signal)
   return actualFilename
 }

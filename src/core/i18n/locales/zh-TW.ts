@@ -4,6 +4,14 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Save what this page shows': '儲存此頁面顯示的內容',
+  'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
+    '將儲存為未驗證副本：只包含頁面已載入的內容，可能不完整，且不計入匯出記錄。',
+  'This chat could not be verified as complete.': '無法確認這段對話是否完整。',
+  'Save unverified copy': '儲存未驗證副本',
+  'Nothing readable was found on this page.': '此頁面上沒有可讀取的對話內容。',
+  'Unverified copy: contains only what the page had loaded. The provider could not confirm that this conversation is complete.':
+    '未驗證副本：只包含頁面當時已載入的內容。平台無法確認這段對話是完整的。',
   'Export diagnostics': '匯出診斷',
   unresolved_references: '未解析的引用',
   duplicate_message_ids: '重複訊息 ID',
