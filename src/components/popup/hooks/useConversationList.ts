@@ -128,3 +128,5 @@ export function useConversationList() {
     resetForNewTab
   }
 }
+
+export type ConversationListState = ReturnType<typeof useConversationList>

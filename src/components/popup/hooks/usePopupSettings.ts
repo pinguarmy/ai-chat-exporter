@@ -94,3 +94,5 @@ export function usePopupSettings({ setError, setFormat }: Options) {
     resetExportDefaults
   }
 }
+
+export type PopupSettings = ReturnType<typeof usePopupSettings>

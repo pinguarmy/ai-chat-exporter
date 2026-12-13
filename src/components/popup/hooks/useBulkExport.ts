@@ -434,3 +434,5 @@ export function useBulkExport({
 
   return { bulkProgress, bulkFailedItems, handleBulkExport, handleRetryFailed }
 }
+
+export type BulkExport = ReturnType<typeof useBulkExport>

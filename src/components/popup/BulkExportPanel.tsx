@@ -7,72 +7,36 @@ import { ConversationList } from '../ConversationList'
 import { ExportOptionsPanel } from '../ExportOptionsPanel'
 import { Pill } from '../Pill'
 import { localizeProviderError } from '../../providers/provider-errors'
-import { t, type Locale, type MessageKey } from '../../core/i18n'
-import type { BulkFailedItem } from '../../core/bulk-selection'
-import type {
-  BulkExportProgress,
-  Conversation,
-  ConversationListItem,
-  ExportFormat,
-  ExtensionSettings,
-  OptionChangeHandler
-} from '../../core/types'
+import { t, type Locale } from '../../core/i18n'
+import type { Conversation, ExportFormat } from '../../core/types'
+import type { BulkExport } from './hooks/useBulkExport'
+import type { BulkSelectionRules } from './hooks/useBulkSelectionRules'
+import type { ConversationListState } from './hooks/useConversationList'
+import type { ExportRun } from './hooks/useExportRun'
+import type { PopupSettings } from './hooks/usePopupSettings'
+import type { PopupStatus } from './hooks/usePopupStatus'
 import { BulkProgressBar } from './BulkProgressBar'
 import { BulkResultsPanel } from './BulkResultsPanel'
 import { BulkSelectionPanel } from './BulkSelectionPanel'
 import { getHistoryState } from './popup-derived'
 import { AiIcon, RefreshIcon } from './popup-icons'
-import { getPlatformLabel, type ConversationListLoadMeta, type Translate } from './popup-utils'
+import { getPlatformLabel, type Translate } from './popup-utils'
 
 interface BulkExportPanelProps {
   platform: string | null
   conversation: Conversation | null
   locale: Locale
   T: Translate
-  settings: ExtensionSettings | null
   format: ExportFormat
-  loading: boolean
-  stoppingExport: boolean
-  // Conversation list
-  conversationList: ConversationListItem[]
-  conversationListMeta: ConversationListLoadMeta | null
-  conversationListNotice: MessageKey | null
-  bulkLoading: boolean
-  selectedIds: string[]
+  prefs: PopupSettings
+  list: ConversationListState
+  rules: BulkSelectionRules
+  bulk: BulkExport
+  run: ExportRun
+  status: PopupStatus
   skippedCount: number
-  fetchConversationList: () => void
-  // Selection rules
-  filteredConversations: ConversationListItem[]
-  searchQuery: string
-  setSearchQuery: (query: string) => void
-  bulkFromDate: string
-  setBulkFromDate: (value: string) => void
-  bulkToDate: string
-  setBulkToDate: (value: string) => void
-  bulkSelectionLimit: string
-  setBulkSelectionLimit: (value: string) => void
-  bulkDateRangeInvalid: boolean
-  applyBulkSelection: () => void
-  handleSelect: (id: string) => void
-  handleToggleVisible: () => void
-  handleDeselectVisible: () => void
-  // Run state
-  bulkProgress: BulkExportProgress
-  bulkFailedItems: BulkFailedItem[]
-  handleBulkExport: () => void
-  handleRetryFailed: () => void
-  stopActiveExport: () => void
-  // Settings/options
-  bulkOptionsOpen: boolean
-  setBulkOptionsOpen: (open: boolean) => void
-  settingsDirty: boolean
-  handleOptionChange: OptionChangeHandler
-  saveExportDefaults: () => void
-  resetExportDefaults: () => void
-  // Messages
-  exportNotice: string | null
-  error: string | null
-  success: string | null
+  optionsOpen: boolean
+  setOptionsOpen: (open: boolean) => void
 }
 
 export function BulkExportPanel({
@@ -80,46 +44,46 @@ export function BulkExportPanel({
   conversation,
   locale,
   T,
-  settings,
   format,
-  loading,
-  stoppingExport,
-  conversationList,
-  conversationListMeta,
-  conversationListNotice,
-  bulkLoading,
-  selectedIds,
+  prefs,
+  list,
+  rules,
+  bulk,
+  run,
+  status,
   skippedCount,
-  fetchConversationList,
-  filteredConversations,
-  searchQuery,
-  setSearchQuery,
-  bulkFromDate,
-  setBulkFromDate,
-  bulkToDate,
-  setBulkToDate,
-  bulkSelectionLimit,
-  setBulkSelectionLimit,
-  bulkDateRangeInvalid,
-  applyBulkSelection,
-  handleSelect,
-  handleToggleVisible,
-  handleDeselectVisible,
-  bulkProgress,
-  bulkFailedItems,
-  handleBulkExport,
-  handleRetryFailed,
-  stopActiveExport,
-  bulkOptionsOpen,
-  setBulkOptionsOpen,
-  settingsDirty,
-  handleOptionChange,
-  saveExportDefaults,
-  resetExportDefaults,
-  exportNotice,
-  error,
-  success
+  optionsOpen: bulkOptionsOpen,
+  setOptionsOpen: setBulkOptionsOpen
 }: BulkExportPanelProps) {
+  const { settings, settingsDirty, handleOptionChange, saveExportDefaults, resetExportDefaults } =
+    prefs
+  const {
+    conversationList,
+    conversationListMeta,
+    conversationListNotice,
+    bulkLoading,
+    selectedIds,
+    fetchConversationList
+  } = list
+  const {
+    filteredConversations,
+    searchQuery,
+    setSearchQuery,
+    bulkFromDate,
+    setBulkFromDate,
+    bulkToDate,
+    setBulkToDate,
+    bulkSelectionLimit,
+    setBulkSelectionLimit,
+    bulkDateRangeInvalid,
+    applyBulkSelection,
+    handleSelect,
+    handleToggleVisible,
+    handleDeselectVisible
+  } = rules
+  const { bulkProgress, bulkFailedItems, handleBulkExport, handleRetryFailed } = bulk
+  const { loading, stoppingExport, stopActiveExport } = run
+  const { exportNotice, error, success } = status
   const platformLabel = getPlatformLabel(platform)
   const historyState = getHistoryState({
     bulkLoading,

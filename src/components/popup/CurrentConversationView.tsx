@@ -13,46 +13,21 @@ import { localizeProviderError } from '../../providers/provider-errors'
 import { buildExportOptions } from '../../core/export-options'
 import { isConversationExportable, isTranscriptVerified } from '../../core/conversation-integrity'
 import { storePreviewConversation } from '../../platform/preview-handoff'
-import { t, type Locale } from '../../core/i18n'
-import type {
-  Conversation,
-  ExportFormat,
-  ExtensionSettings,
-  OptionChangeHandler
-} from '../../core/types'
+import { t } from '../../core/i18n'
+import type { Conversation } from '../../core/types'
 import { AiIcon } from './popup-icons'
-import { estimateSize, type Translate } from './popup-utils'
+import { estimateSize } from './popup-utils'
 import { UNVERIFIED_COPY_HINT } from './CurrentChatEmptyStates'
+import type { CurrentChatProps } from './CurrentChatPanel'
 
-interface CurrentConversationViewProps {
+interface CurrentConversationViewProps extends CurrentChatProps {
   conversation: Conversation
   platform: string
   platformLabel: string | null
-  locale: Locale
-  T: Translate
-  settings: ExtensionSettings | null
-  format: ExportFormat
-  setFormat: (format: ExportFormat) => void
-  loading: boolean
-  stoppingExport: boolean
   currentError: string | null
-  exportNotice: string | null
-  exportResult: string | null
-  success: string | null
   quickExportFilename: string
   quickExportFormatDesc: string
   bulkFolderLabel: string
-  optionsOpen: boolean
-  setOptionsOpen: (open: boolean) => void
-  settingsDirty: boolean
-  setError: (error: string | null) => void
-  handleOptionChange: OptionChangeHandler
-  saveExportDefaults: () => void
-  resetExportDefaults: () => void
-  handleExport: () => void
-  stopActiveExport: () => void
-  openDownloadFolder: () => void
-  openOptions: () => void
 }
 
 export function CurrentConversationView({
@@ -61,30 +36,25 @@ export function CurrentConversationView({
   platformLabel,
   locale,
   T,
-  settings,
   format,
   setFormat,
-  loading,
-  stoppingExport,
-  currentError,
-  exportNotice,
-  exportResult,
-  success,
-  quickExportFilename,
-  quickExportFormatDesc,
-  bulkFolderLabel,
+  prefs,
+  run,
+  status,
+  actions,
   optionsOpen,
   setOptionsOpen,
-  settingsDirty,
-  setError,
-  handleOptionChange,
-  saveExportDefaults,
-  resetExportDefaults,
-  handleExport,
-  stopActiveExport,
-  openDownloadFolder,
-  openOptions
+  openOptions,
+  currentError,
+  quickExportFilename,
+  quickExportFormatDesc,
+  bulkFolderLabel
 }: CurrentConversationViewProps) {
+  const { settings, settingsDirty, handleOptionChange, saveExportDefaults, resetExportDefaults } =
+    prefs
+  const { loading, stoppingExport, stopActiveExport } = run
+  const { exportNotice, exportResult, success, setError } = status
+  const { handleExport, openDownloadFolder } = actions
   const verified = isConversationExportable(conversation)
   return (
     <>

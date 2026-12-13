@@ -158,3 +158,5 @@ export function useCurrentConversation({
     detectPlatformAndConversation
   }
 }
+
+export type CurrentConversationState = ReturnType<typeof useCurrentConversation>

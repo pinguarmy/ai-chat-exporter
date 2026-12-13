@@ -1,12 +1,12 @@
 /** Current Chat tab: picks the empty/pending/loaded view for the active tab. */
 
 import type { Locale } from '../../core/i18n'
-import type {
-  Conversation,
-  ExportFormat,
-  ExtensionSettings,
-  OptionChangeHandler
-} from '../../core/types'
+import type { ExportFormat } from '../../core/types'
+import type { CurrentConversationState } from './hooks/useCurrentConversation'
+import type { CurrentExportActions } from './hooks/useCurrentExport'
+import type { ExportRun } from './hooks/useExportRun'
+import type { PopupSettings } from './hooks/usePopupSettings'
+import type { PopupStatus } from './hooks/usePopupStatus'
 import { ConversationPendingState, NoChatDetectedState } from './CurrentChatEmptyStates'
 import { CurrentConversationView } from './CurrentConversationView'
 import {
@@ -16,58 +16,31 @@ import {
 } from './popup-derived'
 import { getPlatformLabel, type Translate } from './popup-utils'
 
-interface CurrentChatPanelProps {
-  platform: string | null
-  conversation: Conversation | null
-  currentReadError: string | null
-  error: string | null
-  noCurrentConversation: boolean
+export interface CurrentChatProps {
   locale: Locale
   T: Translate
-  settings: ExtensionSettings | null
   format: ExportFormat
   setFormat: (format: ExportFormat) => void
-  loading: boolean
-  stoppingExport: boolean
-  exportNotice: string | null
-  exportResult: string | null
-  success: string | null
+  prefs: PopupSettings
+  run: ExportRun
+  status: PopupStatus
+  actions: CurrentExportActions
   optionsOpen: boolean
   setOptionsOpen: (open: boolean) => void
-  settingsDirty: boolean
-  setError: (error: string | null) => void
-  handleOptionChange: OptionChangeHandler
-  saveExportDefaults: () => void
-  resetExportDefaults: () => void
-  handleExport: () => void
-  savePageCopy: () => void
-  stopActiveExport: () => void
-  openDownloadFolder: () => void
   openOptions: () => void
-  detectPlatformAndConversation: () => void
-  switchToBulk: () => void
 }
 
 export function CurrentChatPanel({
-  platform,
-  conversation,
-  currentReadError,
-  error,
-  noCurrentConversation,
-  locale,
-  T,
-  settings,
-  format,
-  detectPlatformAndConversation,
+  current,
   switchToBulk,
-  savePageCopy,
-  ...view
-}: CurrentChatPanelProps) {
-  const platformLabel = getPlatformLabel(platform)
-  const currentError = currentReadError || error
-  const quickExportFilename = getQuickExportFilename(conversation, format, settings)
-  const quickExportFormatDesc = getQuickExportFormatDesc(format, settings, T)
-  const bulkFolderLabel = getBulkFolderLabel(settings, T)
+  ...props
+}: CurrentChatProps & { current: CurrentConversationState; switchToBulk: () => void }) {
+  const { locale, T, format, prefs, run, status, actions } = props
+  const { platform, conversation, currentReadError, noCurrentConversation } = current
+  const currentError = currentReadError || status.error
+  const quickExportFilename = getQuickExportFilename(conversation, format, prefs.settings)
+  const quickExportFormatDesc = getQuickExportFormatDesc(format, prefs.settings, T)
+  const bulkFolderLabel = getBulkFolderLabel(prefs.settings, T)
 
   return (
     <div className="tab-content">
@@ -79,22 +52,18 @@ export function CurrentChatPanel({
           noCurrentConversation={noCurrentConversation}
           locale={locale}
           T={T}
-          loading={view.loading}
-          exportResult={view.exportResult}
-          onRefresh={detectPlatformAndConversation}
+          loading={run.loading}
+          exportResult={status.exportResult}
+          onRefresh={current.detectPlatformAndConversation}
           onOpenBulk={switchToBulk}
-          onSavePageCopy={savePageCopy}
+          onSavePageCopy={actions.savePageCopy}
         />
       ) : (
         <CurrentConversationView
-          {...view}
+          {...props}
           conversation={conversation}
           platform={platform}
-          platformLabel={platformLabel}
-          locale={locale}
-          T={T}
-          settings={settings}
-          format={format}
+          platformLabel={getPlatformLabel(platform)}
           currentError={currentError}
           quickExportFilename={quickExportFilename}
           quickExportFormatDesc={quickExportFormatDesc}

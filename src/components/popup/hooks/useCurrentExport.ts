@@ -99,3 +99,5 @@ export function useCurrentExport({ T, conversation, format, settings, run, statu
 
   return { handleExport, savePageCopy, openDownloadFolder }
 }
+
+export type CurrentExportActions = ReturnType<typeof useCurrentExport>

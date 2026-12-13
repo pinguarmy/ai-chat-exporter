@@ -40,15 +40,8 @@ export default function Popup() {
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [bulkOptionsOpen, setBulkOptionsOpen] = useState(false)
 
-  const {
-    locale,
-    T,
-    settings,
-    settingsDirty,
-    handleOptionChange,
-    saveExportDefaults,
-    resetExportDefaults
-  } = usePopupSettings({ setError: status.setError, setFormat })
+  const prefs = usePopupSettings({ setError: status.setError, setFormat })
+  const { locale, T, settings, handleOptionChange } = prefs
 
   const list = useConversationList()
   const rules = useBulkSelectionRules({
@@ -77,7 +70,7 @@ export default function Popup() {
   useThemeSync(settings?.theme)
   useLocaleSync(locale)
 
-  const { handleExport, savePageCopy, openDownloadFolder } = useCurrentExport({
+  const actions = useCurrentExport({
     T,
     conversation: current.conversation,
     format,
@@ -160,35 +153,19 @@ export default function Popup() {
 
         {tabMode === 'current' && (
           <CurrentChatPanel
-            platform={current.platform}
-            conversation={current.conversation}
-            currentReadError={current.currentReadError}
-            error={status.error}
-            noCurrentConversation={current.noCurrentConversation}
+            current={current}
+            switchToBulk={switchToBulk}
             locale={locale}
             T={T}
-            settings={settings}
             format={format}
             setFormat={setFormat}
-            loading={run.loading}
-            stoppingExport={run.stoppingExport}
-            exportNotice={status.exportNotice}
-            exportResult={status.exportResult}
-            success={status.success}
+            prefs={prefs}
+            run={run}
+            status={status}
+            actions={actions}
             optionsOpen={optionsOpen}
             setOptionsOpen={setOptionsOpen}
-            settingsDirty={settingsDirty}
-            setError={status.setError}
-            handleOptionChange={handleOptionChange}
-            saveExportDefaults={saveExportDefaults}
-            resetExportDefaults={resetExportDefaults}
-            handleExport={handleExport}
-            savePageCopy={savePageCopy}
-            stopActiveExport={run.stopActiveExport}
-            openDownloadFolder={openDownloadFolder}
             openOptions={openOptions}
-            detectPlatformAndConversation={current.detectPlatformAndConversation}
-            switchToBulk={switchToBulk}
           />
         )}
 
@@ -199,45 +176,16 @@ export default function Popup() {
             conversation={current.conversation}
             locale={locale}
             T={T}
-            settings={settings}
             format={format}
-            loading={run.loading}
-            stoppingExport={run.stoppingExport}
-            conversationList={list.conversationList}
-            conversationListMeta={list.conversationListMeta}
-            conversationListNotice={list.conversationListNotice}
-            bulkLoading={list.bulkLoading}
-            selectedIds={list.selectedIds}
+            prefs={prefs}
+            list={list}
+            rules={rules}
+            bulk={bulk}
+            run={run}
+            status={status}
             skippedCount={skippedCount}
-            fetchConversationList={list.fetchConversationList}
-            filteredConversations={rules.filteredConversations}
-            searchQuery={rules.searchQuery}
-            setSearchQuery={rules.setSearchQuery}
-            bulkFromDate={rules.bulkFromDate}
-            setBulkFromDate={rules.setBulkFromDate}
-            bulkToDate={rules.bulkToDate}
-            setBulkToDate={rules.setBulkToDate}
-            bulkSelectionLimit={rules.bulkSelectionLimit}
-            setBulkSelectionLimit={rules.setBulkSelectionLimit}
-            bulkDateRangeInvalid={rules.bulkDateRangeInvalid}
-            applyBulkSelection={rules.applyBulkSelection}
-            handleSelect={rules.handleSelect}
-            handleToggleVisible={rules.handleToggleVisible}
-            handleDeselectVisible={rules.handleDeselectVisible}
-            bulkProgress={bulk.bulkProgress}
-            bulkFailedItems={bulk.bulkFailedItems}
-            handleBulkExport={() => bulk.handleBulkExport()}
-            handleRetryFailed={bulk.handleRetryFailed}
-            stopActiveExport={run.stopActiveExport}
-            bulkOptionsOpen={bulkOptionsOpen}
-            setBulkOptionsOpen={setBulkOptionsOpen}
-            settingsDirty={settingsDirty}
-            handleOptionChange={handleOptionChange}
-            saveExportDefaults={saveExportDefaults}
-            resetExportDefaults={resetExportDefaults}
-            exportNotice={status.exportNotice}
-            error={status.error}
-            success={status.success}
+            optionsOpen={bulkOptionsOpen}
+            setOptionsOpen={setBulkOptionsOpen}
           />
         )}
       </div>

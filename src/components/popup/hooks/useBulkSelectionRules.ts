@@ -87,3 +87,5 @@ export function useBulkSelectionRules({
     applyBulkSelection
   }
 }
+
+export type BulkSelectionRules = ReturnType<typeof useBulkSelectionRules>
