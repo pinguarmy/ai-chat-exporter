@@ -48,11 +48,10 @@
 
 - **单个对话或批量导出。** 导出当前打开的对话，也可以加载已登录账号的历史记录，按搜索、日期和数量规则一次导出多个对话。
 - **预览与按消息选择。** 可复制或下载全部消息、手动勾选的消息，或只取最后一条回答。部分导出一定会标明“部分”。
-- **关注完整性。** 能验证服务商返回的数据时才按完整记录导出，无法验证时会明确提示。仅来自当前页面的快照不会被当作完整归档，详见[使用指南](docs/user-guide.md#capture-the-visible-page)（英文）。
-- **定时自动导出。** 可选功能，仅导出 Markdown，在浏览器和扩展保持运行时按设定的周期执行。
+- **关注完整性。** 能验证服务商返回的数据时才按完整记录导出。无法验证时，仍可把页面上显示的内容存为明确标注的“未验证副本”，它不会被当作完整归档，详见[使用指南](docs/user-guide.md#chats-that-cannot-be-verified)（英文）。
+- **定时自动导出。** 可选功能，仅导出 Markdown，在浏览器和扩展保持运行时按每小时、每 6 小时、每天或每周执行。
 - **文件名与保存位置。** 文件名模板支持 `{date}`、`{title}`、`{platform}`、`{last_message_datetime}` 等变量；可保存到下载目录根部、按平台分文件夹或自定义文件夹，中日韩等 Unicode 标题会原样保留。
 - **分享副本。** 可在分享前隐藏常见的密钥和凭据格式。这只是启发式处理，并非匿名化，分享前请自行检查。
-- **可选的本地恢复**，针对页面快照，默认关闭。
 - **免费开源。** MIT 许可，无需扩展账号，没有统计分析，也没有付费导出次数限制。
 
 ## 使用方法
@@ -92,11 +91,10 @@ npm run build      # 生成 Chrome/Edge、Firefox 和源码审查包
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境搭建、脚本、代码风格、提交 PR、构建产物 |
 | [GUIDE.md](GUIDE.md) | 架构与服务商数据完整性模型 |
-| [docs/MAINTENANCE.md](docs/MAINTENANCE.md) | 验证与发布检查 |
+| [docs/user-guide.md](docs/user-guide.md) | 各项功能的详细说明（英文） |
 | [docs/release-workflow.md](docs/release-workflow.md) | 三商店与 GitHub 发布流程（中文，发布前必读） |
-| [docs/README.md](docs/README.md) | 全部文档索引 |
 
-源码目录分层：`src/core/`（纯逻辑、导出器、i18n，不使用 `chrome.*`）、`src/providers/`（各平台解析器与接口）、`src/platform/`（浏览器扩展适配层）、`src/background/`（后台 service worker）、`src/components/`（弹窗与设置页界面）、`src/contents/`（每个平台一个内容脚本）、`src/tabs/`（预览、导出工作区、恢复页）。详见 [src/README.md](src/README.md)。
+源码目录分层：`src/core/`（纯逻辑、导出器、i18n，不使用 `chrome.*`）、`src/providers/`（各平台解析器与接口）、`src/platform/`（浏览器扩展适配层）、`src/background/`（后台 service worker）、`src/components/`（弹窗与设置页界面）、`src/contents/`（每个平台一个内容脚本）、`src/tabs/`（预览页）。详见 [src/README.md](src/README.md)。
 
 欢迎贡献：Fork 后新建分支，运行 `npm test` 与 `npm run lint`，再提交 Pull Request，流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 

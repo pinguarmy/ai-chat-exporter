@@ -48,11 +48,10 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 - **Single conversation or bulk.** Export the open chat, or load your signed-in history and export many conversations at once with search, date and quantity rules.
 - **Preview and message selection.** Copy or download all messages, hand-picked messages, or just the last answer. Partial exports are always labelled as partial.
-- **Completeness-aware.** The exporter uses provider data when it can verify it and says so when it cannot. A visible-page snapshot is never presented as a complete archive; see the [user guide](docs/user-guide.md#capture-the-visible-page).
-- **Scheduled auto-export.** Optional Markdown-only runs on a bounded schedule, while the browser and extension are running.
+- **Completeness-aware.** The exporter uses provider data when it can verify it. When it cannot, you can still save what the page shows as a clearly labelled unverified copy, never presented as a complete archive; see the [user guide](docs/user-guide.md#chats-that-cannot-be-verified).
+- **Scheduled auto-export.** Optional Markdown-only runs (hourly, every 6 hours, daily or weekly) while the browser and extension are running.
 - **Filenames and folders.** Template tokens such as `{date}`, `{title}`, `{platform}` and `{last_message_datetime}`; save to the Downloads root, per-platform folders or a custom folder. Unicode titles are preserved.
 - **Share copy.** Optionally redact common credential patterns before sharing. It is a heuristic, not anonymization; always review the result.
-- **Optional local recovery** for page snapshots, off by default.
 - **Free and open source.** MIT licensed, no extension accounts, no analytics, no paid export caps.
 
 ## Usage
@@ -90,9 +89,8 @@ npm run build      # Chrome/Edge, Firefox and source-review packages
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, scripts, code style, pull requests, build outputs |
 | [GUIDE.md](GUIDE.md) | Architecture and the provider data-integrity model |
-| [docs/MAINTENANCE.md](docs/MAINTENANCE.md) | Verification and release gates |
+| [docs/user-guide.md](docs/user-guide.md) | Every feature in detail |
 | [docs/release-workflow.md](docs/release-workflow.md) | Publishing to Chrome, Firefox, Edge and GitHub (read before any release) |
-| [docs/README.md](docs/README.md) | Index of all documentation |
 
 ### Project structure
 
@@ -105,12 +103,12 @@ src/
 ├── background/    service worker modules (entry: index.ts)
 ├── components/    popup/ and options/ UI
 ├── contents/      one content script per provider
-├── tabs/          preview, export workspace and recovery pages
+├── tabs/          preview page
 └── styles/
 tests/             Vitest suite mirroring src/ (see tests/README.md)
 scripts/           build, verification, publishing
 store-assets/      store screenshots and promotional art
-docs/              user guide, maintenance, release and design docs
+docs/              user guide, release workflow, release notes
 ```
 
 Layer rules and where new code goes: [src/README.md](src/README.md).

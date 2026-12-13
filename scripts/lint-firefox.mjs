@@ -123,7 +123,7 @@ export function main(argv = process.argv.slice(2)) {
   for (const message of unexpected) console.error(`WARNING ${describe(message)}`)
   if (!ok) {
     console.error(
-      'Fix the finding, or document a justified exception in KNOWN_WARNINGS (scripts/lint-firefox.mjs) and docs/MAINTENANCE.md.'
+      'Fix the finding, or document a justified exception in KNOWN_WARNINGS (scripts/lint-firefox.mjs).'
     )
     return 1
   }

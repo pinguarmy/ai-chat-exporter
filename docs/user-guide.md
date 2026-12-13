@@ -2,7 +2,7 @@
 
 The detailed, task-by-task manual. For a quick overview and install links, see the [README](../README.md) ([简体中文](../README.zh-CN.md)). For how the exporter proves a transcript is complete, see the [architecture guide](../GUIDE.md). To report a problem, see [Support](../README.md#support).
 
-Contents: [Export the current conversation](#export-the-current-conversation) · [Export selected messages](#export-selected-messages) · [Capture the visible page](#capture-the-visible-page) · [Bulk export](#bulk-export) · [Export workflow](#export-workflow) · [Custom filenames](#custom-filenames) · [Download folders](#download-folders) · [Scheduled auto-export](#scheduled-auto-export)
+Contents: [Export the current conversation](#export-the-current-conversation) · [Export selected messages](#export-selected-messages) · [Chats that cannot be verified](#chats-that-cannot-be-verified) · [Bulk export](#bulk-export) · [Export workflow](#export-workflow) · [Custom filenames](#custom-filenames) · [Download folders](#download-folders) · [Scheduled auto-export](#scheduled-auto-export)
 
 ## Export the current conversation
 
@@ -17,11 +17,11 @@ On another website, **Quick start** links to supported providers and explains ho
 
 Open **Preview & select messages**, then choose **All messages**, **Select messages**, or **Last answer**. **Copy Markdown** always copies text; the download button names Markdown or ZIP explicitly. Preview downloads show the browser-confirmed filename and can be cancelled while running. Copy, Markdown and PDF use the same source order and selection. Partial files carry an unavoidable scope notice and never enter the complete-archive history. Conversation-wide artifacts, tool records and raw provider data are excluded. A partial ZIP is not offered.
 
-## Capture the visible page
+## Chats that cannot be verified
 
-If full provider verification is unavailable on a supported conversation, open the extension popup and choose **Capture page snapshot**. This manual capture records only conversation content already loaded and readable in the page DOM; it does **not** verify the complete history. The fixed capture can be copied, saved as Markdown, or opened in preview for PDF export. Change output/privacy options? Recapture before opening another preview or PDF for the same capture. External images may load over the network; offline rendering is not guaranteed.
+The exporter reads each chat through the provider's own data and checks that it is complete. Sometimes it cannot: Gemini with activity history turned off, a provider error, or an expired sign-in. The page itself may also be missing messages, because long chats only render the part you have scrolled to.
 
-**Local recovery** is optional and off by default. Enable it for one conversation to save local checkpoints, then use **Open recovery page** to view, export, or delete them. Stopping protection keeps saved drafts; deleting a draft stops its protection. Protection pauses after a browser restart and does not resume automatically. See [Page snapshots and local recovery](design/page-snapshots.md) for limits and privacy details.
+When that happens the popup says the chat could not be verified, and the export button becomes **Save unverified copy**. If the chat could not be read at all, use **Save what this page shows**. Either way the file holds only what the page had loaded, says so at the top, ends in `-unverified`, is never a ZIP archive, and is not counted as archived, so bulk and scheduled exports still treat the chat as not exported.
 
 ## Bulk export
 
@@ -52,8 +52,8 @@ Markdown bulk exports run in the background when Save As is disabled. Closing th
 popup does not cancel them. Reopen the popup to stop the run or resume remaining
 items after interruption. A browser/worker restart reconciles recorded downloads
 and marks the queue interrupted; resuming is explicit. The most recent queue
-replaces the previous queue. PDF and Save As exports require their page to remain
-open; use **Open full export workspace** for long runs.
+replaces the previous queue. PDF and Save As exports require the popup to stay
+open.
 
 For Markdown, **Archive bundle** optionally downloads a ZIP containing
 `conversation.md`, `references.json`, `trace.json`, `manifest.json`, and inline
@@ -183,73 +183,35 @@ Choose where files are saved in Settings:
 
 ## Scheduled auto-export
 
-Scheduled export is an optional setting in the Options page. Enable the
-feature, choose one or more providers, and set a rolling interval or local
-time. The browser must be running and the extension enabled for a scheduled
-check to start. Archive-once and repeat exports use the same Markdown filename
-and folder settings as manual exports. The extension keeps run status and retry
-information on this device.
+Scheduled export is an optional setting on the Options page. Turn it on, choose
+the providers, and pick how often to run: hourly, every 6 hours, daily or
+weekly. The browser must be running with the extension enabled; the extension
+checks every 15 minutes for providers that are due, so a run starts at or
+shortly after its time. Scheduled files are Markdown and use the same filename
+and folder settings as manual exports. **Trigger Run Now** runs immediately.
 
-**Skip Already Archived** is on by default for each provider. Turn it off to
-re-export up to **Per-platform max** conversations on every run, without
-clearing export history. For a complete provider API list with activity times
-for every chat, the most recently active chats go first. Otherwise, the
-extension keeps the provider's list order. This uses the provider's list
-metadata and does not detect message edits. The global run limit still applies.
-Repeat mode waits for the next configured interval after an attempted batch,
-including failed or partial batches; errors remain visible.
+**Skip Already Archived** is on by default for each provider: each run exports
+only chats that have not been exported yet, up to **Per-platform max**. If more
+remain, the next check continues with them. Turn it off to re-export the most
+recently active chats (up to the max) on every run, without clearing export
+history.
 
-**Automatic export days & hours** (off by default) limits automatic runs to
-chosen weekdays and a daily time window in the device's local time zone. When
-the window closes, no new provider requests start: the run is shown as paused
-rather than failed, finished files are kept, and unfinished chats are retried
-in the next window. **Trigger Run Now** ignores these limits. See
-[GUIDE.md](../GUIDE.md) for the exact rules.
+**Overwrite same-name scheduled files** is a separate, per-provider opt-in. When
+enabled, a scheduled download replaces a file at exactly the same path instead
+of adding a numbered copy. Manual exports are unchanged. For one latest file per
+chat, turn **Skip Already Archived** off, turn overwrite on, and use the stable
+filename pattern **`{platform}-{full_id}`**. Same-name files are replaced
+regardless of their contents, so use a dedicated download folder. Old files
+under other names are not deleted.
 
-**Rate limits.** If a provider starts throttling, scheduled runs slow down on
-their own and wait out short throttles (honouring the provider's own wait time)
-before retrying the same chat. Your **Request Rate Limit Delay** is the minimum
-gap and is never shortened. When the provider needs longer, that provider is
-paused and the platform list shows "Rate limited. Resumes automatically after
-HH:MM". The extension then picks up where it left off at that time without
-marking any chat as failed; the other providers keep running. Repeated
-throttling makes the pause longer, and a clean run resets it. A throttled
-provider is not re-checked in the meantime, even if checks happen every minute.
-**Trigger Run Now** ignores the pause if you want to try anyway.
-
-**Overwrite same-name scheduled files** is a separate, per-provider opt-in;
-it is off by default. When enabled, scheduled downloads request replacement
-only at the same full download path rather than numbered duplicates. Manual
-exports are unchanged. A replacement is recorded as successful only after the
-browser reports the download complete.
-
-For one latest file per chat, turn **Skip Already Archived** off, turn this
-overwrite option on for the desired provider, and use the stable filename
-pattern **`{platform}-{full_id}`**. The platform and full ID avoid relying on
-titles or truncated IDs. Do not include mutable titles, message times, or
-export dates in that pattern if you want replacements across those changes.
-Same-name files are replaced regardless of their contents: choose a dedicated
-download subfolder, since unrelated files with that exact path are also
-replaced. Old files under different names are not deleted, and no content
-comparison or cleanup is performed. To judge recency while keeping stable
-names, keep **Include Metadata** on and inspect `last_visible_message_at`.
+**Rate limits.** **Request Rate Limit Delay** is the minimum gap between
+reading two chats. If a provider asks the extension to slow down for up to two
+minutes, the run waits and retries the chat; if it asks for longer, that
+provider is paused (at least 15 minutes) and Options shows "Rate limited.
+Resumes automatically after HH:MM". The chats it did not read are not counted as
+failed and are exported later. **Trigger Run Now** ignores the pause.
 
 With **Create share copy** on, scheduled files are share copies too: common
 credential patterns are redacted, and `{id}` and `{full_id}` become a stable code
 instead of the provider's conversation ID, so same-name overwrite still keeps one
 file per chat.
-
-### Save only recently changed ChatGPT conversations
-
-Choose **Stage recently changed chats** in the ChatGPT schedule if you want a
-new file after a reply, rather than another copy of every chat in a repeat
-batch. Each due check reads one page ordered by activity. It considers chats
-updated today or yesterday in your local time zone, even if the conversation
-started months ago. If the last successful download already has that version,
-the extension skips it without reading the transcript again.
-
-The default is three detail requests per check, one at a time. A provider
-restriction stops the batch. Look at the schedule status for chats left unchecked:
-this mode does not search older pages or cover the gap between weekly runs.
-Changed versions are saved as separate Markdown files in
-`Downloads/AI Chat Exports/ChatGPT Recent/`.

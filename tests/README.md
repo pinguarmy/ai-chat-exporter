@@ -11,12 +11,12 @@ exercises, not by the bug or sprint that produced it).
 
 | Directory | Exercises | Put a new test here when it covers... |
 | --- | --- | --- |
-| `core/` | `src/core` pure logic | integrity gates, filenames, scheduling policy, selection, logger. Sub-folders: `export/` (Markdown/HTML/PDF/ZIP exporters, coverage, share copy), `i18n/` (catalogs, typed keys), `snapshot/` (page snapshots, sessions), `preview/` (preview message and sanitizing) |
+| `core/` | `src/core` pure logic | integrity gates, filenames, scheduling settings, selection, logger. Sub-folders: `export/` (Markdown/HTML/PDF/ZIP exporters, coverage, share copy, partial and unverified copies), `i18n/` (catalogs, typed keys), `preview/` (preview message and sanitizing) |
 | `providers/` | `src/providers`, `src/contents` parsers | shared provider plumbing (runtime, fallback, contract, fixtures). Per-provider folders: `chatgpt/`, `claude/`, `gemini/`, `grok/`, `deepseek/` |
-| `platform/` | `src/platform` chrome adapters | storage, downloads, recovery drafts, preview cache, workspace session |
+| `platform/` | `src/platform` chrome adapters | settings storage, downloads, export history, manual export job |
 | `background/` | `src/background` service worker | message router, scheduled export, download reconciliation |
-| `ui/` | components, hooks, pages | `components/`, `popup/` (popup workflow and hooks), `options/`, `tabs/` (preview, recovery) |
-| `tooling/` | everything outside `src/` | build/release/publishing contracts, scripts, fixture minimizer/sanitizer, review evidence, package manifest |
+| `ui/` | components, hooks, pages | `components/`, `popup/` (popup workflow and hooks), `options/`, `tabs/` (preview) |
+| `tooling/` | scripts outside `src/` | publishing scripts, fixture minimizer and sanitizer |
 
 Shared support code:
 

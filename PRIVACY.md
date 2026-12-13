@@ -1,6 +1,6 @@
 # Privacy Policy — AI Chat Exporter
 
-**Last updated: October 2026**
+**Last updated: December 2026**
 
 ## Overview
 
@@ -23,15 +23,10 @@ The extension accesses the following data solely to perform exports:
 
 Extension export data and preferences are stored locally using the `chrome.storage` API:
 
-- `chrome.storage.local`: Export settings, recent export records, scheduled-export status, the most recent manual export queue (conversation IDs/titles/URLs, a settings snapshot, progress, and browser resource IDs), temporary conversation snapshots, and optional recovery drafts. The manual queue is replaced by the next queue; its transcript bodies are not stored in the queue record. Existing temporary export snapshots and new page-preview snapshots expire after one hour; cleanup may occur later if the browser is closed or storage operations fail. The new page-preview cache allows at most 1 MiB per entry, 2 MiB overall, and 20 entries. Older automatic DOM fallback caching still exists independently; turning off optional recovery does not mean the extension stores no conversation content.
-- The optional ChatGPT recent-activity schedule stores conversation IDs, activity timestamps and pending download information locally to avoid repeating unchanged exports. It does not store chat text or raw responses in these records. Clearing standard export history or deleting a file leaves the separate version records in place. Uninstalling removes browser-managed records.
-- Gemini credentials use `chrome.storage.session` when the content script can access it. This area is memory-backed and cleared when the browser session ends. If it is unavailable or inaccessible, Gemini falls back to `chrome.storage.local`, which is stored on disk. Credentials are never synced across devices.
+- `chrome.storage.local`: Export settings, recent export records (conversation IDs, titles and filenames, used to skip already-exported chats), scheduled-export status, and the most recent manual export queue (conversation IDs, titles and URLs, a settings snapshot, progress, and browser download IDs). The queue holds no transcript text and is replaced by the next queue. Status records never hold chat text or raw provider errors.
+- `chrome.storage.session`: the conversation you open in the preview page, and Gemini credentials when the content script can access this area. Session storage is memory-backed and cleared when the browser closes. If it is unavailable to the Gemini content script, Gemini credentials fall back to `chrome.storage.local`, which is stored on disk. Credentials are never synced across devices.
 
-## Page snapshots and optional local recovery
-
-A manual Gemini page snapshot reads only conversation content loaded and readable in the page DOM at capture time. It does not establish that the provider's complete history was captured. Copy, Markdown, and PDF exports use the fixed capture and current privacy options; an existing preview cannot silently change its options. Recapture before reopening a preview with different options. A temporary preview is stored locally for at most one hour, subject to the cache limits above. A safe-share copy applies heuristic redaction, **not** a guarantee that all sensitive information is removed; review it before sharing.
-
-Local recovery is **off by default**. When you enable it for a conversation, the extension stores an initial checkpoint and later observed page-content changes locally. By default drafts are limited to 1 MiB each, 4 MiB total, and 20 drafts, retained for seven days after their last save. The recovery page lets you choose 7, 30, or 90 days, or keep drafts until you delete them. Expanded local storage is a separate explicit opt-in: with the browser's `unlimitedStorage` permission it removes the application byte limits, not the 20-draft limit or physical disk/browser constraints. Chrome and Edge request this optional permission when you enable expanded storage; Firefox declares it at installation because Firefox does not support requesting it optionally, but the application still uses default limits until you opt in. Returning to default limits or losing permission does not delete existing drafts. Storage pressure pauses new saves rather than evicting unexpired drafts. Saving can fail at storage limits; the previous successful checkpoint is retained, not an unlimited revision history. Protection does not restart automatically after a browser restart (a worker wake is not a browser restart). Stopping protection retains the draft until deletion or expiry; deleting a draft, or clearing all drafts, also stops protection for affected drafts and rejects late writes. These drafts remain in browser-managed local storage, not synced or uploaded to extension-operated servers. Delete them on the recovery page or uninstall the extension. Downloaded copies must be deleted separately.
+Updating from version 1.7 or earlier removes the temporary preview cache, page snapshots and local recovery drafts that those versions stored.
 
 ## Remote Content During Preview and PDF Export
 
@@ -81,8 +76,8 @@ GitHub's privacy policy; it does not prefill your private feedback.
 
 ## Data Deletion
 
-Uninstall the extension to remove its browser-managed settings, cached snapshots,
-credentials, and export records. Changing settings or clearing export history does
+Uninstall the extension to remove its browser-managed settings, credentials and
+export records. Changing settings or clearing export history does
 not delete all extension data. Files you have already downloaded remain on your
 computer; delete those files separately if you no longer want them.
 
@@ -90,11 +85,10 @@ computer; delete those files separately if you no longer want them.
 
 | Permission | Purpose |
 |------------|---------|
-| `storage` | Store export preferences, temporary previews, export progress, and optional local recovery drafts |
-| `unlimitedStorage` | Expanded local recovery storage: optional on Chrome/Edge, declared at installation on Firefox; application opt-in is required on every browser |
+| `storage` | Store export preferences, export records and progress, and the conversation opened in preview |
 | `activeTab` | Access the current tab when you click export |
 | `downloads` | Save exported files to your computer |
-| `alarms` | Check enabled export schedules and clean up temporary snapshots |
+| `alarms` | Check enabled export schedules and resume a paused background export |
 
 ## Contact
 

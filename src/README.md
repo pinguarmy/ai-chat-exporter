@@ -7,7 +7,7 @@ two rules that matter most. Each layer could later become its own package.
 | --- | --- | --- |
 | `core/` | Pure, platform-independent logic: `Conversation` model and types, integrity/verification, references, selection/scope, filename, Markdown/HTML/PDF-blob/archive/share-redaction exporters, i18n, pure job/run state | `core/` only. No `chrome.*` (error). DOM is allowed only where inherent to rendering (HTML/PDF). |
 | `providers/` | Provider-specific and parser-shared code: parser runtime, parser fallback, provider APIs (Grok, Gemini, ...), message normalizers, provider errors and reads | `core/`, `platform/`. Never `components/`, `hooks/`, `background/` (error). |
-| `platform/` | Browser-extension adapters that touch `chrome.*`: settings store, downloads, export history, recovery drafts, snapshot cache, workspace session, the typed background message contract and `sendBackgroundMessage`, support/uninstall URL | `core/`, `providers/` types where needed. |
+| `platform/` | Browser-extension adapters that touch `chrome.*`: settings store, downloads, export history, preview hand-off, the typed background message contract and `sendBackgroundMessage`, support/uninstall URL | `core/`, `providers/` types where needed. |
 | `hooks/` | React hooks shared by pages (`use-*.ts`) | `core/`, `platform/`. |
 | `components/`, `popup.tsx`, `options.tsx`, `tabs/` | UI (page components, mounted by `entrypoints/*/main.tsx`) | anything below |
 | `background/`, `contents/` | Service worker modules and content-script parsers, started from `entrypoints/` | anything below |
@@ -34,8 +34,8 @@ not run extension code at module level: the background wires itself in `defineBa
 background worker must register event listeners synchronously inside that function.
 
 Pages are `entrypoints/<name>/index.html` + `main.tsx`, which calls `mountPage(Component)`; the
-mount element is `#root`. `preview`, `recovery` and `export-workspace` are published as
-`tabs/<name>.html` by a hook in `wxt.config.ts`, so code and tests keep opening those URLs.
+mount element is `#root`. `preview` keeps its historical `tabs/preview.html` URL through a hook
+in `wxt.config.ts`.
 The manifest comes from `wxt.config.ts` and the `manifest` field of `package.json`.
 
 ## i18n loading
@@ -53,7 +53,7 @@ bundles such as the background worker.
 
 - UI pages `await loadLocale(settings.locale)` where they load settings, before
   first render. Code that builds exported documents (`platform/export-download`,
-  `platform/snapshot-download`, scheduled exports in the background worker)
+  scheduled exports in the background worker)
   awaits `loadLocale(options.locale)` first. A missing chunk leaves English in
   effect; `loadLocale` never rejects.
 - Content scripts render no UI and must never import `core/i18n` (directly or
