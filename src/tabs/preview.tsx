@@ -1,16 +1,10 @@
-import { ExportDiagnostics } from '../components/ExportDiagnostics'
-import { ExportCoverage } from '../components/ExportCoverage'
-import { requestSettingsPatch } from '../platform/settings-store'
-import { transcriptMetadata } from '../core/transcript-metadata'
 /**
- * Preview Page Component
- * Polished document preview with rendered chat bubbles and raw markdown view
+ * Preview page: rendered chat bubbles or raw Markdown, with message selection.
  */
-
 import { useState, useEffect, useMemo, useRef } from 'react'
 import '../styles/popup.css'
 import '../styles/print.css'
-import type { Conversation, ChatMessage, ExtensionSettings, SettingsStorage } from '../core/types'
+import type { Conversation, ChatMessage, ExtensionSettings } from '../core/types'
 import { DEFAULT_SETTINGS, mergeExtensionSettings } from '../core/types'
 import { conversationToMarkdown } from '../core/export-markdown'
 import {
@@ -32,15 +26,10 @@ import { useFullPageScroll } from '../hooks/use-full-page-scroll'
 import { useThemeSync } from '../hooks/use-theme-sync'
 import { useLocaleSync } from '../hooks/use-locale-sync'
 import { DownloadIcon, SunIcon, MoonIcon } from '../components/icons'
-import type { PageSnapshot } from '../core/types'
-import {
-  isPageSnapshot,
-  prepareSnapshotForOutput,
-  buildSnapshotExportOptions
-} from '../core/page-snapshot'
-import { snapshotNotice } from '../core/snapshot-notice'
-import { loadPageSnapshotPreview, deletePageSnapshotPreview } from '../platform/page-snapshot-cache'
-import { downloadPageSnapshot } from '../platform/snapshot-download'
+import { ExportDiagnostics } from '../components/ExportDiagnostics'
+import { ExportCoverage } from '../components/ExportCoverage'
+import { requestSettingsPatch } from '../platform/settings-store'
+import { transcriptMetadata } from '../core/transcript-metadata'
 import { prepareShareCopy } from '../core/share-copy'
 import { redactShareText } from '../core/share-redaction'
 import { selectConversationMessages, type MessageSelectionMode } from '../core/message-selection'
@@ -60,7 +49,6 @@ function MessageBubble({
   includeUploadedFiles,
   showMessageTimestamps,
   referenceExportMode,
-  snapshotOnly = false,
   locale
 }: {
   msg: ChatMessage
@@ -72,7 +60,6 @@ function MessageBubble({
   includeUploadedFiles?: boolean
   showMessageTimestamps: boolean
   referenceExportMode: ExtensionSettings['referenceExportMode']
-  snapshotOnly?: boolean
   locale: Locale
 }) {
   const isUser = msg.role === 'user'
@@ -148,15 +135,6 @@ function MessageBubble({
           </pre>
         ))}
 
-      {snapshotOnly &&
-        msg.attachments
-          ?.filter(att => att.type === 'image' && !(att.uploaded && includeUploadedFiles === false))
-          .map((att, i) => (
-            <p className="attachments" key={`snapshot-label-${i}`}>
-              {att.name || t('Image', locale)} ·{' '}
-              {t('External image content may be unavailable.', locale)}
-            </p>
-          ))}
       {prepared.imageAttachments
         .filter(att => !!att.url)
         .map((att, i) => (
@@ -195,7 +173,6 @@ export default function Preview() {
   useFullPageScroll()
 
   const [conversation, setConversation] = useState<Conversation | null>(null)
-  const [snapshot, setSnapshot] = useState<PageSnapshot | null>(null)
   const [downloading, setDownloading] = useState(false)
   const downloadController = useRef<AbortController | null>(null)
   const [mode, setMode] = useState<PreviewMode>('rendered')
@@ -216,25 +193,6 @@ export default function Preview() {
 
   const T = (key: MessageKey) => t(key, locale)
 
-  // prepareSnapshotForOutput can reject an empty filtered result. Rendering
-  // must not throw: keep the raw capture in state (it can be reconfigured
-  // externally), surface the output error, and disable copy/download.
-  const preparedResult = useMemo(() => {
-    if (!snapshot) return { prepared: null as PageSnapshot | null, error: null as string | null }
-    try {
-      return { prepared: prepareSnapshotForOutput(snapshot, settings), error: null }
-    } catch (err) {
-      return {
-        prepared: null,
-        error:
-          err instanceof Error
-            ? tDynamic(err.message, locale)
-            : t('Snapshot output could not be prepared under the current settings.', locale)
-      }
-    }
-  }, [snapshot, settings, locale])
-  const prepared = preparedResult.prepared
-  const outputError = snapshot ? preparedResult.error : null
   const sharePrepared = useMemo(
     () =>
       conversation && settings.safeShare
@@ -242,15 +200,13 @@ export default function Preview() {
         : conversation,
     [conversation, settings.safeShare, settings.referenceExportMode]
   )
-  const source = snapshot ? prepared?.conversation || null : sharePrepared
+  const source = sharePrepared
   const displayed = useMemo(
     () => (source ? selectConversationMessages(source, scope, selectedIndexes) : null),
     [source, scope, selectedIndexes]
   )
   const partial = !!displayed?.selection
-  const coverageOptions = snapshot
-    ? buildSnapshotExportOptions('markdown', settings, snapshot.capturedAt)
-    : buildExportOptions('markdown', settings)
+  const coverageOptions = buildExportOptions('markdown', settings)
   if (partial) {
     coverageOptions.archiveBundle = false
     coverageOptions.includeRawPayload = false
@@ -260,18 +216,9 @@ export default function Preview() {
     setSelectedIndexes(indexes =>
       indexes.includes(index) ? indexes.filter(item => item !== index) : [...indexes, index]
     )
-  const pdfRequested = useMemo(() => {
-    const params = new URLSearchParams(window.location.search)
-    return params.get('format') === 'pdf' && !!params.get('snapshot')
-  }, [])
   const artifactHtml =
     displayed && settings.exportArtifacts
-      ? generateArtifactsHtml(
-          displayed,
-          snapshot
-            ? buildSnapshotExportOptions('markdown', settings, snapshot.capturedAt)
-            : buildExportOptions('markdown', settings)
-        )
+      ? generateArtifactsHtml(displayed, buildExportOptions('markdown', settings))
       : ''
 
   useEffect(() => {
@@ -279,27 +226,6 @@ export default function Preview() {
     const load = async () => {
       try {
         const params = new URLSearchParams(window.location.search)
-        const captureId = params.get('snapshot')
-        if (captureId !== null) {
-          if (!captureId) throw new Error('Page snapshot is unavailable for preview')
-          const cached = await loadPageSnapshotPreview(captureId)
-          if (
-            !cached ||
-            !isPageSnapshot(cached.snapshot) ||
-            cached.snapshot.captureId !== captureId
-          )
-            throw new Error('Page snapshot is unavailable for preview')
-          const stored = await chrome.storage.local.get<SettingsStorage>('settings')
-          if (!active) return
-          const next = mergeExtensionSettings({ ...stored.settings, ...cached.settings })
-          await loadLocale(next.locale)
-          if (!active) return
-          setSettings(next)
-          setTheme(next.theme)
-          setLocale(next.locale)
-          setSnapshot(cached.snapshot)
-          return
-        }
         const id = params.get('id')
         if (!id) throw new Error('No conversation to preview')
         const result = await chrome.storage.local.get<Record<string, unknown>>([
@@ -339,15 +265,10 @@ export default function Preview() {
   useEffect(() => {
     if (displayed)
       setMarkdownContent(
-        conversationToMarkdown(
-          displayed,
-          snapshot
-            ? buildSnapshotExportOptions('markdown', settings, snapshot.capturedAt)
-            : buildExportOptions('markdown', settings)
-        )
+        conversationToMarkdown(displayed, buildExportOptions('markdown', settings))
       )
     else setMarkdownContent('')
-  }, [displayed, snapshot, settings])
+  }, [displayed, settings])
 
   /**
    * Toggle theme and persist it like popup/options do
@@ -369,12 +290,11 @@ export default function Preview() {
    */
   const copyToClipboard = async () => {
     setSavedFilename(null)
-    if (outputError || !displayed || (!snapshot && !isConversationExportable(conversation))) {
+    if (!displayed || !isConversationExportable(conversation)) {
       setFeedback(
-        outputError ||
-          (conversation
-            ? conversationIntegrityError(analyzeConversationIntegrity(conversation))
-            : T('Conversation is unavailable'))
+        conversation
+          ? conversationIntegrityError(analyzeConversationIntegrity(conversation))
+          : T('Conversation is unavailable')
       )
       return
     }
@@ -382,9 +302,7 @@ export default function Preview() {
     // markdown panel content can lag behind a settings change.
     const freshMarkdown = conversationToMarkdown(
       displayed,
-      snapshot
-        ? buildSnapshotExportOptions('markdown', settings, snapshot.capturedAt)
-        : buildExportOptions('markdown', settings)
+      buildExportOptions('markdown', settings)
     )
     try {
       await navigator.clipboard.writeText(freshMarkdown)
@@ -420,12 +338,11 @@ export default function Preview() {
    */
   const downloadContent = async (format: 'markdown' | 'pdf' = 'markdown') => {
     if (downloading) return
-    if (outputError || !displayed || (!snapshot && !isConversationExportable(conversation))) {
+    if (!displayed || !isConversationExportable(conversation)) {
       setFeedback(
-        outputError ||
-          (conversation
-            ? conversationIntegrityError(analyzeConversationIntegrity(conversation))
-            : T('Conversation is unavailable'))
+        conversation
+          ? conversationIntegrityError(analyzeConversationIntegrity(conversation))
+          : T('Conversation is unavailable')
       )
       return
     }
@@ -434,31 +351,21 @@ export default function Preview() {
     setDownloading(true)
     setFeedback(null)
     setSavedFilename(null)
-    let filename: string
     try {
-      if (snapshot)
-        filename = await downloadPageSnapshot(snapshot, format, settings, {
-          signal: controller.signal,
-          ...(partial
-            ? { selection: { mode: scope as 'selected' | 'last-answer', selectedIndexes } }
-            : {})
-        })
-      else {
-        const options = buildExportOptions(format, settings)
-        if (partial) {
-          options.archiveBundle = false
-          options.includeRawPayload = false
-        }
-        const markdown = conversationToMarkdown(displayed, options)
-        // A share preview has redacted identities. Full downloads still use
-        // the authoritative source so successful archive history keeps its ID.
-        filename = await exportConversationFile(
-          partial ? displayed : conversation!,
-          options,
-          settings,
-          { markdown, signal: controller.signal }
-        )
+      const options = buildExportOptions(format, settings)
+      if (partial) {
+        options.archiveBundle = false
+        options.includeRawPayload = false
       }
+      const markdown = conversationToMarkdown(displayed, options)
+      // A share preview has redacted identities. Full downloads still use
+      // the authoritative source so successful archive history keeps its ID.
+      const filename = await exportConversationFile(
+        partial ? displayed : conversation!,
+        options,
+        settings,
+        { markdown, signal: controller.signal }
+      )
       setSavedFilename(filename)
       setFeedback(null)
     } catch (err) {
@@ -472,18 +379,6 @@ export default function Preview() {
     } finally {
       downloadController.current = null
       setDownloading(false)
-    }
-  }
-
-  const deleteSnapshot = async () => {
-    if (!snapshot || downloading) return
-    try {
-      await deletePageSnapshotPreview(snapshot.captureId)
-      setSnapshot(null)
-      setMarkdownContent('')
-      setError(T('Page snapshot is unavailable for preview'))
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Could not delete temporary snapshot')
     }
   }
 
@@ -525,41 +420,32 @@ export default function Preview() {
   const platformName = source ? platformDisplayName(source.platform) : T('Unknown')
   // Apply the share redaction to custom labels in preview as in exports.
   const assistantLabelRaw = source
-    ? getAssistantDisplayName(
-        source,
-        snapshot
-          ? buildSnapshotExportOptions('markdown', settings, snapshot.capturedAt)
-          : buildExportOptions('markdown', settings)
-      )
+    ? getAssistantDisplayName(source, buildExportOptions('markdown', settings))
     : platformName
   const assistantLabel = settings.safeShare
     ? redactShareText(assistantLabelRaw).text
     : assistantLabelRaw
 
-  const createdDate = snapshot
-    ? new Date(snapshot.capturedAt).toISOString()
-    : conversation
-      ? transcriptMetadata(conversation).provider_created_at || T('Date unavailable')
-      : T('Date unavailable')
+  const createdDate =
+    (conversation && transcriptMetadata(conversation).provider_created_at) || T('Date unavailable')
 
   return (
     <div className={`preview-container pdf-style-${settings.pdfStyle || 'minimal'}`}>
-      {!snapshot && conversation && (
+      {conversation && (
         <ExportDiagnostics conversation={conversation} T={key => tDynamic(key, locale)} />
       )}
       {/* Header with title, metadata, and action buttons */}
       <div className="preview-header">
         <div className="preview-header-title">
           <h1>{source?.title || T('Preview')}</h1>
-          {(snapshot ||
-            shouldShowHeaderMetadata({ includeMetadata: settings.includeMetadata })) && (
+          {shouldShowHeaderMetadata({ includeMetadata: settings.includeMetadata }) && (
             <div className="preview-header-meta">
               <span>{createdDate}</span>
               <span>&bull;</span>
               <span className="preview-header-platform">{platformName}</span>
               <span>&bull;</span>
               <span>{t('{0} messages', locale, displayed?.messages.length || 0)}</span>
-              {!snapshot && isTranscriptVerified(conversation) === true && (
+              {isTranscriptVerified(conversation) === true && (
                 <>
                   <span>&bull;</span>
                   <span>{T('Verified source')}</span>
@@ -580,24 +466,21 @@ export default function Preview() {
           <button
             className="btn btn-outline btn-header"
             onClick={copyToClipboard}
-            disabled={downloading || !!outputError || noSelection}
+            disabled={downloading || noSelection}
           >
             {T('Copy Markdown')}
           </button>
           <button
-            className={`btn ${snapshot && pdfRequested ? 'btn-outline' : 'btn-primary'} btn-header`}
+            className="btn btn-primary btn-header"
             onClick={() => void downloadContent('markdown')}
-            disabled={downloading || !!outputError || noSelection}
+            disabled={downloading || noSelection}
           >
             <DownloadIcon />{' '}
-            {T(
-              !snapshot && !partial && settings.archiveBundle ? 'Download ZIP' : 'Download Markdown'
-            )}
+            {T(!partial && settings.archiveBundle ? 'Download ZIP' : 'Download Markdown')}
           </button>
           <button
-            className={`btn ${snapshot && pdfRequested ? 'btn-primary' : 'btn-outline'} btn-header`}
-            autoFocus={pdfRequested}
-            disabled={downloading || !!outputError || noSelection}
+            className="btn btn-outline btn-header"
+            disabled={downloading || noSelection}
             onClick={() => void downloadContent('pdf')}
           >
             {T('Download PDF')}
@@ -609,17 +492,6 @@ export default function Preview() {
             >
               {T('Cancel download')}
             </button>
-          )}
-          {snapshot && (
-            <>
-              <button
-                className="btn btn-outline btn-header"
-                disabled={downloading}
-                onClick={() => void deleteSnapshot()}
-              >
-                {T('Delete temporary snapshot')}
-              </button>
-            </>
           )}
         </div>
       </div>
@@ -673,27 +545,6 @@ export default function Preview() {
 
       {/* Content area */}
       <div className="preview-body">
-        {snapshot && (
-          <div className="message preview-snapshot-notice" role="note">
-            {/* The prepared snapshot carries the safe-share redaction count;
-                the raw capture notice must not be used for share previews. */}
-            {snapshotNotice(prepared ?? snapshot, locale)}
-            {` ${T('Keep this page open for PDF or Save As exports. Use the full workspace for long runs.')}`}
-          </div>
-        )}
-        {snapshot && pdfRequested && !outputError && (
-          <div className="message preview-pdf-prompt" role="status">
-            {T(
-              'PDF export does not start automatically. Choose Download PDF below when you are ready.'
-            )}
-          </div>
-        )}
-        {outputError && (
-          <div className="message error preview-output-error" role="alert">
-            {outputError}
-            {` ${T('Copy and download are disabled. Adjust the output settings and reopen the preview to export this capture.')}`}
-          </div>
-        )}
         {integrityWarning && (
           <div className="message error preview-integrity-warning" role="alert">
             {integrityWarning}
@@ -707,8 +558,7 @@ export default function Preview() {
             {T(
               'Partial export: only the selected messages are included. This is not a complete archive.'
             )}
-            {!snapshot &&
-              settings.archiveBundle &&
+            {settings.archiveBundle &&
               ` ${T('Archive bundles are unavailable for partial exports; download uses Markdown.')}`}
           </div>
         )}
@@ -743,7 +593,6 @@ export default function Preview() {
                     includeMetadata={settings.includeMetadata}
                     includeCodeBlocks={settings.includeCodeBlocks}
                     includeImages={settings.includeImages}
-                    snapshotOnly={!!snapshot}
                     includeUploadedFiles={settings.includeUploadedFiles}
                     showMessageTimestamps={settings.showMessageTimestamps}
                     referenceExportMode={settings.referenceExportMode}

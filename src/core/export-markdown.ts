@@ -26,7 +26,6 @@ import {
 } from './inline-media'
 import { isTranscriptVerified } from './conversation-integrity'
 import { t, type Locale } from './i18n'
-import { snapshotNotice } from './snapshot-notice'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
 import { redactShareText } from './share-redaction'
@@ -48,7 +47,7 @@ const platformLabels: Record<string, string> = {
  */
 export function conversationToMarkdown(conversation: Conversation, options: ExportOptions): string {
   if (options.safeShare) {
-    if (!options.archiveBundle && !conversation.snapshot)
+    if (!options.archiveBundle)
       conversation = prepareShareCopy(conversation, options.referenceExportMode)
     if (options.assistantDisplayName)
       options = {
@@ -75,11 +74,6 @@ export function conversationToMarkdown(conversation: Conversation, options: Expo
         options.providerUpdatedAt
       )
     )
-    lines.push('')
-  }
-
-  if (conversation.snapshot) {
-    lines.push(`> ${snapshotNotice(conversation.snapshot, locale)}`)
     lines.push('')
   }
 
@@ -360,19 +354,12 @@ function formatMessage(
       })
     }
 
-    if (options.includeImages !== false && !conversation.snapshot) {
+    if (options.includeImages !== false) {
       for (const image of attachments.filter(a => a.type === 'image' && !a.url)) {
         lines.push(
           `- ${escapeMarkdownLinkText(image.name || t('Image attachment', options.locale ?? 'en'))} (${t('Image unavailable', options.locale ?? 'en')})`
         )
       }
-    }
-    // Snapshot-only readable label survives disabled image rendering and PDF image failures.
-    if (conversation.snapshot && attachments.some(a => a.type === 'image')) {
-      for (const image of attachments.filter(a => a.type === 'image'))
-        lines.push(
-          `- ${escapeMarkdownLinkText(image.name || t('Image attachment', options.locale ?? 'en'))} (${options.includeImages === false || !image.url ? t('image omitted', options.locale ?? 'en') : t('external image content is not embedded', options.locale ?? 'en')})`
-        )
     }
     const otherAttachments = attachments.filter(a => a.type !== 'image')
     if (otherAttachments.length > 0) {

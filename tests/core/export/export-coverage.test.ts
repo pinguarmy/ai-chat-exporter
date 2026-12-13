@@ -60,26 +60,6 @@ describe('export coverage', () => {
     expect(conversationToMarkdown(withCode, disabled)).toContain('DOCUMENT_BODY_STAYS')
     expect(conversationToHtml(withCode, disabled)).toContain('DOCUMENT_BODY_STAYS')
   })
-  it('counts image labels retained by a snapshot even with image rendering disabled', () => {
-    const snapshot = {
-      ...conversation,
-      snapshot: {
-        kind: 'page-snapshot' as const,
-        captureId: 'coverage-snapshot',
-        capturedAt: 1,
-        scope: 'observed-dom' as const,
-        generationState: 'idle' as const
-      }
-    }
-    const disabled = { ...options, includeImages: false }
-    expect(conversationToMarkdown(snapshot, disabled)).toContain('No bytes (image omitted)')
-    expect(conversationToHtml(snapshot, disabled)).toContain('No bytes (image omitted)')
-    expect(exportCoverage(snapshot, disabled)).toMatchObject({
-      attachmentLabels: 2,
-      unavailableImages: 1,
-      scope: 'page'
-    })
-  })
   it('does not report ZIP tool records for a PDF merely because an old bundle preference is true', () => {
     const withEvent: Conversation = {
       ...conversation,

@@ -10,13 +10,9 @@
  * - A background manual job lists its failed items (title + category) and
  *   "Retry failed" starts a job with only those ids, while "Resume remaining"
  *   keeps its resume semantics; a cancelled job is labelled as cancelled.
- * - PageSnapshotPanel recapture failures keep the previous snapshot visible
- *   and name both the failure and the kept capture's time; navigation
- *   invalidation during a recapture is shown the same way.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { buildPageSnapshot } from '../../../src/core/page-snapshot'
 import { EXPORT_CANCELLED_MESSAGE } from '../../../src/core/export-cancel'
 import { MANUAL_JOB_KEY, type ManualExportJob } from '../../../src/platform/manual-export-job'
 import {
@@ -45,13 +41,8 @@ vi.mock('../../../src/core/conversation-integrity', () => ({
 }))
 
 import Popup from '../../../src/popup'
-import { PageSnapshotPanel } from '../../../src/components/PageSnapshotPanel'
 import { exportConversationFile } from '../../../src/platform/export-download'
-import {
-  createWorkspaceSession,
-  resetWorkspaceSessionAreaForTests
-} from '../../../src/platform/workspace-session'
-import { must, storageGetMock } from '../../helpers/chrome-mock'
+import { storageGetMock } from '../../helpers/chrome-mock'
 
 const exportMock = vi.mocked(exportConversationFile)
 
@@ -67,7 +58,6 @@ const conversation = {
     { id: 'a', role: 'assistant', content: 'Synthetic answer' }
   ]
 } as unknown as Conversation
-const snapshot = buildPageSnapshot(conversation, 'idle', 1_700_000_000_000, 'capture-fixed-id')
 
 function makeJob(overrides: Partial<ManualExportJob> = {}): ManualExportJob {
   return {
@@ -130,16 +120,6 @@ let tabsCreate: ReturnType<typeof vi.fn>
 let runtimeSendMessage: Mock<(message: { type: string }) => Promise<unknown>>
 let showDefaultFolder: ReturnType<typeof vi.fn>
 
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => {
-    resolve = done
-  })
-  return { promise, resolve }
-}
-function captureResponse(requestId: string) {
-  return { data: snapshot, meta: { requestId } }
-}
 function emitUpdated(tabId: number, changeInfo: Record<string, unknown>) {
   for (const listener of [...updatedListeners]) listener(tabId, changeInfo, { id: tabId })
 }
@@ -156,8 +136,6 @@ beforeEach(() => {
   showDefaultFolder = vi.fn()
   tabSendMessage = vi.fn(async (_id: number, message: TabMessage) => {
     if (message.type === 'PARSE_CONVERSATION') return { data: conversation }
-    if (message.type === 'CAPTURE_PAGE_SNAPSHOT')
-      return captureResponse(must(message.data, 'capture request data').requestId)
     if (message.type === 'FETCH_ALL_CONVERSATIONS')
       return { data: historyItems, meta: { source: 'api', complete: true } }
     throw new Error(`Unexpected tab message: ${message.type}`)
@@ -201,7 +179,6 @@ beforeEach(() => {
       onChanged: { addListener: vi.fn(), removeListener: vi.fn() }
     }
   })
-  resetWorkspaceSessionAreaForTests()
 })
 
 afterEach(() => {
@@ -434,141 +411,5 @@ describe('bulk background export outcome reset', () => {
     // must not stay visible next to the new job's status.
     await screen.findByText(/Background export/)
     await waitFor(() => expect(screen.queryByText('Synthetic provider outage')).toBeNull())
-  })
-})
-
-describe('popup workspace handoff restore', () => {
-  it('restores mode, format, selection and session options even when detection resolves late', async () => {
-    // The provider read is slow: the restore applies first, and the late
-    // detection must not wipe the restored selection.
-    const baseTabSend = tabSendMessage.getMockImplementation()!
-    let releaseDetection!: () => void
-    const detectionGate = new Promise<void>(resolve => {
-      releaseDetection = resolve
-    })
-    let detectionResolved = false
-    tabSendMessage.mockImplementation(async (id: number, message: TabMessage) => {
-      if (message.type !== 'PARSE_CONVERSATION') return baseTabSend(id, message)
-      await detectionGate
-      const result = await baseTabSend(id, message)
-      detectionResolved = true
-      return result
-    })
-
-    const handoffId = await createWorkspaceSession({
-      sourceTabId: TAB_ID,
-      tabMode: 'bulk',
-      format: 'pdf',
-      selectedIds: ['a', 'b'],
-      searchQuery: '',
-      bulkFromDate: '',
-      bulkToDate: '',
-      bulkSelectionLimit: '100',
-      settingsPatch: {
-        skipAlreadyExported: false,
-        // Content-shaped sentinels must never cross the hand-off.
-        conversationContent: 'PRIVATE CHAT TEXT'
-      } as never
-    })
-    window.history.pushState({}, '', `/popup.html?sourceTab=${TAB_ID}&ws=${handoffId}`)
-
-    render(<Popup />)
-
-    // Bulk mode, PDF format, and the restored selection survive detection.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Bulk Export' }).getAttribute('aria-pressed')).toBe(
-        'true'
-      )
-    )
-    await screen.findByText('Selected 2 · Will export 2 · Skip 0')
-    // Let the delayed provider read resolve; the late detection must not wipe
-    // the restored selection.
-    await act(async () => {
-      releaseDetection()
-      await detectionGate
-    })
-    await waitFor(() => expect(detectionResolved).toBe(true))
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 0))
-    })
-    expect(screen.getByText('Selected 2 · Will export 2 · Skip 0')).toBeTruthy()
-    // The restored session option is what keeps the archived item 'a' out of
-    // the skip count (the duplicate index reports it as exported).
-    expect(
-      screen.getByText(
-        'Scope: 2 selected conversations · PDF document · saved to Browser default download folder'
-      )
-    ).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Reading PDF' }).getAttribute('aria-pressed')).toBe(
-      'true'
-    )
-    expect(screen.getByRole('button', { name: 'Export 2 Selected' })).toBeTruthy()
-    // Both restored ids matched the refreshed list: no reconcile notice, and
-    // no handoff error notice.
-    expect(screen.queryByText(/restored selection\(s\)/)).toBeNull()
-    expect(screen.queryByText(/workspace handoff/)).toBeNull()
-    expect(screen.queryByText(/PRIVATE CHAT TEXT/)).toBeNull()
-    // Single-use: the record was deleted on consume.
-    expect(sessionArea.map.has(`workspaceSession:${handoffId}`)).toBe(false)
-  })
-
-  it('shows an explicit notice for an already-used handoff', async () => {
-    window.history.pushState({}, '', `/popup.html?sourceTab=${TAB_ID}&ws=used-id`)
-    render(<Popup />)
-    await screen.findByText(
-      'The workspace handoff expired or was already used. Defaults were restored; please reselect conversations.'
-    )
-  })
-})
-
-describe('PageSnapshotPanel recapture failure', () => {
-  async function captureOnce() {
-    render(<PageSnapshotPanel sourceTabId={TAB_ID} locale="en" recoveryAvailable={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Capture page snapshot' }))
-    await screen.findByText(/Captured:/)
-  }
-
-  it('keeps the previous snapshot and names the failure plus the kept capture time', async () => {
-    await captureOnce()
-
-    tabSendMessage.mockImplementation(async (_id: number, message: TabMessage) => ({
-      error: 'Synthetic recapture failure',
-      meta: { requestId: must(message.data, 'recapture request data').requestId }
-    }))
-    fireEvent.click(screen.getByRole('button', { name: 'Recapture' }))
-
-    await screen.findByText('Recapture failed: Synthetic recapture failure')
-    expect(screen.getByText(/Showing the previous capture from/)).toBeTruthy()
-    // The old capture stays fully visible and usable.
-    expect(screen.getByText(/Captured:/)).toBeTruthy()
-    expect(screen.getByText('2 messages')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Save Markdown' })).toBeTruthy()
-
-    // A later successful recapture clears the failure.
-    tabSendMessage.mockImplementation(async (_id: number, message: TabMessage) =>
-      captureResponse(must(message.data, 'recapture request data').requestId)
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Recapture' }))
-    await waitFor(() => expect(screen.queryByText(/Recapture failed:/)).toBeNull())
-    expect(screen.getByText(/Captured:/)).toBeTruthy()
-  })
-
-  it('shows navigation invalidation the same way during a recapture', async () => {
-    await captureOnce()
-
-    const secondCapture = deferred<ReturnType<typeof captureResponse>>()
-    tabSendMessage.mockImplementation(() => secondCapture.promise)
-    fireEvent.click(screen.getByRole('button', { name: 'Recapture' }))
-    await waitFor(() => expect(tabSendMessage).toHaveBeenCalledTimes(2))
-
-    act(() => emitUpdated(TAB_ID, { status: 'loading' }))
-    await screen.findByText('Recapture failed: The page changed while capturing. Please retry.')
-    expect(screen.getByText(/Showing the previous capture from/)).toBeTruthy()
-    expect(screen.getByText(/Captured:/)).toBeTruthy()
-
-    // The late response is dropped without touching the kept snapshot.
-    await act(async () => secondCapture.resolve(captureResponse('late')))
-    expect(screen.getByText(/Captured:/)).toBeTruthy()
-    expect(tabSendMessage).toHaveBeenCalledTimes(2)
   })
 })

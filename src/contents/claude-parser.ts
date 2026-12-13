@@ -25,7 +25,6 @@ import {
 import { buildDomMessageExtras } from '../providers/dom-message'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
-import { createDomSnapshotSupport } from '../providers/dom-snapshot'
 import { getApiMessageRecords, normalizeApiMessageRole } from '../providers/api-message-normalizer'
 import { extractClaudeDisplayArtifact, inferClaudeArtifactType } from '../providers/claude-artifact'
 import {
@@ -1018,25 +1017,16 @@ export class ClaudeParser implements ProviderParser {
 
 const parser = new ClaudeParser()
 
-// Observed-DOM snapshot: the labelled fallback offered when the provider
-// API cannot verify the transcript, so the user is never left with only an error.
-const domSnapshot = createDomSnapshotSupport(
-  parser,
-  `${CLAUDE_GENERIC_MESSAGE_SELECTOR}, ${CLAUDE_SEMANTIC_ROLE_SELECTOR}, ${CLAUDE_LEGACY_ROLE_SELECTOR}`
-)
-
 // Claude virtualizes long histories, so DOM detail is diagnostic/rendering data
 // only. The API transcript must pass structural verification before export.
 registerParserMessageHandler({
   platform: 'claude',
   parser,
-  getSnapshotContext: domSnapshot.getSnapshotContext,
-  capturePageSnapshot: domSnapshot.capturePageSnapshot,
   extractConversationId: url => url.match(/\/chat\/([a-f0-9-]+)/)?.[1] ?? null,
   requireApiDetailForCurrentExport: true,
   preferApiDetailWhenComplete: true,
   apiDetailUnavailableError:
-    'Claude did not return a verifiably complete conversation. Export was stopped instead of saving a potentially truncated DOM snapshot. Reload Claude and try again.',
+    'Claude did not return a verifiably complete conversation. Export was stopped instead of saving a potentially truncated page. Reload Claude and try again.',
   logApiError: error => log.error(`API fetch error (${errorName(error)})`),
   logParseError: error => log.error(`parseCurrentConversation error (${errorName(error)})`)
 })

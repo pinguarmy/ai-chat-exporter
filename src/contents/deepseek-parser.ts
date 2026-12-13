@@ -28,7 +28,6 @@ import {
 import { detectRoleFromClassName, detectRoleFromIndicators } from '../providers/dom-roles'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
-import { createDomSnapshotSupport } from '../providers/dom-snapshot'
 import {
   extractApiMessageText,
   getApiMessageRecords,
@@ -793,19 +792,10 @@ export class DeepSeekParser implements ProviderParser {
 // Create parser instance
 const parser = new DeepSeekParser()
 
-// Observed-DOM snapshot: the labelled fallback offered when the provider
-// API cannot verify the transcript, so the user is never left with only an error.
-const domSnapshot = createDomSnapshotSupport(
-  parser,
-  '[data-message-author-role], [class*="ds-message"], [class*="message-user"], [class*="message-assistant"]'
-)
-
 // Register the shared popup-message handler (see src/providers/parser-runtime.ts)
 registerParserMessageHandler({
   platform: 'deepseek',
   parser,
-  getSnapshotContext: domSnapshot.getSnapshotContext,
-  capturePageSnapshot: domSnapshot.capturePageSnapshot,
   extractConversationId: url =>
     (url.match(/\/a\/chat\/s\/([A-Za-z0-9_-]+)/) || url.match(/\/chat\/([A-Za-z0-9_-]+)/))?.[1] ??
     null

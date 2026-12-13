@@ -17,14 +17,7 @@ import pkg from './package.json'
 
 const CATALOG_DIR = path.resolve(__dirname, 'src/core/i18n/generated')
 
-const {
-  browser_specific_settings: browserSpecificSettings,
-  optional_permissions,
-  ...shared
-} = pkg.manifest
-
-/** Extension pages that must keep their historical `tabs/<name>.html` URLs. */
-const TAB_PAGES = new Set(['export-workspace', 'preview', 'recovery'])
+const { browser_specific_settings: browserSpecificSettings, ...shared } = pkg.manifest
 
 export default defineConfig({
   srcDir: 'src',
@@ -41,11 +34,6 @@ export default defineConfig({
       description: pkg.description,
       author: pkg.author,
       ...shared,
-      // Firefox does not support unlimitedStorage as an optional permission, so it
-      // is declared at install time there. The application still requires explicit
-      // opt-in to expanded recovery storage and keeps its default limits until then.
-      permissions: firefox ? [...shared.permissions, 'unlimitedStorage'] : shared.permissions,
-      optional_permissions: firefox ? [] : optional_permissions,
       // Chrome/Edge store manifests have never carried Gecko settings.
       ...(firefox && {
         browser_specific_settings: {
@@ -70,14 +58,10 @@ export default defineConfig({
     'build:manifestGenerated': (_wxt, manifest) => {
       if (manifest.action) delete manifest.action.default_title
     },
-    // The three full-page tools are published under tabs/ (tabs/preview.html,
-    // tabs/recovery.html, tabs/export-workspace.html). Code and smoke tests open
-    // those URLs, so they are part of the extension's runtime contract.
+    // The preview page keeps its historical tabs/preview.html URL.
     'entrypoints:found': (_wxt, infos) => {
       for (const info of infos) {
-        if (info.type === 'unlisted-page' && TAB_PAGES.has(info.name)) {
-          info.name = `tabs/${info.name}`
-        }
+        if (info.type === 'unlisted-page' && info.name === 'preview') info.name = 'tabs/preview'
       }
     }
   }

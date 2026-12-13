@@ -15,8 +15,8 @@ export const exportOptions = {
   '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
     '{0}에서 요청을 제한하고 있습니다. 나머지를 다시 시작하여 계속할 수 있습니다. 완료된 파일은 유지됩니다.',
   'Conversation ID': '대화 ID',
-  'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
-    'PDF 또는 다른 이름으로 저장 시 페이지를 열어 두세요. 긴 작업에는 전체 작업 페이지를 사용하세요.',
+  'Keep this popup open for PDF or Save As exports.':
+    'PDF 또는 다른 이름으로 저장 시 이 팝업을 열어 두세요.',
   'Open full export workspace': '전체 내보내기 작업 페이지 열기',
   'Resume remaining': '남은 항목 계속',
   Interrupted: '중단됨',

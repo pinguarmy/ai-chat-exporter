@@ -23,25 +23,8 @@ import {
   handleGetExportedConversationIds
 } from './export-history'
 import { handleStartManualExport, handleStopManualExport } from './manual-export'
-import {
-  handleClearRecoveryDrafts,
-  handleDeleteRecoveryDraft,
-  handleGetRecoveryDraft,
-  handleGetRecoveryStatus,
-  handleListRecoveryDrafts,
-  handlePauseRecoveryProtection,
-  handleStartRecoveryProtection,
-  handleStopRecoveryDraft,
-  handleStopRecoveryProtection,
-  handleWriteRecoveryCheckpoint
-} from './recovery'
 import { handleScheduledExportRun, handleScheduledExportStop } from './scheduled-export'
-import {
-  handleDeletePageSnapshotPreview,
-  handleGetPageSnapshotPreview,
-  handleStorePageSnapshotPreview,
-  handleStorePreviewSnapshot
-} from './snapshot-preview'
+import { handleStorePreviewSnapshot } from './snapshot-preview'
 
 export type BackgroundHandler<T extends BackgroundRequestType> = (
   request: BackgroundRequestOf<T>,
@@ -55,19 +38,6 @@ export const HANDLERS: BackgroundHandlerTable = {
   STOP_MANUAL_EXPORT: handleStopManualExport,
   PATCH_SETTINGS: async ({ data }) => ({ data: await persistSettingsPatch(data) }),
   STORE_PREVIEW_SNAPSHOT: handleStorePreviewSnapshot,
-  STORE_PAGE_SNAPSHOT_PREVIEW: handleStorePageSnapshotPreview,
-  GET_PAGE_SNAPSHOT_PREVIEW: handleGetPageSnapshotPreview,
-  DELETE_PAGE_SNAPSHOT_PREVIEW: handleDeletePageSnapshotPreview,
-  START_RECOVERY_PROTECTION: handleStartRecoveryProtection,
-  STOP_RECOVERY_PROTECTION: handleStopRecoveryProtection,
-  PAUSE_RECOVERY_PROTECTION: handlePauseRecoveryProtection,
-  GET_RECOVERY_STATUS: handleGetRecoveryStatus,
-  WRITE_RECOVERY_CHECKPOINT: handleWriteRecoveryCheckpoint,
-  LIST_RECOVERY_DRAFTS: handleListRecoveryDrafts,
-  GET_RECOVERY_DRAFT: handleGetRecoveryDraft,
-  DELETE_RECOVERY_DRAFT: handleDeleteRecoveryDraft,
-  CLEAR_RECOVERY_DRAFTS: handleClearRecoveryDrafts,
-  STOP_RECOVERY_DRAFT: handleStopRecoveryDraft,
   EXPORT_REQUEST: ({ data }) => handleExportRequest(data),
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: ({ data }) =>
     handleForegroundConversationDetailRequest(data),
@@ -111,14 +81,7 @@ export function onRuntimeMessage(
 ): boolean {
   handleMessage(message, sender)
     .then(response => sendResponse(response))
-    .catch(error => {
-      const snapshotOrRecovery = /SNAPSHOT|RECOVERY/.test(message?.type || '')
-      sendResponse({
-        error: snapshotOrRecovery
-          ? 'Local save operation failed. Existing saved content was retained; retry or save Markdown directly.'
-          : error.message
-      })
-    })
+    .catch(error => sendResponse({ error: error.message }))
 
   return true // Keep message channel open for async response
 }

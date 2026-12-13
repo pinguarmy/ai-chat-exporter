@@ -1,5 +1,5 @@
 /**
- * Popup footers: the always-visible support/recovery links and the Bulk
+ * Popup footers: the always-visible support link and the Bulk
  * Export action bar (format, scope summary and export button).
  */
 
@@ -10,21 +10,12 @@ import { t, type Locale } from '../../core/i18n'
 import type { ExportFormat, ExtensionSettings, OptionChangeHandler } from '../../core/types'
 import type { Translate } from './popup-utils'
 
-export function SupportFooter({ locale, T }: { locale: Locale; T: Translate }) {
+export function SupportFooter({ locale }: { locale: Locale }) {
   return (
     <div className="popup-footer support-footer">
       <a className="link-btn" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
         {supportLabel(locale)}
       </a>
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() =>
-          void chrome.tabs.create({ url: chrome.runtime.getURL('tabs/recovery.html') })
-        }
-      >
-        {T('Open recovery page')}
-      </button>
     </div>
   )
 }

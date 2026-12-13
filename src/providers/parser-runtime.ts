@@ -9,7 +9,7 @@
  * extractor, and — where its flow genuinely differs (e.g. Gemini) — branch
  * handler overrides.
  */
-import type { Conversation, ConversationListItem, PageSnapshot } from '../core/types'
+import type { Conversation, ConversationListItem } from '../core/types'
 import type { ProviderParser } from './provider-parser'
 import {
   analyzeConversationIntegrity,
@@ -35,11 +35,6 @@ import {
   type RecentChatGptPage
 } from '../core/recent-chatgpt'
 import { requestPreviewSnapshot } from '../platform/preview-snapshots'
-import {
-  PageSnapshotCaptureError,
-  sameSnapshotSessionContext,
-  type SnapshotSessionContext
-} from '../core/snapshot-session'
 
 /**
  * The runtime depends on the full provider contract; kept as an alias so
@@ -61,14 +56,12 @@ type DetailRequest = {
   data: { id: string; title?: string; deadline?: RunDeadline }
 }
 type ListRequest = { type: 'FETCH_ALL_CONVERSATIONS'; data?: { deadline?: RunDeadline } }
-type CaptureSnapshotRequest = { type: 'CAPTURE_PAGE_SNAPSHOT'; data: { requestId: string } }
 export type ParserRequest =
   | ParseRequest
   | DetailRequest
   | ListRequest
   | { type: 'FETCH_RECENT_CHATGPT_PAGE'; data?: { deadline?: RunDeadline } }
   | { type: 'FETCH_RECENT_CHATGPT_DETAIL'; data: { id: string; deadline?: RunDeadline } }
-  | CaptureSnapshotRequest
   | { type: 'DETECT_PLATFORM' }
   | { type: 'FETCH_CONVERSATION_LIST' }
 
@@ -78,7 +71,6 @@ export interface ParserResponse {
     | ConversationListItem[]
     | RecentChatGptPage
     | null
-    | PageSnapshot
     | { platform: string; isConversationPage: boolean; title: string | null }
   error?: string
   meta?: Record<string, unknown>
@@ -97,8 +89,7 @@ const REQUEST_TYPES = new Set([
   'FETCH_RECENT_CHATGPT_PAGE',
   'FETCH_RECENT_CHATGPT_DETAIL',
   'DETECT_PLATFORM',
-  'FETCH_CONVERSATION_LIST',
-  'CAPTURE_PAGE_SNAPSHOT'
+  'FETCH_CONVERSATION_LIST'
 ])
 
 /** An absent deadline is valid (manual); a present but malformed one is rejected, never ignored. */
@@ -191,20 +182,6 @@ export interface ParserRuntimeConfig {
   handleParseConversation?: BranchHandler<ParseRequest>
   handleFetchAllConversations?: BranchHandler<ListRequest>
   handleFetchConversationDetail?: BranchHandler<DetailRequest>
-  /**
-   * Current page-session context used to reject snapshot results that
-   * straddle a conversation boundary. Required for CAPTURE_PAGE_SNAPSHOT to
-   * return data; without it capture requests are answered with an error so a
-   * stale session can never be reported as captured.
-   */
-  getSnapshotContext?: () => SnapshotSessionContext
-  /**
-   * Observed-DOM snapshot capture for parsers that do not implement
-   * capturePageSnapshot themselves. It is the fallback offered when the
-   * provider API cannot verify a transcript, so users can still save what the
-   * page shows, clearly labelled as an unverified snapshot.
-   */
-  capturePageSnapshot?: () => Promise<PageSnapshot>
 }
 
 /**
@@ -235,9 +212,6 @@ function apiDetailError(
     meta: {
       source: 'dom',
       apiDetailRequired: true,
-      pageFallbackSupported: Boolean(
-        config.capturePageSnapshot || config.parser.capturePageSnapshot
-      ),
       domMessageCount: conversation?.messages?.length || 0,
       apiMessageCount: apiIntegrity.messageCount,
       apiIntegrityStatus: apiIntegrity.status,
@@ -346,64 +320,6 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
             error: 'ChatGPT recent export request failed.',
             ...(restricted ? { meta: { restriction: error.restriction } } : {})
           })
-        })
-      return true
-    }
-
-    if (message.type === 'CAPTURE_PAGE_SNAPSHOT') {
-      // Deliberately separate from PARSE_CONVERSATION: no provider detail/list
-      // API, no handleParseConversation override, no detail-failure cache.
-      const requestId = message.data.requestId
-      const capture = parser.capturePageSnapshot
-        ? () => parser.capturePageSnapshot!.call(parser)
-        : config.capturePageSnapshot
-      const getContext = config.getSnapshotContext
-      if (!capture) {
-        sendResponse({
-          error: 'Page snapshot capture is not supported by this provider.',
-          meta: { requestId }
-        })
-        return
-      }
-      if (!getContext) {
-        sendResponse({
-          error:
-            'Page snapshot capture is unavailable: the page session context could not be verified.',
-          meta: { requestId }
-        })
-        return
-      }
-      const before = getContext()
-      Promise.resolve()
-        .then(() => capture())
-        .then(snapshot => {
-          const after = getContext()
-          if (!sameSnapshotSessionContext(before, after)) {
-            sendResponse({
-              error:
-                'The conversation changed while the page snapshot was being captured. Please retry.',
-              meta: { requestId }
-            })
-            return
-          }
-          sendResponse({
-            data: snapshot,
-            meta: {
-              requestId,
-              documentId: after.documentId,
-              sessionId: after.sessionId,
-              sessionEpoch: after.sessionEpoch
-            }
-          })
-        })
-        .catch(error => {
-          // Only our own capture errors carry non-private text; everything
-          // else is replaced so page content can never leak into the reply.
-          const message =
-            error instanceof PageSnapshotCaptureError
-              ? error.message
-              : 'Page snapshot capture failed. The page may not contain capturable conversation content.'
-          sendResponse({ error: message, meta: { requestId } })
         })
       return true
     }

@@ -156,20 +156,6 @@ export interface ExecutionEvent {
   content: string
 }
 
-export interface SnapshotMetadata {
-  kind: 'page-snapshot'
-  captureId: string
-  capturedAt: number
-  scope: 'observed-dom'
-  generationState: 'generating' | 'idle' | 'unknown'
-  /** Heuristic safe-share disclosure, retained across repeated preparations. */
-  share?: { redactionCount: number; limitations: string[] }
-}
-
-export interface PageSnapshot extends SnapshotMetadata {
-  conversation: Conversation
-}
-
 export interface MessageSelection {
   kind: 'message-selection'
   mode: 'selected' | 'last-answer'
@@ -182,7 +168,6 @@ export interface MessageSelection {
 export interface Conversation {
   /** A deliberately partial reading copy, never a complete archive. */
   selection?: MessageSelection
-  snapshot?: SnapshotMetadata
   /** Preview hand-off only; never part of archival metadata. */
   previewSettings?: Partial<ExtensionSettings>
   schemaVersion?: 2
@@ -416,14 +401,6 @@ export interface ExtensionSettings {
   locale: Locale
   /** Scheduled export configuration */
   scheduledExport?: ScheduledExportSettings
-  /**
-   * How long local recovery drafts are kept after their last save, in days.
-   * One of RECOVERY_RETENTION_DAY_OPTIONS; 0 keeps drafts until the user
-   * deletes them.
-   */
-  recoveryRetentionDays: number
-  /** Remove recovery byte caps only with user opt-in and a verified storage grant. */
-  recoveryExpandedStorage: boolean
 }
 
 /** Updates one extension setting; the value type follows the key. */
@@ -431,16 +408,6 @@ export type OptionChangeHandler = <K extends keyof ExtensionSettings>(
   key: K,
   value: ExtensionSettings[K]
 ) => void
-
-/** Retention choices offered for local recovery drafts (0 = until deleted). */
-export const RECOVERY_RETENTION_DAY_OPTIONS = [7, 30, 90, 0] as const
-
-/** Normalize a stored retention value; anything unexpected falls back to 7 days. */
-export function normalizeRecoveryRetentionDays(value: unknown): number {
-  return (RECOVERY_RETENTION_DAY_OPTIONS as readonly number[]).includes(value as number)
-    ? (value as number)
-    : 7
-}
 
 /**
  * Default settings values
@@ -469,9 +436,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   pdfStyle: 'minimal',
   pdfTextLayer: true,
   assistantDisplayName: '',
-  showMessageTimestamps: true,
-  recoveryRetentionDays: 7,
-  recoveryExpandedStorage: false
+  showMessageTimestamps: true
 }
 
 /**
@@ -479,12 +444,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
  * export preferences.
  */
 export function mergeExtensionSettings(settings?: Partial<ExtensionSettings>): ExtensionSettings {
-  return {
-    ...DEFAULT_SETTINGS,
-    ...(settings || {}),
-    recoveryRetentionDays: normalizeRecoveryRetentionDays(settings?.recoveryRetentionDays),
-    recoveryExpandedStorage: settings?.recoveryExpandedStorage === true
-  }
+  return { ...DEFAULT_SETTINGS, ...(settings || {}) }
 }
 
 /** Supported platforms for scheduled export */

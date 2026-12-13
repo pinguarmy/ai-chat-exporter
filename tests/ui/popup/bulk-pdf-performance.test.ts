@@ -55,7 +55,6 @@ vi.mock('../../../src/core/conversation-integrity', () => ({
 
 import Popup from '../../../src/popup'
 import { exportConversationFile } from '../../../src/platform/export-download'
-import { resetWorkspaceSessionAreaForTests } from '../../../src/platform/workspace-session'
 
 // Captured before any test runs: merely importing the popup (and everything it
 // statically imports) must not evaluate the large PDF renderer.
@@ -161,7 +160,6 @@ beforeEach(() => {
       onChanged: { addListener: vi.fn(), removeListener: vi.fn() }
     }
   })
-  resetWorkspaceSessionAreaForTests()
 })
 
 afterEach(() => {

@@ -34,9 +34,7 @@ interface CurrentConversationViewProps {
   setFormat: (format: ExportFormat) => void
   loading: boolean
   stoppingExport: boolean
-  snapshotFallback: boolean
   currentError: string | null
-  snapshotNoticeMessage: string | null
   exportNotice: string | null
   exportResult: string | null
   success: string | null
@@ -54,7 +52,6 @@ interface CurrentConversationViewProps {
   stopActiveExport: () => void
   openDownloadFolder: () => void
   openOptions: () => void
-  openWorkspace: () => void | Promise<void>
 }
 
 export function CurrentConversationView({
@@ -68,9 +65,7 @@ export function CurrentConversationView({
   setFormat,
   loading,
   stoppingExport,
-  snapshotFallback,
   currentError,
-  snapshotNoticeMessage,
   exportNotice,
   exportResult,
   success,
@@ -87,8 +82,7 @@ export function CurrentConversationView({
   handleExport,
   stopActiveExport,
   openDownloadFolder,
-  openOptions,
-  openWorkspace
+  openOptions
 }: CurrentConversationViewProps) {
   return (
     <>
@@ -102,7 +96,6 @@ export function CurrentConversationView({
             {t('{0} messages', locale, conversation.messages.length)} ·{' '}
             {estimateSize(conversation, settings)}
             {isTranscriptVerified(conversation) === true ? ` · ${T('Verified source')}` : ''}
-            {/* Full verification diagnostics UI is PR-12. */}
           </span>
           <button
             type="button"
@@ -136,41 +129,24 @@ export function CurrentConversationView({
           value={format}
           onChange={setFormat}
           disabled={loading}
-          archiveBundle={!snapshotFallback && settings?.archiveBundle}
-          onArchiveChange={
-            snapshotFallback ? undefined : value => handleOptionChange('archiveBundle', value)
-          }
+          archiveBundle={settings?.archiveBundle}
+          onArchiveChange={value => handleOptionChange('archiveBundle', value)}
           locale={locale}
         />
         <p className="text-xs text-muted format-purpose">
           {T(
             format === 'pdf'
               ? 'PDF for reading or printing.'
-              : !snapshotFallback && settings?.archiveBundle
+              : settings?.archiveBundle
                 ? 'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.'
                 : 'Markdown for editing in a notes app.'
           )}
         </p>
       </div>
 
-      {snapshotFallback && (
-        <p className="message notice snapshot-preflight" role="note">
-          {T(
-            'Complete history could not be verified. This action saves only content loaded on this page as a labelled snapshot, not a complete archive.'
-          )}{' '}
-          {T(
-            'Markdown and PDF only — no ZIP archives, raw provider data, or tool records. Output follows your current privacy settings.'
-          )}
-        </p>
-      )}
       {currentError && (
         <div className="message error" role="alert">
           {localizeProviderError(currentError, locale)}
-        </div>
-      )}
-      {snapshotNoticeMessage && (
-        <div className="message" role="status">
-          {snapshotNoticeMessage}
         </div>
       )}
       {exportNotice && (
@@ -199,11 +175,6 @@ export function CurrentConversationView({
           disabled={!conversation}
           loading={loading}
           format={format}
-          text={
-            snapshotFallback
-              ? T(format === 'pdf' ? 'Preview page snapshot PDF' : 'Save page snapshot Markdown')
-              : undefined
-          }
           isSuccess={!!(exportResult || success)}
           locale={locale}
           archiveBundle={settings?.archiveBundle}
@@ -219,11 +190,7 @@ export function CurrentConversationView({
           </button>
         )}
         <p className="text-xs text-muted mt-1" style={{ overflowWrap: 'anywhere' }}>
-          {snapshotFallback
-            ? T(
-                'The snapshot filename includes its capture time and is not added to complete-archive history.'
-              )
-            : T('Will download: {0} ({1})', quickExportFilename, quickExportFormatDesc)}
+          {T('Will download: {0} ({1})', quickExportFilename, quickExportFormatDesc)}
         </p>
         <p className="text-xs text-muted mt-1 export-destination">
           {t(
@@ -237,12 +204,7 @@ export function CurrentConversationView({
         </p>
         {(format === 'pdf' || settings?.askForSaveLocation) && (
           <p className="text-xs text-muted mt-1">
-            {T(
-              'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.'
-            )}{' '}
-            <button type="button" className="link-btn" onClick={() => void openWorkspace()}>
-              {T('Open full export workspace')}
-            </button>
+            {T('Keep this popup open for PDF or Save As exports.')}
           </p>
         )}
         {settings?.safeShare && (
@@ -252,11 +214,9 @@ export function CurrentConversationView({
             )}
           </p>
         )}
-        {!snapshotFallback && (
-          <p className="text-xs text-muted mt-1">
-            {T('Source structure is verified, not authenticity or all external resources.')}
-          </p>
-        )}
+        <p className="text-xs text-muted mt-1">
+          {T('Source structure is verified, not authenticity or all external resources.')}
+        </p>
         {/* Real coverage of what this export includes (messages,
             citations, attachments, artifacts) — distinct from source
             structure verification. Provided by the shared component. */}

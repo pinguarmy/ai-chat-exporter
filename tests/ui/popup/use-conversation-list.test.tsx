@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { ConversationListItem } from '../../../src/core/types'
 import { useConversationList } from '../../../src/components/popup/hooks/useConversationList'
-import { useHandoffRefs } from '../../../src/components/popup/hooks/useHandoffRefs'
 
 const TAB_ID = 5
 const items = [
@@ -50,13 +49,11 @@ afterEach(() => {
 })
 
 function mount() {
-  const setHandoffNotice = vi.fn()
   const view = renderHook(() => {
-    const handoff = useHandoffRefs()
-    const list = useConversationList({ locale: 'en', handoff, setHandoffNotice })
-    return { handoff, list }
+    const list = useConversationList()
+    return { list }
   })
-  return { ...view, setHandoffNotice }
+  return view
 }
 
 describe('useConversationList', () => {
@@ -99,11 +96,10 @@ describe('useConversationList', () => {
     })
   })
 
-  it('drops selections that are not in the refreshed list and reports restored ones that vanished', async () => {
-    const { result, setHandoffNotice } = mount()
+  it('drops selections that are not in the refreshed list', async () => {
+    const { result } = mount()
     act(() => {
       result.current.list.setSelectedIds(['a', 'gone', 'b'])
-      result.current.handoff.restoredSelectionRef.current = ['a', 'gone', 'also-gone']
     })
 
     await act(async () => {
@@ -111,11 +107,6 @@ describe('useConversationList', () => {
     })
 
     expect(result.current.list.selectedIds).toEqual(['a', 'b'])
-    expect(setHandoffNotice).toHaveBeenCalledWith(
-      '2 restored selection(s) are not in the refreshed list and were skipped.'
-    )
-    // The restore is single-use: a later refresh must not re-report it.
-    expect(result.current.handoff.restoredSelectionRef.current).toBeNull()
   })
 
   it('clears the list and explains the failure when history cannot be loaded', async () => {

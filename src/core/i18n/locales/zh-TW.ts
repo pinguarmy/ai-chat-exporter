@@ -15,8 +15,7 @@ export const exportOptions = {
   '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
     '{0} 正在限制請求。可按「繼續剩餘」繼續。已完成的檔案會保留。',
   'Conversation ID': '對話 ID',
-  'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
-    'PDF 或另存新檔匯出需保持頁面開啟，長任務請使用完整工作頁。',
+  'Keep this popup open for PDF or Save As exports.': 'PDF 或另存新檔匯出需保持彈出視窗開啟。',
   'Open full export workspace': '開啟完整匯出工作頁',
   'Resume remaining': '繼續剩餘項',
   Interrupted: '已中斷',

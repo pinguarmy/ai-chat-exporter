@@ -8,7 +8,6 @@ import {
   type BackgroundRequestOf,
   type BackgroundRequestType
 } from '../../src/platform/background-messages'
-import { buildPageSnapshot } from '../../src/core/page-snapshot'
 import { DEFAULT_SETTINGS, type ConversationListItem } from '../../src/core/types'
 import {
   createStorageArea,
@@ -23,19 +22,6 @@ const item: ConversationListItem = {
   url: 'https://chatgpt.com/c/c1',
   platform: 'chatgpt'
 }
-const snapshot = buildPageSnapshot(
-  {
-    id: 'provider-id',
-    title: 'Synthetic',
-    url: 'https://gemini.google.com/app',
-    platform: 'gemini',
-    messages: [{ id: 'u', role: 'user', content: 'Hello' }]
-  },
-  'unknown',
-  Date.now(),
-  'capture'
-)
-const context = { documentId: 'doc', sessionId: 'session', sessionEpoch: 0 }
 const conversation = {
   id: 'c1',
   platform: 'chatgpt',
@@ -53,28 +39,6 @@ const VALID: { [T in BackgroundRequestType]: BackgroundRequestOf<T> } = {
   STOP_MANUAL_EXPORT: { type: 'STOP_MANUAL_EXPORT' },
   PATCH_SETTINGS: { type: 'PATCH_SETTINGS', data: { locale: 'en' } },
   STORE_PREVIEW_SNAPSHOT: { type: 'STORE_PREVIEW_SNAPSHOT', data: conversation },
-  STORE_PAGE_SNAPSHOT_PREVIEW: { type: 'STORE_PAGE_SNAPSHOT_PREVIEW', data: { snapshot } },
-  GET_PAGE_SNAPSHOT_PREVIEW: { type: 'GET_PAGE_SNAPSHOT_PREVIEW', data: { captureId: 'capture' } },
-  DELETE_PAGE_SNAPSHOT_PREVIEW: {
-    type: 'DELETE_PAGE_SNAPSHOT_PREVIEW',
-    data: { captureId: 'capture' }
-  },
-  START_RECOVERY_PROTECTION: { type: 'START_RECOVERY_PROTECTION', data: { tabId: 1 } },
-  STOP_RECOVERY_PROTECTION: { type: 'STOP_RECOVERY_PROTECTION', data: { tabId: 1 } },
-  PAUSE_RECOVERY_PROTECTION: {
-    type: 'PAUSE_RECOVERY_PROTECTION',
-    data: { sessionKey: 'gemini:1:doc:session:0', token: 't', reason: 'r' }
-  },
-  GET_RECOVERY_STATUS: { type: 'GET_RECOVERY_STATUS', data: { tabId: 1 } },
-  WRITE_RECOVERY_CHECKPOINT: {
-    type: 'WRITE_RECOVERY_CHECKPOINT',
-    data: { sessionKey: 'gemini:1:doc:session:0', token: 't', context, snapshot }
-  },
-  LIST_RECOVERY_DRAFTS: { type: 'LIST_RECOVERY_DRAFTS' },
-  GET_RECOVERY_DRAFT: { type: 'GET_RECOVERY_DRAFT', data: { id: 'd' } },
-  DELETE_RECOVERY_DRAFT: { type: 'DELETE_RECOVERY_DRAFT', data: { id: 'd' } },
-  CLEAR_RECOVERY_DRAFTS: { type: 'CLEAR_RECOVERY_DRAFTS' },
-  STOP_RECOVERY_DRAFT: { type: 'STOP_RECOVERY_DRAFT', data: { id: 'd' } },
   EXPORT_REQUEST: {
     type: 'EXPORT_REQUEST',
     data: { conversation, format: 'markdown', filename: 'a.md' }
@@ -94,9 +58,8 @@ const VALID: { [T in BackgroundRequestType]: BackgroundRequestOf<T> } = {
 }
 
 describe('isBackgroundRequest', () => {
-  it('lists exactly the 24 message types the worker handles', () => {
+  it('lists exactly the message types the worker handles', () => {
     expect([...BACKGROUND_REQUEST_TYPES].sort()).toEqual(Object.keys(VALID).sort())
-    expect(BACKGROUND_REQUEST_TYPES).toHaveLength(24)
   })
 
   it.each(Object.entries(VALID))('accepts a valid %s request', (_type, request) => {
@@ -170,7 +133,6 @@ let listener: RuntimeMessageListener
 let data: StorageData
 let tabs: { get: ReturnType<typeof vi.fn>; sendMessage: ReturnType<typeof vi.fn> }
 const page = { id: 'ext', url: 'chrome-extension://ext/popup.html' }
-const contentScript = { id: 'ext', url: 'https://gemini.google.com/app', tab: { id: 4 } }
 const foreign = { id: 'someone-else', url: 'chrome-extension://someone-else/page.html' }
 
 function send(message: unknown, sender: unknown = page): Promise<RuntimeResponse> {
@@ -244,9 +206,6 @@ describe('background router', () => {
     for (const message of [VALID.STOP_MANUAL_EXPORT, { type: 'NOT_A_MESSAGE' }]) {
       expect(await send(message, foreign)).toEqual({ error: 'Unauthorized message sender' })
     }
-    expect(await send(VALID.LIST_RECOVERY_DRAFTS, { url: page.url })).toEqual({
-      error: 'Unauthorized message sender'
-    })
   })
 
   it('answers unknown message types with the legacy error', async () => {
@@ -274,12 +233,6 @@ describe('background router', () => {
       })
     ).toEqual(bad)
 
-    expect(
-      await send({ type: 'STORE_PAGE_SNAPSHOT_PREVIEW', data: { snapshot: { nope: true } } })
-    ).toEqual({ error: 'Invalid page snapshot' })
-    expect(await send({ type: 'STORE_PAGE_SNAPSHOT_PREVIEW' })).toEqual({
-      error: 'Invalid page snapshot'
-    })
     expect(await send({ type: 'GET_EXPORTED_CONVERSATION_IDS', data: 'bogus' })).toEqual({
       error: 'Unsupported platform'
     })
@@ -324,83 +277,6 @@ describe('background router', () => {
       })
     ).toEqual({ error: 'Conversation URL is unavailable' })
     expect(chrome.tabs.create).not.toHaveBeenCalled()
-  })
-
-  it('restricts preview and recovery controls to extension pages', async () => {
-    expect(await send(VALID.STORE_PAGE_SNAPSHOT_PREVIEW, contentScript)).toEqual({
-      error: 'Preview storage requires an extension page'
-    })
-    expect(await send(VALID.GET_PAGE_SNAPSHOT_PREVIEW, contentScript)).toEqual({
-      error: 'Preview access requires an extension page'
-    })
-    expect(await send(VALID.DELETE_PAGE_SNAPSHOT_PREVIEW, contentScript)).toEqual({
-      error: 'Preview access requires an extension page'
-    })
-    for (const type of [
-      'LIST_RECOVERY_DRAFTS',
-      'GET_RECOVERY_DRAFT',
-      'DELETE_RECOVERY_DRAFT',
-      'CLEAR_RECOVERY_DRAFTS',
-      'STOP_RECOVERY_DRAFT',
-      'START_RECOVERY_PROTECTION',
-      'STOP_RECOVERY_PROTECTION',
-      'GET_RECOVERY_STATUS'
-    ] as const) {
-      expect(await send(VALID[type], contentScript), type).toEqual({
-        error: 'Recovery controls require an extension page'
-      })
-    }
-  })
-
-  it('validates the recovery source tab id and checkpoint sender', async () => {
-    for (const tabId of [-1, 1.5, '4', null, undefined, Number.MAX_SAFE_INTEGER + 2]) {
-      expect(await send({ type: 'GET_RECOVERY_STATUS', data: { tabId } })).toEqual({
-        error: 'Invalid source tab'
-      })
-    }
-    expect(await send({ type: 'START_RECOVERY_PROTECTION' })).toEqual({
-      error: 'Invalid source tab'
-    })
-    expect(await send({ type: 'STOP_RECOVERY_PROTECTION', data: { tabId: 'x' } })).toEqual({
-      error: 'Invalid source tab'
-    })
-
-    const bad = { error: 'Invalid recovery checkpoint sender' }
-    expect(await send(VALID.WRITE_RECOVERY_CHECKPOINT, page)).toEqual(bad)
-    expect(await send(VALID.PAUSE_RECOVERY_PROTECTION, page)).toEqual(bad)
-    expect(
-      await send(VALID.WRITE_RECOVERY_CHECKPOINT, { ...contentScript, url: 'https://chatgpt.com/' })
-    ).toEqual(bad)
-    // The session key must name the sending tab.
-    expect(await send(VALID.WRITE_RECOVERY_CHECKPOINT, contentScript)).toEqual(bad)
-    expect(
-      await send(
-        {
-          type: 'WRITE_RECOVERY_CHECKPOINT',
-          data: { sessionKey: 'gemini:4:doc:session:0', token: 7 }
-        },
-        contentScript
-      )
-    ).toEqual(bad)
-    // A correctly addressed checkpoint still needs an active protected session.
-    expect(
-      await send(
-        {
-          type: 'WRITE_RECOVERY_CHECKPOINT',
-          data: { ...VALID.WRITE_RECOVERY_CHECKPOINT.data, sessionKey: 'gemini:4:doc:session:0' }
-        },
-        contentScript
-      )
-    ).toEqual({ error: 'Local protection is no longer active' })
-  })
-
-  it('answers snapshot and recovery failures with the non-leaky message', async () => {
-    tabs.get.mockRejectedValue(new Error('private detail from a tab'))
-    const failure = await send(VALID.START_RECOVERY_PROTECTION)
-    expect(failure.error).toBe(
-      'Local save operation failed. Existing saved content was retained; retry or save Markdown directly.'
-    )
-    expect(JSON.stringify(failure)).not.toContain('private detail')
   })
 
   it('passes other handler failures through as their error message', async () => {

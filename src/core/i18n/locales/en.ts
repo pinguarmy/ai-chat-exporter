@@ -9,8 +9,8 @@ export const exportOptions = {
   tool_calls_without_observed_result: 'tool_calls_without_observed_result',
   'Failed: {0}': 'Failed: {0}',
   'Conversation ID': 'Conversation ID',
-  'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.':
-    'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.',
+  'Keep this popup open for PDF or Save As exports.':
+    'Keep this popup open for PDF or Save As exports.',
   'Open full export workspace': 'Open full export workspace',
   'Resume remaining': 'Resume remaining',
   Interrupted: 'Interrupted',

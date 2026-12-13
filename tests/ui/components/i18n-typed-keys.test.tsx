@@ -18,7 +18,6 @@ import { zhTW } from '../../../src/core/i18n/locales/zh-TW'
 import { de } from '../../../src/core/i18n/locales/de'
 import { ja } from '../../../src/core/i18n/locales/ja'
 import { ko } from '../../../src/core/i18n/locales/ko'
-import { PAGE_CHANGED } from '../../../src/platform/page-snapshot-capture'
 import { FILENAME_OPTIONS, type Conversation } from '../../../src/core/types'
 
 afterEach(cleanup)
@@ -35,7 +34,6 @@ const AUTHORED: Record<Locale, Partial<Record<MessageKey, string>>> = {
 
 const NEWLY_TYPED_KEYS: MessageKey[] = [
   'Image unavailable',
-  PAGE_CHANGED,
   'Conversation Date (start)',
   'Conversation Date & Time (start)',
   'Export Date (YYYY-MM-DD)',

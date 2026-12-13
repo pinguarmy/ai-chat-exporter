@@ -25,7 +25,6 @@ export async function handleExportRequest(data: {
   try {
     if (
       !data?.conversation ||
-      data.conversation.snapshot ||
       data.conversation.selection ||
       !isConversationComplete(data.conversation)
     ) {

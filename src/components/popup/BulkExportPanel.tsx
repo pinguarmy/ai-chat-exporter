@@ -1,6 +1,6 @@
 /**
  * Bulk Export tab: history summary, quick-selection rules, progress, the
- * conversation list, workspace hand-off hints, options and run results.
+ * conversation list, options and run results.
  */
 
 import { ConversationList } from '../ConversationList'
@@ -69,12 +69,10 @@ interface BulkExportPanelProps {
   handleOptionChange: OptionChangeHandler
   saveExportDefaults: () => void
   resetExportDefaults: () => void
-  // Messages / workspace
+  // Messages
   exportNotice: string | null
   error: string | null
   success: string | null
-  workspaceHandoffError: boolean
-  openWorkspace: (withoutSelection?: boolean) => void | Promise<void>
 }
 
 export function BulkExportPanel({
@@ -120,9 +118,7 @@ export function BulkExportPanel({
   resetExportDefaults,
   exportNotice,
   error,
-  success,
-  workspaceHandoffError,
-  openWorkspace
+  success
 }: BulkExportPanelProps) {
   const platformLabel = getPlatformLabel(platform)
   const historyState = getHistoryState({
@@ -228,27 +224,8 @@ export function BulkExportPanel({
       />
 
       {(format === 'pdf' || settings?.askForSaveLocation) && (
-        <button type="button" className="link-btn" onClick={() => void openWorkspace()}>
-          {T('Open full export workspace')}
-        </button>
-      )}
-      {workspaceHandoffError && (
-        <div className="message error" role="alert">
-          <span>
-            {T(
-              'Your current selection could not be carried over: session storage is unavailable. The workspace was not opened.'
-            )}
-          </span>
-          <button type="button" className="link-btn" onClick={() => void openWorkspace(true)}>
-            {T('Open workspace without selection')}
-          </button>
-        </div>
-      )}
-      {(format === 'pdf' || settings?.askForSaveLocation) && (
         <p className="text-xs text-muted">
-          {T(
-            'Keep this page open for PDF or Save As exports. Use the full workspace for long runs.'
-          )}
+          {T('Keep this popup open for PDF or Save As exports.')}
         </p>
       )}
       <ExportOptionsPanel

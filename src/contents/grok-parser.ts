@@ -22,7 +22,6 @@ import {
 import { detectRoleFromIndicators } from '../providers/dom-roles'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
-import { createDomSnapshotSupport } from '../providers/dom-snapshot'
 import { getGrokConversationId } from '../providers/grok-conversation-url'
 import {
   fetchGrokConversationDetail,
@@ -240,19 +239,10 @@ export class GrokParser implements ProviderParser {
 // Create parser instance
 const parser = new GrokParser()
 
-// Observed-DOM snapshot: the labelled fallback offered when the provider
-// API cannot verify the transcript, so the user is never left with only an error.
-const domSnapshot = createDomSnapshotSupport(
-  parser,
-  '[data-message-author-role], [class*="message-user"], [class*="message-assistant"]'
-)
-
 // Register the shared popup-message handler (see src/providers/parser-runtime.ts)
 registerParserMessageHandler({
   platform: 'grok',
   parser,
-  getSnapshotContext: domSnapshot.getSnapshotContext,
-  capturePageSnapshot: domSnapshot.capturePageSnapshot,
   extractConversationId: getGrokConversationId
 })
 

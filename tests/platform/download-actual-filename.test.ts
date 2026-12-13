@@ -145,21 +145,4 @@ describe('browser-confirmed filenames in export flows', () => {
     expect(filename).toBe('Chat-title (1).pdf')
     expect(sendMessage.mock.calls[0][0].data.filename).toBe('Chat-title (1).pdf')
   })
-
-  it('snapshot download returns the browser-confirmed leaf without leaking the native path', async () => {
-    stubChrome('/Users/me/Elsewhere/custom-name.md')
-    const { buildPageSnapshot } = await import('../../src/core/page-snapshot')
-    const { downloadPageSnapshot } = await import('../../src/platform/snapshot-download')
-    const snapshot = buildPageSnapshot(
-      { ...source, platform: 'gemini' },
-      'idle',
-      1_700_000_000_000,
-      'capture-id'
-    )
-    const filename = await downloadPageSnapshot(snapshot, 'markdown', {
-      filenamePattern: '{title}'
-    })
-    expect(filename).toBe('custom-name.md')
-    expect(filename).not.toContain('/Users/')
-  })
 })

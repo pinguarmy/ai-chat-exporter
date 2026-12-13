@@ -477,7 +477,6 @@ describe('ChatGPT API detail parser', () => {
     expect(responsePayload.meta).toMatchObject({
       apiDetailRequired: true,
       // The export is still refused, but the labelled page snapshot is offered.
-      pageFallbackSupported: true,
       domMessageCount: 2,
       apiMessageCount: 2,
       apiIntegrityReasons: expect.arrayContaining(['source_unverified'])

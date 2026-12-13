@@ -9,7 +9,7 @@
  *   (memory-backed; legacy chrome.storage.local copies are migrated and removed).
  * - Fallback: __WIZ_global_data, script tags, hidden inputs, meta tags.
  */
-import type { Conversation, ChatMessage, ConversationListItem, PageSnapshot } from '../core/types'
+import type { Conversation, ChatMessage, ConversationListItem } from '../core/types'
 import type { ProviderParser } from '../providers/provider-parser'
 import { createVerificationEvidence, syncSourceCompleteness } from '../core/verification'
 import {
@@ -18,8 +18,6 @@ import {
   titleFromFirstMatch
 } from '../providers/page-metadata'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
-import { createGeminiSnapshotSession } from '../core/snapshot-session'
-import { installRecoveryMonitor } from '../platform/recovery-monitor'
 import { generateId, extractTextContent } from '../core/dom-utils'
 import {
   mergeRenderedImageAttachments,
@@ -67,7 +65,6 @@ import {
   injectGeminiPlaceCardLabels
 } from '../providers/gemini/dom-messages'
 import { injectGeminiHookScript } from '../providers/gemini/hook-script'
-import { captureGeminiDomPageSnapshot } from '../providers/gemini/snapshot-dom'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import {
@@ -183,20 +180,6 @@ export class GeminiParser implements ProviderParser {
       log.debug(`DOM parse failed (${errorName(error)})`)
       return null
     }
-  }
-
-  /**
-   * Capture a page snapshot from the observed DOM only.
-   *
-   * Unlike parseCurrentConversation()/fetchConversationDetail(), this never
-   * touches the provider detail/list APIs, never merges an API result, and
-   * uses a strict message-container selection instead of the legacy broad
-   * fallback. The result is a whitelist-built PageSnapshot with fixed
-   * dom/unverified evidence. Throws PageSnapshotCaptureError (safe, non-private
-   * message) when no capturable conversation content exists.
-   */
-  async capturePageSnapshot(): Promise<PageSnapshot> {
-    return captureGeminiDomPageSnapshot()
   }
 
   /**
@@ -669,21 +652,6 @@ export async function resolveCurrentGeminiConversation(
 // Create parser instance
 const parser = new GeminiParser()
 
-// Page-session context for snapshot capture and the future recovery monitor.
-// The runtime compares a before/after context to reject captures that
-// straddle a navigation/new-chat/regeneration boundary.
-const snapshotSession = createGeminiSnapshotSession()
-
-/** Callable page-session context for the recovery observer (round 2). */
-export function getGeminiSnapshotContext() {
-  return snapshotSession.getSnapshotContext()
-}
-
-/** Observed-DOM snapshot capture entry point (no provider API access). */
-export function captureGeminiPageSnapshot(): Promise<PageSnapshot> {
-  return parser.capturePageSnapshot()
-}
-
 // Listen for credentials from hook script (page world -> content script world)
 window.addEventListener('message', async event => {
   if (
@@ -703,14 +671,9 @@ injectGeminiHookScript()
 // parse/API-merge pipeline: credential-resolved current-conversation fetches
 // and the status-carrying conversation list.
 if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
-  installRecoveryMonitor({
-    getContext: getGeminiSnapshotContext,
-    capture: captureGeminiPageSnapshot
-  })
   registerParserMessageHandler({
     platform: 'gemini',
     parser,
-    getSnapshotContext: () => snapshotSession.getSnapshotContext(),
     handleParseConversation: (message, sendResponse) => {
       const conversationId = window.location.pathname.match(/\/app\/([a-zA-Z0-9_-]+)/)?.[1]
       const { guard, options } = requestGuard(message.data?.deadline)

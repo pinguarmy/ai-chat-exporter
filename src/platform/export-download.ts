@@ -66,8 +66,6 @@ export async function finalizeExport(
   filename: string,
   signal?: AbortSignal
 ): Promise<void> {
-  if (conversation.snapshot)
-    throw new Error('Page snapshots cannot be recorded as complete exports')
   if (conversation.selection)
     throw new Error('Selected messages cannot be recorded as complete exports')
   throwIfExportCancelled(signal)
@@ -86,8 +84,6 @@ export async function downloadArchiveFile(
   options: ExportOptions,
   download: MarkdownDownloadOptions
 ): Promise<string> {
-  if (conversation.snapshot)
-    throw new Error('Page snapshots cannot be exported as complete archives')
   // Exported documents use the requested locale's copy; load it first.
   await loadLocale(options.locale)
   const archive = await buildArchive(conversation, options, chrome.runtime.getManifest().version)
@@ -123,8 +119,6 @@ export async function exportConversationFile(
   settings?: Partial<ExtensionSettings>,
   control: ConversationDownloadControl = {}
 ): Promise<string> {
-  if (conversation.snapshot)
-    throw new Error('Use the page snapshot download flow instead of complete export')
   if (conversation.selection && (options.archiveBundle || options.includeRawPayload)) {
     throw new Error(
       'Selected messages support PDF or Markdown only, not complete archives or raw provider data'

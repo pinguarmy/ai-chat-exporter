@@ -7,23 +7,16 @@
 import { useRef, useState } from 'react'
 import { readConversationHistory, withReadTimeout } from '../../../providers/provider-read'
 import { dedupeSelectionIds } from '../../../core/bulk-selection'
-import { t, type Locale, type MessageKey } from '../../../core/i18n'
+import type { MessageKey } from '../../../core/i18n'
 import type { ConversationListItem } from '../../../core/types'
 import {
   getConversationListLoadMeta,
   targetTabs,
   type ConversationListLoadMeta
 } from '../popup-utils'
-import type { HandoffRefs } from './useHandoffRefs'
 import { sendBackgroundMessage } from '../../../platform/background-messages'
 
-interface Options {
-  locale: Locale
-  handoff: HandoffRefs
-  setHandoffNotice: (notice: string | null) => void
-}
-
-export function useConversationList({ locale, handoff, setHandoffNotice }: Options) {
+export function useConversationList() {
   const [conversationList, setConversationList] = useState<ConversationListItem[]>([])
   const [conversationListMeta, setConversationListMeta] = useState<ConversationListLoadMeta | null>(
     null
@@ -66,22 +59,6 @@ export function useConversationList({ locale, handoff, setHandoffNotice }: Optio
         setSelectedIds(previous =>
           dedupeSelectionIds(previous.filter(id => list.some(item => item.id === id)))
         )
-        // A restored workspace selection is only valid against the freshly
-        // loaded list; report dropped ids instead of assuming they applied.
-        const restored = handoff.restoredSelectionRef.current
-        if (restored) {
-          handoff.restoredSelectionRef.current = null
-          const dropped = restored.filter(id => !list.some(item => item.id === id)).length
-          if (dropped > 0) {
-            setHandoffNotice(
-              t(
-                '{0} restored selection(s) are not in the refreshed list and were skipped.',
-                locale,
-                dropped
-              )
-            )
-          }
-        }
         await loadExportedConversationIds(list, isLatest)
       }
 

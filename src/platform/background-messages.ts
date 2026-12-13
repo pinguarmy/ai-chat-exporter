@@ -22,10 +22,6 @@ import type {
   ExtensionSettings
 } from '../core/types'
 import type { ManualExportJob } from './manual-export-job'
-import type { PageSnapshot } from '../core/page-snapshot'
-import type { PageSnapshotPreview } from './page-snapshot-cache'
-import type { RecoveryDraftSummary, RecoveryStatus } from './recovery-drafts'
-import type { SnapshotContext } from './recovery-monitor'
 
 /** Sent by the conversation-preview path; a literal here avoids an import cycle. */
 export const PREVIEW_SNAPSHOT_MESSAGE = 'STORE_PREVIEW_SNAPSHOT' as const
@@ -43,25 +39,6 @@ export interface StartManualExportData {
   settings?: ExtensionSettings
   /** Resume the persisted job; `items` and `settings` are then ignored. */
   resume?: boolean
-}
-
-export interface RecoveryTabData {
-  tabId: number
-}
-export interface RecoveryIdData {
-  id: string
-}
-export interface RecoveryCheckpointData {
-  sessionKey: string
-  token: string
-  context: SnapshotContext
-  snapshot: PageSnapshot
-}
-export interface RecoveryPauseData {
-  sessionKey: string
-  token: string
-  /** Informational; the worker records its own fixed pause reason. */
-  reason?: string
 }
 
 export interface ExportRequestData {
@@ -85,22 +62,6 @@ export interface BackgroundMessageSpec {
   STOP_MANUAL_EXPORT: Spec<NoData, true>
   PATCH_SETTINGS: Spec<Partial<ExtensionSettings>, ExtensionSettings>
   STORE_PREVIEW_SNAPSHOT: Spec<TransferableConversation, true>
-  STORE_PAGE_SNAPSHOT_PREVIEW: Spec<
-    { snapshot: PageSnapshot; settings?: Partial<ExtensionSettings> },
-    true
-  >
-  GET_PAGE_SNAPSHOT_PREVIEW: Spec<{ captureId: string }, PageSnapshotPreview | null>
-  DELETE_PAGE_SNAPSHOT_PREVIEW: Spec<{ captureId: string }, true>
-  START_RECOVERY_PROTECTION: Spec<RecoveryTabData, RecoveryStatus>
-  STOP_RECOVERY_PROTECTION: Spec<RecoveryTabData, { state: 'off'; sessionKey: '' }>
-  PAUSE_RECOVERY_PROTECTION: Spec<RecoveryPauseData, RecoveryStatus>
-  GET_RECOVERY_STATUS: Spec<RecoveryTabData, RecoveryStatus>
-  WRITE_RECOVERY_CHECKPOINT: Spec<RecoveryCheckpointData, RecoveryStatus>
-  LIST_RECOVERY_DRAFTS: Spec<NoData, RecoveryDraftSummary[]>
-  GET_RECOVERY_DRAFT: Spec<RecoveryIdData, PageSnapshot | null>
-  DELETE_RECOVERY_DRAFT: Spec<RecoveryIdData, true>
-  CLEAR_RECOVERY_DRAFTS: Spec<NoData, true>
-  STOP_RECOVERY_DRAFT: Spec<RecoveryIdData, RecoveryStatus>
   EXPORT_REQUEST: Spec<ExportRequestData, string>
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: Spec<
     ConversationListItem | BackgroundConversationDetailRequest,
@@ -139,19 +100,6 @@ const REQUEST_TYPE_TABLE: Record<BackgroundRequestType, true> = {
   STOP_MANUAL_EXPORT: true,
   PATCH_SETTINGS: true,
   STORE_PREVIEW_SNAPSHOT: true,
-  STORE_PAGE_SNAPSHOT_PREVIEW: true,
-  GET_PAGE_SNAPSHOT_PREVIEW: true,
-  DELETE_PAGE_SNAPSHOT_PREVIEW: true,
-  START_RECOVERY_PROTECTION: true,
-  STOP_RECOVERY_PROTECTION: true,
-  PAUSE_RECOVERY_PROTECTION: true,
-  GET_RECOVERY_STATUS: true,
-  WRITE_RECOVERY_CHECKPOINT: true,
-  LIST_RECOVERY_DRAFTS: true,
-  GET_RECOVERY_DRAFT: true,
-  DELETE_RECOVERY_DRAFT: true,
-  CLEAR_RECOVERY_DRAFTS: true,
-  STOP_RECOVERY_DRAFT: true,
   EXPORT_REQUEST: true,
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: true,
   CANCEL_BACKGROUND_CONVERSATION_FETCH: true,

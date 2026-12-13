@@ -8,7 +8,7 @@ export const KEYS: readonly string[] = [
   "tool_calls_without_observed_result",
   "Failed: {0}",
   "Conversation ID",
-  "Keep this page open for PDF or Save As exports. Use the full workspace for long runs.",
+  "Keep this popup open for PDF or Save As exports.",
   "Open full export workspace",
   "Resume remaining",
   "Interrupted",

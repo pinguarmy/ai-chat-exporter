@@ -38,7 +38,6 @@ export function NoChatDetectedState({ locale, T }: { locale: Locale; T: Translat
 interface ConversationPendingStateProps {
   currentError: string | null
   noCurrentConversation: boolean
-  snapshotFallback: boolean
   locale: Locale
   T: Translate
   onRefresh: () => void
@@ -48,7 +47,6 @@ interface ConversationPendingStateProps {
 export function ConversationPendingState({
   currentError,
   noCurrentConversation,
-  snapshotFallback,
   locale,
   T,
   onRefresh,
@@ -87,11 +85,6 @@ export function ConversationPendingState({
               ? localizeProviderError(currentError, locale)
               : T('Extracting conversation content')}
         </p>
-        {snapshotFallback && (
-          <p className="text-xs text-muted" style={{ textAlign: 'center', maxWidth: '280px' }}>
-            {T('You can still save what this page shows with “Capture page snapshot” below.')}
-          </p>
-        )}
         {currentError && (
           <button type="button" className="btn btn-outline btn-compact mt-1" onClick={onRefresh}>
             {T('Refresh')}

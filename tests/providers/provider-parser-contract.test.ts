@@ -66,18 +66,13 @@ describe('ProviderParser contract', () => {
     expect(parser.isAuthenticationRequired()).toBe(false)
     expect(parser.getConversationList()).toEqual([])
     // Optional capabilities are either absent or callable, never some other shape.
-    for (const optional of [
-      'fetchAllConversations',
-      'getConversationListMeta',
-      'capturePageSnapshot'
-    ] as const) {
+    for (const optional of ['fetchAllConversations', 'getConversationListMeta'] as const) {
       expect(['undefined', 'function']).toContain(typeof parser[optional])
     }
   })
 
   it('exposes the optional capabilities each provider actually has', async () => {
     const gemini = new (await import('../../src/contents/gemini-parser')).GeminiParser()
-    expect(typeof gemini.capturePageSnapshot).toBe('function')
     expect((gemini as ProviderParser).fetchAllConversations).toBeUndefined()
 
     const grok = new (await import('../../src/contents/grok-parser')).GrokParser()

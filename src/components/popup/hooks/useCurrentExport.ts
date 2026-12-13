@@ -1,12 +1,6 @@
-/**
- * Current-chat export: saves the verified conversation, or (when the source
- * cannot be verified) a clearly labelled page snapshot instead.
- */
+/** Current-chat export: saves the verified conversation. */
 
 import { useCallback } from 'react'
-import { requestPageSnapshotFromTab } from '../../../platform/page-snapshot-capture'
-import { requestPageSnapshotPreview } from '../../../platform/page-snapshot-cache'
-import { downloadPageSnapshot } from '../../../platform/snapshot-download'
 import { exportConversationFile } from '../../../platform/export-download'
 import { buildExportOptions } from '../../../core/export-options'
 import { isExportCancelledError } from '../../../core/export-cancel'
@@ -15,39 +9,23 @@ import {
   conversationIntegrityError,
   isConversationExportable
 } from '../../../core/conversation-integrity'
-import { tDynamic, type Locale } from '../../../core/i18n'
 import type { Conversation, ExportFormat, ExtensionSettings } from '../../../core/types'
 import type { Translate } from '../popup-utils'
 import type { ExportRun } from './useExportRun'
 import type { PopupStatus } from './usePopupStatus'
-import type { MutableRefObject } from 'react'
 
 interface Options {
   T: Translate
-  locale: Locale
   conversation: Conversation | null
   format: ExportFormat
   settings: ExtensionSettings | null
-  sourceTabId: number | undefined
-  detectionSequenceRef: MutableRefObject<number>
   run: ExportRun
   status: PopupStatus
 }
 
-export function useCurrentExport({
-  T,
-  locale,
-  conversation,
-  format,
-  settings,
-  sourceTabId,
-  detectionSequenceRef,
-  run,
-  status
-}: Options) {
+export function useCurrentExport({ T, conversation, format, settings, run, status }: Options) {
   const { setLoading, setStoppingExport, activeExportControllerRef } = run
-  const { setError, setSuccess, setExportNotice, setExportResult, setSnapshotNoticeMessage } =
-    status
+  const { setError, setSuccess, setExportNotice, setExportResult } = status
 
   /** Handle export action for current conversation. */
   const handleExport = useCallback(async () => {
@@ -56,68 +34,8 @@ export function useCurrentExport({
       return
     }
 
-    const integrity = analyzeConversationIntegrity(conversation)
     if (!isConversationExportable(conversation)) {
-      // The full source could not be verified (for example Gemini with history
-      // turned off). Instead of stopping with only an error, save what the page
-      // has loaded as a page snapshot. The file is labelled as a snapshot and is
-      // never registered as a complete archive.
-      if (typeof sourceTabId !== 'number') {
-        setError(conversationIntegrityError(integrity))
-        return
-      }
-      setLoading(true)
-      setStoppingExport(false)
-      setError(null)
-      setSuccess(null)
-      setExportNotice(null)
-      setExportResult(null)
-      setSnapshotNoticeMessage(null)
-      const snapshotController = new AbortController()
-      activeExportControllerRef.current = snapshotController
-      const detectionSequence = detectionSequenceRef.current
-      const isCurrent = () =>
-        detectionSequenceRef.current === detectionSequence && !snapshotController.signal.aborted
-      try {
-        const snapshot = await requestPageSnapshotFromTab(sourceTabId, undefined, isCurrent)
-        if (!snapshot || !isCurrent()) return
-        if (format === 'pdf') {
-          await requestPageSnapshotPreview(snapshot, settings ?? undefined)
-          if (!isCurrent()) return
-          await chrome.tabs.create({
-            url:
-              chrome.runtime.getURL('tabs/preview.html') +
-              `?snapshot=${encodeURIComponent(snapshot.captureId)}&format=pdf`
-          })
-          setSnapshotNoticeMessage(
-            T(
-              'PDF export does not start automatically. Choose Download PDF below when you are ready.'
-            )
-          )
-          return
-        }
-        const filename = await downloadPageSnapshot(snapshot, format, settings ?? undefined, {
-          signal: snapshotController.signal
-        })
-        setSuccess(
-          T(
-            'This chat could not be verified as complete, so a page snapshot was saved instead: {0}. It contains what the page has loaded.',
-            filename
-          )
-        )
-      } catch (err) {
-        if (isExportCancelledError(err))
-          setSnapshotNoticeMessage(T('Download cancelled. Nothing was saved.'))
-        else
-          setError(
-            `${conversationIntegrityError(integrity)} ${T('A page snapshot could not be saved either: {0}', err instanceof Error ? tDynamic(err.message, locale) : T('Export failed'))}`
-          )
-      } finally {
-        if (activeExportControllerRef.current === snapshotController)
-          activeExportControllerRef.current = null
-        setStoppingExport(false)
-        setLoading(false)
-      }
+      setError(conversationIntegrityError(analyzeConversationIntegrity(conversation)))
       return
     }
 
@@ -159,10 +77,7 @@ export function useCurrentExport({
     conversation,
     format,
     settings,
-    sourceTabId,
-    locale,
     T,
-    detectionSequenceRef,
     // Stable state setters and refs, listed for completeness.
     setLoading,
     setStoppingExport,
@@ -170,8 +85,7 @@ export function useCurrentExport({
     setError,
     setSuccess,
     setExportNotice,
-    setExportResult,
-    setSnapshotNoticeMessage
+    setExportResult
   ])
 
   /** Reveal the browser's download folder; never guess a file path ourselves. */

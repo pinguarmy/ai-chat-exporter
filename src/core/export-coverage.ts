@@ -9,9 +9,7 @@ export function exportCoverage(conversation: Conversation, options: ExportOption
     .filter(
       attachment =>
         shouldIncludeAttachment(attachment, options) &&
-        (attachment.type !== 'image' ||
-          options.includeImages !== false ||
-          Boolean(conversation.snapshot))
+        (attachment.type !== 'image' || options.includeImages !== false)
     )
   const artifacts = options.exportArtifacts ? collectInlineArtifacts(conversation, options) : []
   return {
@@ -38,6 +36,6 @@ export function exportCoverage(conversation: Conversation, options: ExportOption
         ? conversation.events?.length || 0
         : 0,
     partial: Boolean(conversation.selection),
-    scope: conversation.snapshot ? 'page' : conversation.selection ? 'selected' : 'conversation'
+    scope: conversation.selection ? 'selected' : 'conversation'
   } as const
 }

@@ -35,13 +35,11 @@ export function usePopupSettings({ setError, setFormat }: Options) {
   const loadSettings = async () => {
     try {
       const result = await chrome.storage.local.get<SettingsStorage>('settings')
-      {
-        const merged = mergeExtensionSettings(result.settings)
-        // Fetch the language chunk before the first localized render.
-        await loadLocale(merged.locale)
-        setSettings(merged)
-        setFormat(merged.defaultFormat)
-      }
+      const merged = mergeExtensionSettings(result.settings)
+      // Fetch the language chunk before the first localized render.
+      await loadLocale(merged.locale)
+      setSettings(merged)
+      setFormat(merged.defaultFormat)
     } catch {
       // Use defaults
     }
@@ -90,10 +88,7 @@ export function usePopupSettings({ setError, setFormat }: Options) {
     locale,
     T,
     settings,
-    setSettings,
-    pendingSettingsRef,
     settingsDirty,
-    setSettingsDirty,
     handleOptionChange,
     saveExportDefaults,
     resetExportDefaults

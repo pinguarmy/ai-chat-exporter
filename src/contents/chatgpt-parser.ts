@@ -23,7 +23,6 @@ import {
 import { detectRoleFromIndicators } from '../providers/dom-roles'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler, runParserMain } from '../providers/parser-runtime'
-import { createDomSnapshotSupport } from '../providers/dom-snapshot'
 import {
   isProviderRateLimitError,
   isProviderThrottleResponse,
@@ -1011,21 +1010,15 @@ export class ChatGPTParser implements ProviderParser {
 // Create parser instance
 const parser = new ChatGPTParser()
 
-// Observed-DOM snapshot: the labelled fallback offered when the provider
-// API cannot verify the transcript, so the user is never left with only an error.
-const domSnapshot = createDomSnapshotSupport(parser, '[data-message-author-role]')
-
 // Register the shared popup-message handler (see src/providers/parser-runtime.ts)
 registerParserMessageHandler({
   platform: 'chatgpt',
   parser,
-  getSnapshotContext: domSnapshot.getSnapshotContext,
-  capturePageSnapshot: domSnapshot.capturePageSnapshot,
   extractConversationId: url => url.match(/\/c\/([a-f0-9-]+)/)?.[1] ?? null,
   requireApiDetailForCurrentExport: true,
   preferApiDetailWhenComplete: true,
   apiDetailUnavailableError:
-    'ChatGPT did not return a verifiably complete active branch. Export was stopped instead of saving a potentially truncated page snapshot. Reload ChatGPT and try again.'
+    'ChatGPT did not return a verifiably complete active branch. Export was stopped instead of saving a potentially truncated page. Reload ChatGPT and try again.'
 })
 
 // Run on page load

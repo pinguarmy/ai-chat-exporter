@@ -487,7 +487,6 @@ describe('authoritative API runtime guard', () => {
     expect(response.error).toBe('Complete Claude history unavailable.')
     expect(response.meta).toMatchObject({
       apiDetailRequired: true,
-      pageFallbackSupported: false,
       domMessageCount: 8
     })
   })

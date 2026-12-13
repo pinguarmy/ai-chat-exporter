@@ -7,8 +7,6 @@ import { buildArchive } from '../../../src/core/export-archive'
 import { exportConversationFile, finalizeExport } from '../../../src/platform/export-download'
 import { isConversationExportable } from '../../../src/core/conversation-integrity'
 import { selectConversationMessages } from '../../../src/core/message-selection'
-import { buildPageSnapshot } from '../../../src/core/page-snapshot'
-import { downloadPageSnapshot } from '../../../src/platform/snapshot-download'
 import { exportCoverage } from '../../../src/core/export-coverage'
 import type { Conversation, ExportOptions } from '../../../src/core/types'
 
@@ -117,34 +115,6 @@ describe('partial export contract', () => {
     expect(sendMessage).toHaveBeenCalledOnce()
     expect(sendMessage.mock.calls[0][0].data.conversation.rawProviderPayload).toBeUndefined()
     expect(JSON.stringify(sendMessage.mock.calls)).not.toContain('provider-only')
-  })
-  it('selects snapshot positions after safe-share and preserves both scope notices', async () => {
-    const snapshot = buildPageSnapshot(
-      {
-        ...source,
-        platform: 'gemini',
-        messages: source.messages.map((m, i) => ({
-          ...m,
-          content: `${m.content} ${i === 1 ? 'sk-1234567890abcdefghijklmnop' : ''}`
-        }))
-      },
-      'idle',
-      1700000000000,
-      'capture-test'
-    )
-    await downloadPageSnapshot(
-      snapshot,
-      'markdown',
-      { safeShare: true, includeMetadata: false },
-      { selection: { mode: 'selected', selectedIndexes: [1] } }
-    )
-    const body = downloaded.join('')
-    expect(body).toContain('Page snapshot')
-    expect(body).toContain('Partial export: 1 of 3 messages')
-    expect(body).toContain('Selected answer')
-    expect(body).not.toContain('Question not selected')
-    expect(body).not.toContain('sk-1234567890abcdefghijklmnop')
-    expect(sendMessage).not.toHaveBeenCalled()
   })
   it('reports only included represented resources, not a complete provider inventory', () => {
     const rich = {

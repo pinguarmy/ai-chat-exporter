@@ -14,7 +14,6 @@ vi.mock('../../../src/platform/preview-snapshots', () => ({
 }))
 
 import { useCurrentConversation } from '../../../src/components/popup/hooks/useCurrentConversation'
-import { useHandoffRefs } from '../../../src/components/popup/hooks/useHandoffRefs'
 
 type TabListener = (tabId: number, changeInfo: Record<string, unknown>) => void
 
@@ -72,18 +71,11 @@ function mount() {
   const resetListForNewTab = vi.fn()
   const setters = { setSuccess: vi.fn(), setExportNotice: vi.fn(), setExportResult: vi.fn() }
   const view = renderHook(() => {
-    const handoff = useHandoffRefs()
-    const current = useCurrentConversation({ T, handoff, resetListForNewTab, ...setters })
-    return { handoff, current }
+    const current = useCurrentConversation({ T, resetListForNewTab, ...setters })
+    return { current }
   })
   return { ...view, resetListForNewTab, setters }
 }
-
-/** `chrome.tabs.query` is overloaded (promise and callback); mock the promise form. */
-const mockTabQuery = (tabs: chrome.tabs.Tab[]) =>
-  vi
-    .mocked(chrome.tabs.query as (queryInfo: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>)
-    .mockResolvedValue(tabs)
 
 describe('useCurrentConversation', () => {
   it('detects the provider, binds the tab and commits the verified conversation', async () => {
@@ -91,7 +83,6 @@ describe('useCurrentConversation', () => {
 
     await waitFor(() => expect(result.current.current.conversation?.id).toBe('one'))
     expect(result.current.current.platform).toBe('chatgpt')
-    expect(result.current.current.sourceTabId).toBe(TAB_ID)
     expect(result.current.current.currentReadError).toBeNull()
     expect(sendMessage).toHaveBeenCalledWith(TAB_ID, {
       type: 'PARSE_CONVERSATION',
@@ -185,46 +176,5 @@ describe('useCurrentConversation', () => {
       await vi.advanceTimersByTimeAsync(300)
     })
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
-  })
-
-  it('keeps a hand-off restored selection instead of resetting the list for a new tab', async () => {
-    const resetListForNewTab = vi.fn()
-    const { result } = renderHook(() => {
-      const handoff = useHandoffRefs()
-      // A restore is in flight before the first detection resolves.
-      handoff.handoffInflightRef.current = true
-      const current = useCurrentConversation({
-        T,
-        handoff,
-        resetListForNewTab,
-        setSuccess: vi.fn(),
-        setExportNotice: vi.fn(),
-        setExportResult: vi.fn()
-      })
-      return { handoff, current }
-    })
-
-    await waitFor(() => expect(result.current.current.conversation?.id).toBe('one'))
-    expect(resetListForNewTab).not.toHaveBeenCalled()
-  })
-
-  it('consumes the one-shot reset skip so the next new tab does reset', async () => {
-    const { result, resetListForNewTab } = mount()
-    await waitFor(() => expect(result.current.current.conversation?.id).toBe('one'))
-    expect(resetListForNewTab).toHaveBeenCalledTimes(1)
-
-    result.current.handoff.handoffResetSkipRef.current = true
-    mockTabQuery([{ id: TAB_ID + 1, url: tabUrl } as chrome.tabs.Tab])
-    await act(async () => {
-      await result.current.current.detectPlatformAndConversation()
-    })
-    expect(resetListForNewTab).toHaveBeenCalledTimes(1)
-    expect(result.current.handoff.handoffResetSkipRef.current).toBe(false)
-
-    mockTabQuery([{ id: TAB_ID + 2, url: tabUrl } as chrome.tabs.Tab])
-    await act(async () => {
-      await result.current.current.detectPlatformAndConversation()
-    })
-    expect(resetListForNewTab).toHaveBeenCalledTimes(2)
   })
 })

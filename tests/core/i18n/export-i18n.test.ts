@@ -8,29 +8,20 @@ import type { Conversation, ExportOptions } from '../../../src/core/types'
 
 const LOCALES: Locale[] = ['en', 'zh-CN', 'zh-TW', 'de', 'ja', 'ko']
 
-const snapshotConversation: Conversation = {
+const imageConversation: Conversation = {
   id: 'c',
-  title: 'Snapshot',
+  title: 'Images',
   platform: 'claude',
   url: '',
   messages: [
+    { id: 'u', role: 'user', content: 'Show me' },
     {
       id: 'm',
       role: 'assistant',
       content: 'Result',
-      attachments: [
-        { type: 'image', name: '', url: '' },
-        { type: 'image', name: 'Remote', url: 'https://example.invalid/a.png' }
-      ]
+      attachments: [{ type: 'image', name: '', url: '' }]
     }
-  ],
-  snapshot: {
-    kind: 'page-snapshot',
-    captureId: 'capture',
-    capturedAt: 1,
-    scope: 'observed-dom',
-    generationState: 'idle'
-  }
+  ]
 }
 
 const baseOptions: ExportOptions = {
@@ -42,34 +33,19 @@ const baseOptions: ExportOptions = {
 }
 
 describe('exported-document image labels', () => {
-  it('keeps the English Markdown bullets byte-identical', () => {
-    const markdown = conversationToMarkdown(snapshotConversation, baseOptions)
-    expect(markdown).toContain('- Image attachment (image omitted)')
-    expect(markdown).toContain('- Remote (external image content is not embedded)')
-    const disabled = conversationToMarkdown(snapshotConversation, {
-      ...baseOptions,
-      includeImages: false
-    })
-    expect(disabled).toContain('- Remote (image omitted)')
+  it('labels an unavailable image in English Markdown and HTML', () => {
+    expect(conversationToMarkdown(imageConversation, baseOptions)).toContain(
+      '- Image attachment (Image unavailable)'
+    )
+    expect(conversationToHtml(imageConversation, { ...baseOptions, format: 'pdf' })).toContain(
+      'Image (image unavailable)'
+    )
   })
 
-  it('keeps the English HTML snapshot labels identical', () => {
-    const html = conversationToHtml(snapshotConversation, { ...baseOptions, format: 'pdf' })
-    expect(html).toContain('Image attachment (image omitted)')
-    expect(html).toContain('Remote (external image content is not embedded)')
-  })
-
-  it('translates the snapshot bullets for a non-English locale', () => {
-    const markdown = conversationToMarkdown(snapshotConversation, { ...baseOptions, locale: 'de' })
-    expect(markdown).toContain('- Bildanhang (Bild ausgelassen)')
-    expect(markdown).toContain('- Remote (externer Bildinhalt nicht eingebettet)')
-    expect(markdown).not.toContain('image omitted')
-    const html = conversationToHtml(snapshotConversation, {
-      ...baseOptions,
-      format: 'pdf',
-      locale: 'ja'
-    })
-    expect(html).toContain('画像添付 (画像は省略されました)')
+  it('translates the unavailable-image label for a non-English locale', () => {
+    const markdown = conversationToMarkdown(imageConversation, { ...baseOptions, locale: 'de' })
+    expect(markdown).toContain(`- ${t('Image attachment', 'de')} (${t('Image unavailable', 'de')})`)
+    expect(markdown).not.toContain('Image unavailable)')
   })
 })
 
@@ -82,7 +58,7 @@ describe('Platform label', () => {
     expect(labels.get('ko')).toBe('플랫폼')
     for (const locale of LOCALES.filter(locale => locale !== 'en'))
       expect(labels.get(locale)).not.toBe('Platform')
-    const markdown = conversationToMarkdown(snapshotConversation, { ...baseOptions, locale: 'ko' })
+    const markdown = conversationToMarkdown(imageConversation, { ...baseOptions, locale: 'ko' })
     expect(markdown).toContain('- **플랫폼:**')
   })
 })
@@ -92,8 +68,6 @@ describe('new catalogue keys', () => {
     'Settings could not be saved.',
     'Settings could not be saved. Please retry.',
     'Image attachment',
-    'image omitted',
-    'external image content is not embedded',
     'image unavailable'
   ] as const
 

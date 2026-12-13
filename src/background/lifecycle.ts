@@ -16,8 +16,6 @@ import {
   cleanupExpiredPreviewSnapshots,
   sweepUnindexedPreviewSnapshots
 } from '../platform/preview-snapshots'
-import { cleanupPageSnapshotPreviews } from '../platform/page-snapshot-cache'
-import { cleanupRecoveryDrafts } from '../platform/recovery-drafts'
 import { MANUAL_RESUME_ALARM } from '../core/manual-export-job'
 import { resumeManualJobFromAlarm } from '../platform/manual-export-job'
 import { isScheduledRunActive, startScheduledExport } from './scheduled-export'
@@ -74,9 +72,21 @@ export async function syncScheduledExportAlarm(): Promise<void> {
   }
 }
 
+/** Storage left behind by features removed in 1.8 (page snapshots, local recovery). */
+const RETIRED_KEY_PREFIXES = ['recoveryDraft', 'recoveryPendingPauses', 'page-snapshot-preview-']
+const RETIRED_KEYS = ['pageSnapshotPreviewIndex']
+
+export async function removeRetiredStorage(): Promise<void> {
+  const keys = Object.keys(await chrome.storage.local.get(null)).filter(
+    key => RETIRED_KEYS.includes(key) || RETIRED_KEY_PREFIXES.some(prefix => key.startsWith(prefix))
+  )
+  if (keys.length > 0) await chrome.storage.local.remove(keys)
+}
+
 /** Listen for extension installation. */
 export function registerInstallListener(): void {
   chrome.runtime.onInstalled.addListener(details => {
+    if (details.reason === 'update') void removeRetiredStorage().catch(() => undefined)
     if (details.reason === 'install') {
       // Set default settings on first install
       void chrome.storage.local
@@ -120,10 +130,6 @@ export async function allowContentScriptSessionStorage(): Promise<boolean> {
  */
 export function runStartupCleanup(): void {
   void sweepUnindexedPreviewSnapshots()
-  void cleanupPageSnapshotPreviews().catch(() =>
-    log.warn('Snapshot temporary cache cleanup will retry')
-  )
-  void cleanupRecoveryDrafts().catch(() => log.warn('Recovery draft cleanup will retry'))
 }
 
 /**
@@ -164,8 +170,6 @@ export function registerAlarmListener(): void {
       // area with get(null) would deserialize every cached conversation and
       // credential on each pass just to filter by prefix.
       await cleanupExpiredPreviewSnapshots()
-      await cleanupPageSnapshotPreviews()
-      await cleanupRecoveryDrafts()
       if (!isScheduledRunActive()) await reconcilePendingDownloads()
     } catch (error) {
       log.warn(`Cleanup failed; retained state will be retried (${errorName(error)})`)

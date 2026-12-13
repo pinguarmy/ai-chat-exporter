@@ -1,8 +1,4 @@
-/**
- * Outcome/message state shared by every popup action (current export, bulk
- * export, workspace hand-off). State only: no effects, so call order relative
- * to effectful hooks is irrelevant.
- */
+/** Outcome/message state shared by the current-chat and bulk exports. */
 
 import { useState } from 'react'
 
@@ -14,13 +10,6 @@ export function usePopupStatus() {
   const [exportNotice, setExportNotice] = useState<string | null>(null)
   // Filename of the last current-chat export whose download actually completed.
   const [exportResult, setExportResult] = useState<string | null>(null)
-  // Workspace hand-off restore problems (expired/used/mismatched) or restored
-  // selections that no longer exist in the refreshed list.
-  const [handoffNotice, setHandoffNotice] = useState<string | null>(null)
-  // Session storage unavailable when opening the workspace; the user chose
-  // nothing yet, so the popup stays put and offers an explicit fallback.
-  const [workspaceHandoffError, setWorkspaceHandoffError] = useState(false)
-  const [snapshotNoticeMessage, setSnapshotNoticeMessage] = useState<string | null>(null)
 
   return {
     error,
@@ -30,13 +19,7 @@ export function usePopupStatus() {
     exportNotice,
     setExportNotice,
     exportResult,
-    setExportResult,
-    handoffNotice,
-    setHandoffNotice,
-    workspaceHandoffError,
-    setWorkspaceHandoffError,
-    snapshotNoticeMessage,
-    setSnapshotNoticeMessage
+    setExportResult
   }
 }
 

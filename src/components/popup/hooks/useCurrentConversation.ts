@@ -10,11 +10,9 @@ import { requestPreviewSnapshot } from '../../../platform/preview-snapshots'
 import { resolveConversationTitle } from '../../../core/conversation-title'
 import type { Conversation } from '../../../core/types'
 import { detectPlatformFromUrl, targetTabs, type Translate } from '../popup-utils'
-import type { HandoffRefs } from './useHandoffRefs'
 
 interface Options {
   T: Translate
-  handoff: HandoffRefs
   resetListForNewTab: () => void
   setSuccess: (value: string | null) => void
   setExportNotice: (value: string | null) => void
@@ -23,7 +21,6 @@ interface Options {
 
 export function useCurrentConversation({
   T,
-  handoff,
   resetListForNewTab,
   setSuccess,
   setExportNotice,
@@ -39,9 +36,8 @@ export function useCurrentConversation({
   const detectedTabRef = useRef<number | null>(null)
   // URL of the last committed detection; export outcomes belong to it.
   const detectedUrlRef = useRef<string | null>(null)
-  // The tab the popup is bound to (via ?sourceTab= or the active tab). Drives
-  // the page-snapshot panel and immediate navigation invalidation.
-  const [sourceTabId, setSourceTabId] = useState<number | undefined>(undefined)
+  // The tab the popup is bound to (via ?sourceTab= or the active tab), for
+  // immediate navigation invalidation.
   const sourceTabIdRef = useRef<number | undefined>(undefined)
 
   /** Detect the active provider and load a safe exportable conversation. */
@@ -55,27 +51,12 @@ export function useCurrentConversation({
       const [tab] = await targetTabs()
       if (!isLatestRequest() || !tab?.id || !tab.url) return
 
-      // Bind the snapshot panel and the navigation guard to this tab before
-      // any content-script round trip so mid-flight updates can invalidate.
-      if (sourceTabIdRef.current !== tab.id) {
-        sourceTabIdRef.current = tab.id
-        setSourceTabId(tab.id)
-      }
-
+      // Bind the navigation guard to this tab before any content-script
+      // round trip so mid-flight updates can invalidate.
+      sourceTabIdRef.current = tab.id
       if (detectedTabRef.current !== tab.id) {
         detectedTabRef.current = tab.id
-        // A workspace hand-off restore owns the selection/list for this tab;
-        // the detection reset must not wipe or supersede it, even when the
-        // first detection resolves after the restore has already applied.
-        if (
-          handoff.handoffInflightRef.current ||
-          handoff.restoredSelectionRef.current ||
-          handoff.handoffResetSkipRef.current
-        ) {
-          handoff.handoffResetSkipRef.current = false
-        } else {
-          resetListForNewTab()
-        }
+        resetListForNewTab()
       }
       detected = detectPlatformFromUrl(tab.url)
       setPlatform(detected)
@@ -178,8 +159,6 @@ export function useCurrentConversation({
     conversation,
     currentReadError,
     noCurrentConversation,
-    sourceTabId,
-    detectionSequenceRef,
     detectPlatformAndConversation
   }
 }

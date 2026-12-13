@@ -64,8 +64,6 @@ export async function buildArchive(
   exporterVersion: string,
   exportedAt = Date.now()
 ) {
-  if (conversation.snapshot)
-    throw new Error('Page snapshots cannot be exported as complete archives')
   if (conversation.selection)
     throw new Error('Selected messages cannot be exported as complete archives')
   const files: Record<string, Uint8Array> = {}

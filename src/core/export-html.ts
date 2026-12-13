@@ -24,7 +24,6 @@ import { isTranscriptVerified } from './conversation-integrity'
 import { splitFencedCode } from './markdown-fence'
 import { localeTag, t, type Locale } from './i18n'
 import { sanitizePreviewHtml } from './preview-sanitize'
-import { snapshotNotice } from './snapshot-notice'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
 import { redactShareText } from './share-redaction'
@@ -122,8 +121,7 @@ export function formatMessageTimestamp(value: number | Date, locale: Locale = 'e
  */
 export function conversationToHtml(conversation: Conversation, options: ExportOptions): string {
   if (options.safeShare) {
-    if (!conversation.snapshot)
-      conversation = prepareShareCopy(conversation, options.referenceExportMode)
+    conversation = prepareShareCopy(conversation, options.referenceExportMode)
     if (options.assistantDisplayName)
       options = {
         ...options,
@@ -149,10 +147,9 @@ export function conversationToHtml(conversation: Conversation, options: ExportOp
 </head>
 <body class="pdf-document-root pdf-style-${pdfStyle}">
   <div class="conversation">
-    ${options.safeShare ? `<aside class="snapshot-notice">${escapeHtml(t('Heuristic credential redaction only. Review names, private content and unrecognized secrets before sharing.', locale))}</aside>` : ''}
+    ${options.safeShare ? `<aside class="export-notice">${escapeHtml(t('Heuristic credential redaction only. Review names, private content and unrecognized secrets before sharing.', locale))}</aside>` : ''}
     ${options.includeMetadata ? generateMetadataSection(conversation, platform, locale) : ''}
-    ${conversation.snapshot ? `<aside class="snapshot-notice">${escapeHtml(snapshotNotice(conversation.snapshot, locale))}</aside>` : ''}
-    ${conversation.selection ? `<aside class="snapshot-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale) || '')}</aside>` : ''}
+    ${conversation.selection ? `<aside class="export-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale) || '')}</aside>` : ''}
 
     <div class="messages">
       ${conversation.messages.map(msg => generateMessageHtml(msg, conversation, options)).join('\n')}
@@ -326,14 +323,10 @@ function generateMessageHtml(
       content += `<figure class="image" data-pdf-block="image"><img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.name || t('Image', locale))}" /></figure>\n`
     })
 
-    if (!conversation.snapshot && options.includeImages !== false) {
+    if (options.includeImages !== false) {
       for (const image of attachments.filter(a => a.type === 'image' && !a.url)) {
         content += `<div class="attachments">${escapeHtml(image.name || t('Image', locale))} (${t('image unavailable', locale)})</div>\n`
       }
-    }
-    if (conversation.snapshot) {
-      for (const image of attachments.filter(a => a.type === 'image'))
-        content += `<div class="attachments">${escapeHtml(image.name || t('Image attachment', locale))} (${options.includeImages === false || !image.url ? t('image omitted', locale) : t('external image content is not embedded', locale)})</div>\n`
     }
     const otherAttachments = attachments.filter(a => a.type !== 'image')
     if (otherAttachments.length > 0) {
@@ -1025,7 +1018,7 @@ function getPrintStyles(_pdfStyle: PdfStyle = 'minimal'): string {
       page-break-inside: auto;
     }
 
-    .snapshot-notice { margin: 16px auto; max-width: 680px; padding: 12px 16px; border-left: 3px solid #6b7280; background: #f3f4f6; color: #374151; overflow-wrap: anywhere; }
+    .export-notice { margin: 16px auto; max-width: 680px; padding: 12px 16px; border-left: 3px solid #6b7280; background: #f3f4f6; color: #374151; overflow-wrap: anywhere; }
 
     .messages .message:first-child {
       padding-top: 14px;

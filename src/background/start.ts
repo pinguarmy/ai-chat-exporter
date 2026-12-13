@@ -24,7 +24,6 @@ import {
   syncScheduledExportAlarm
 } from './lifecycle'
 import { initializeManualBackgroundJobs } from './manual-export'
-import { registerRecoveryListeners, startRecoveryInitialization } from './recovery'
 import { onRuntimeMessage } from './router'
 
 export function startBackground(): void {
@@ -34,11 +33,9 @@ export function startBackground(): void {
   initializeManualBackgroundJobs()
   registerDownloadListeners()
   runStartupCleanup()
-  registerRecoveryListeners()
   void syncScheduledExportAlarm()
   registerSettingsAlarmSync()
   ensureCleanupAlarm()
   chrome.runtime.onMessage.addListener(onRuntimeMessage)
-  startRecoveryInitialization()
   registerAlarmListener()
 }

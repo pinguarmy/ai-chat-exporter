@@ -1,22 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { buildPageSnapshot } from '../../../src/core/page-snapshot'
 import Preview from '../../../src/tabs/preview'
 import { storageGetMock } from '../../helpers/chrome-mock'
 
 const download = vi.fn().mockResolvedValue('saved')
-const snapshotDownload = vi.fn().mockResolvedValue('saved')
-const load = vi.fn()
 vi.mock('../../../src/platform/export-download', () => ({
   exportConversationFile: (...args: unknown[]) => download(...args)
-}))
-vi.mock('../../../src/platform/snapshot-download', () => ({
-  downloadPageSnapshot: (...args: unknown[]) => snapshotDownload(...args)
-}))
-vi.mock('../../../src/platform/page-snapshot-cache', () => ({
-  loadPageSnapshotPreview: (...args: unknown[]) => load(...args),
-  deletePageSnapshotPreview: vi.fn()
 }))
 vi.mock('../../../src/hooks/use-full-page-scroll', () => ({ useFullPageScroll: () => {} }))
 vi.mock('../../../src/hooks/use-theme-sync', () => ({ useThemeSync: () => {} }))
@@ -154,40 +144,5 @@ describe('preview message selection', () => {
       'disabled',
       true
     )
-  })
-  it('uses the snapshot flow with original capture and prepared message indexes', async () => {
-    const snapshot = buildPageSnapshot(conversation, 'idle', 1760000000000, 'capture')
-    load.mockResolvedValue({ snapshot, settings: { safeShare: true } })
-    history.replaceState(null, '', '?snapshot=capture')
-    render(<Preview />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Select messages' }))
-    fireEvent.click(screen.getByLabelText('Select message 1'))
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
-    expect(vi.mocked(navigator.clipboard.writeText).mock.calls[0][0]).toContain('First question')
-    fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }))
-    await waitFor(() => expect(snapshotDownload).toHaveBeenCalledTimes(1))
-    expect(snapshotDownload.mock.calls[0][0]).toBe(snapshot)
-    expect(snapshotDownload.mock.calls[0][3].selection).toEqual({
-      mode: 'selected',
-      selectedIndexes: [0]
-    })
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Download PDF' })).toHaveProperty('disabled', false)
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Last answer' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(2))
-    const lastCopy = vi.mocked(navigator.clipboard.writeText).mock.calls[1][0]
-    expect(lastCopy).toContain('The answer')
-    expect(lastCopy).not.toContain('First question')
-    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
-    await waitFor(() => expect(snapshotDownload).toHaveBeenCalledTimes(2))
-    expect(snapshotDownload.mock.calls[1][0]).toBe(snapshot)
-    expect(snapshotDownload.mock.calls[1][3].selection).toEqual({
-      mode: 'last-answer',
-      selectedIndexes: [0]
-    })
-    expect(screen.getByText(/complete history has not been verified/)).toBeTruthy()
   })
 })

@@ -15,7 +15,7 @@
  * - failures never log private conversation content.
  */
 import type { RecentChatGptPage } from '../core/recent-chatgpt'
-import type { Conversation, ConversationListItem, PageSnapshot } from '../core/types'
+import type { Conversation, ConversationListItem } from '../core/types'
 import type { ProviderRequestOptions } from '../core/run-deadline'
 
 export interface ProviderParser {
@@ -65,12 +65,4 @@ export interface ProviderParser {
 
   /** Optional source/completeness metadata for the latest list fetch. */
   getConversationListMeta?: () => Record<string, unknown>
-
-  /**
-   * Optional observed-DOM page-snapshot capability (Gemini only for now).
-   * Implementations must read only the live DOM, never the provider detail or
-   * list APIs, and must not be routed through the PARSE_CONVERSATION override
-   * or the detail-failure cache.
-   */
-  capturePageSnapshot?: () => Promise<PageSnapshot>
 }

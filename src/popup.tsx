@@ -1,13 +1,6 @@
 /**
- * Popup entry point (thin shell).
- * Wires the popup hooks together and lays out the header, the Current Chat /
- * Bulk Export tabs and the footers. State and effects live in
- * `components/popup/hooks`, markup in `components/popup`.
- *
- * Hook call order matters: effects run in call order, so the effectful hooks
- * (settings load, tab detection, manual job, workspace hand-off, theme/locale
- * sync) are called in the same order the original single component declared
- * their effects.
+ * Popup: header, the Current Chat / Bulk Export tabs and the footers. State
+ * and effects live in `components/popup/hooks`, markup in `components/popup`.
  */
 
 import { useState } from 'react'
@@ -30,11 +23,9 @@ import { useConversationList } from './components/popup/hooks/useConversationLis
 import { useCurrentConversation } from './components/popup/hooks/useCurrentConversation'
 import { useCurrentExport } from './components/popup/hooks/useCurrentExport'
 import { useExportRun } from './components/popup/hooks/useExportRun'
-import { useHandoffRefs } from './components/popup/hooks/useHandoffRefs'
 import { useManualJob } from './components/popup/hooks/useManualJob'
 import { usePopupSettings } from './components/popup/hooks/usePopupSettings'
 import { usePopupStatus } from './components/popup/hooks/usePopupStatus'
-import { useWorkspaceHandoff } from './components/popup/hooks/useWorkspaceHandoff'
 import { useThemeSync } from './hooks/use-theme-sync'
 import { useLocaleSync } from './hooks/use-locale-sync'
 import type { ExportFormat } from './core/types'
@@ -53,17 +44,13 @@ export default function Popup() {
     locale,
     T,
     settings,
-    setSettings,
-    pendingSettingsRef,
     settingsDirty,
-    setSettingsDirty,
     handleOptionChange,
     saveExportDefaults,
     resetExportDefaults
   } = usePopupSettings({ setError: status.setError, setFormat })
 
-  const handoff = useHandoffRefs()
-  const list = useConversationList({ locale, handoff, setHandoffNotice: status.setHandoffNotice })
+  const list = useConversationList()
   const rules = useBulkSelectionRules({
     T,
     conversationList: list.conversationList,
@@ -74,7 +61,6 @@ export default function Popup() {
   })
   const current = useCurrentConversation({
     T,
-    handoff,
     resetListForNewTab: list.resetForNewTab,
     setSuccess: status.setSuccess,
     setExportNotice: status.setExportNotice,
@@ -88,43 +74,14 @@ export default function Popup() {
   })
   const run = useExportRun({ T, manualJob: job.manualJob, setError: status.setError })
 
-  const { openWorkspace } = useWorkspaceHandoff({
-    T,
-    handoff,
-    settings,
-    setSettings,
-    pendingSettingsRef,
-    setSettingsDirty,
-    tabMode,
-    setTabMode,
-    format,
-    setFormat,
-    selectedIds: list.selectedIds,
-    setSelectedIds: list.setSelectedIds,
-    searchQuery: rules.searchQuery,
-    setSearchQuery: rules.setSearchQuery,
-    bulkFromDate: rules.bulkFromDate,
-    setBulkFromDate: rules.setBulkFromDate,
-    bulkToDate: rules.bulkToDate,
-    setBulkToDate: rules.setBulkToDate,
-    bulkSelectionLimit: rules.bulkSelectionLimit,
-    setBulkSelectionLimit: rules.setBulkSelectionLimit,
-    setHandoffNotice: status.setHandoffNotice,
-    setWorkspaceHandoffError: status.setWorkspaceHandoffError,
-    fetchConversationList: list.fetchConversationList
-  })
-
   useThemeSync(settings?.theme)
   useLocaleSync(locale)
 
   const { handleExport, openDownloadFolder } = useCurrentExport({
     T,
-    locale,
     conversation: current.conversation,
     format,
     settings,
-    sourceTabId: current.sourceTabId,
-    detectionSequenceRef: current.detectionSequenceRef,
     run,
     status
   })
@@ -201,12 +158,6 @@ export default function Popup() {
           </button>
         </div>
 
-        {status.handoffNotice && (
-          <div className="message notice" role="status">
-            {status.handoffNotice}
-          </div>
-        )}
-
         {tabMode === 'current' && (
           <CurrentChatPanel
             platform={current.platform}
@@ -214,7 +165,6 @@ export default function Popup() {
             currentReadError={current.currentReadError}
             error={status.error}
             noCurrentConversation={current.noCurrentConversation}
-            sourceTabId={current.sourceTabId}
             locale={locale}
             T={T}
             settings={settings}
@@ -222,7 +172,6 @@ export default function Popup() {
             setFormat={setFormat}
             loading={run.loading}
             stoppingExport={run.stoppingExport}
-            snapshotNoticeMessage={status.snapshotNoticeMessage}
             exportNotice={status.exportNotice}
             exportResult={status.exportResult}
             success={status.success}
@@ -237,7 +186,6 @@ export default function Popup() {
             stopActiveExport={run.stopActiveExport}
             openDownloadFolder={openDownloadFolder}
             openOptions={openOptions}
-            openWorkspace={() => openWorkspace()}
             detectPlatformAndConversation={current.detectPlatformAndConversation}
             switchToBulk={switchToBulk}
           />
@@ -289,12 +237,10 @@ export default function Popup() {
             exportNotice={status.exportNotice}
             error={status.error}
             success={status.success}
-            workspaceHandoffError={status.workspaceHandoffError}
-            openWorkspace={openWorkspace}
           />
         )}
       </div>
-      <SupportFooter locale={locale} T={T} />
+      <SupportFooter locale={locale} />
       {tabMode === 'bulk' && (
         <BulkFooter
           locale={locale}
