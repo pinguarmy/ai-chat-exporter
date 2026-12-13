@@ -24,7 +24,6 @@ export const exportOptions = {
     '{0} 正在限制請求。可按「繼續剩餘」繼續。已完成的檔案會保留。',
   'Conversation ID': '對話 ID',
   'Keep this popup open for PDF or Save As exports.': 'PDF 或另存新檔匯出需保持彈出視窗開啟。',
-  'Open full export workspace': '開啟完整匯出工作頁',
   'Resume remaining': '繼續剩餘項',
   Interrupted: '已中斷',
   Finished: '已結束',
@@ -55,22 +54,7 @@ export const exportOptions = {
   'Up to {0}': '最多 {0} 則',
   'Skip archived': '略過已封存',
   'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    '點擊套用後依條件勾選。手動勾選可以超過此數量。',
-  'Stage recently changed chats': '暫存最近有變動的對話',
-  'Save verified versions as Markdown in AI Chat Exports/ChatGPT Recent.':
-    '將已驗證的版本以 Markdown 格式儲存到 AI Chat Exports/ChatGPT Recent。',
-  'Recent ChatGPT detail requests per run': 'ChatGPT 最近變更模式每次詳細資料請求上限',
-  'The total run limit and shared request delay also apply. A higher limit does not guarantee more downloads or continued access.':
-    '每次執行的總上限和共用請求間隔仍適用。調高上限並不能保證下載更多對話或持續存取服務。',
-  'Each scheduled check reads one page for today and yesterday in your local time. A weekly schedule can miss several days. Turning this off pauses the ChatGPT schedule.':
-    '每次排程檢查只讀取一頁，找出本地時間今天和昨天有活動的對話。每週檢查可能漏掉幾天的對話。關閉此模式會暫停 ChatGPT 排程匯出。',
-  'Stopped after {0} failed attempts in a row.': '連續 {0} 個對話無法儲存，本次檢查已停止。',
-  'The first list page may not cover the full activity window.':
-    '第一頁清單可能未涵蓋整個活動時間範圍。',
-  '{0} not attempted on this page, {1} with no known saved version, {2} already up to date.':
-    '本頁有 {0} 個對話未嘗試匯出、{1} 個沒有已知的儲存版本、{2} 個已是最新。',
-  'ChatGPT checks are paused until {0} after a provider restriction.':
-    'ChatGPT 限制了存取，排程檢查已暫停至 {0}。'
+    '點擊套用後依條件勾選。手動勾選可以超過此數量。'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */
@@ -88,13 +72,9 @@ export const popup = {
   'Current Chat': '目前聊天',
   'Bulk Export': '批次匯出',
   'No Chat Detected': '未偵測到聊天',
-  'Open a conversation on a supported platform to export:': '在支援的平台上開啟一個對話即可匯出：',
   '{0} messages': '{0} 則訊息',
   Unknown: '未知',
-  'Live Preview ↗': '即時預覽 ↗',
   'Quick Export': '快速匯出',
-  'Exported as Markdown!': '已匯出為 Markdown！',
-  'PDF exported successfully!': 'PDF 匯出成功！',
   'Export failed': '匯出失敗',
   'Could not read this conversation.': '無法讀取此對話。',
   'No conversation to export': '沒有可匯出的對話',
@@ -133,7 +113,6 @@ export const popup = {
     '{0} 在 {1} 頁後僅傳回部分歷史。目前計數不完整，請重新整理重試。',
   '{0} full history could not be loaded. Showing only currently visible sidebar items; refresh to retry.':
     '無法載入 {0} 的完整歷史；目前僅顯示可見的側邊欄項目，請重新整理重試。',
-  '{0} history request failed: {1}': '{0} 歷史請求失敗：{1}',
   'Export Content': '匯出內容',
   PDF: 'PDF',
   'PDF Appearance': 'PDF 外觀',
@@ -148,7 +127,6 @@ export const popup = {
   'Show input and answer times when available': '有時間資料時顯示提問和回答時間',
   'Auto (provider/model)': '自動（平台/模型）',
   Structure: '結構',
-  'Advanced options': '進階選項',
   'Export Artifacts': '匯出工件',
   'Isolate code artifacts and documents': '隔離程式碼工件和文件',
   Refresh: '重新整理',
@@ -161,10 +139,6 @@ export const popup = {
     'Gemini 僅傳回部分歷史。請重新整理重試；捲動側邊欄無法補全它。',
   'Gemini full history could not be loaded. Showing only current sidebar items; refresh to retry.':
     '無法載入 Gemini 的完整歷史；目前僅顯示側邊欄項目，請重新整理重試。',
-  'Gemini history request failed. Showing only current sidebar items.':
-    'Gemini 歷史請求失敗，目前僅顯示側邊欄項目。',
-  'Gemini is rate limiting this history request. Showing only current sidebar items.':
-    'Gemini 正在限制這次歷史請求，目前僅顯示側邊欄項目。',
   Started: '開始於',
   'Last active': '最近活動',
   'Date unavailable': '日期不可用',
@@ -304,37 +278,15 @@ export const options = {
   'Enables automated background scans and continuous backup': '啟用自動背景掃描和持續備份',
   'Request Rate Limit Delay': '請求速率限制延遲',
   'Request delay range': '請求延遲範圍',
-  'Max Conversations Per Run': '每次執行最大對話數',
-  'Max total conversations per run': '每次執行的最大對話總數',
-  'Close Tab After Export': '匯出後關閉分頁',
-  'Automatically close tabs spawned for background fetching': '自動關閉為背景讀取產生的分頁',
-  'Platform Schedule Details': '平台排程詳情',
   Frequency: '頻率',
   'Per-platform max': '單一平台上限',
-  'Most chats to attempt from this platform in one scheduled run.':
-    '一次排程執行中，最多嘗試匯出此平台的多少個對話。',
-  'Conversation concurrency': '單一平台對話並行數',
-  'Conversation concurrency for {0}': '{0} 的對話並行數',
-  'Up to {0} detail reads may overlap for {1}. 1 is recommended; higher can finish sooner when requests are slow, but may trigger this provider’s rate limit.':
-    '{1} 最多允許 {0} 個對話詳情讀取重疊進行。建議從 1 開始；請求較慢時調高會更快，但也更可能觸發該平台限流。',
-  '{0} concurrent reads': '{0} 個並行讀取',
-  '1 — Recommended': '1 — 建議',
-  '1 — One platform at a time': '1 — 每次一個平台',
-  '2 — Balanced (recommended)': '2 — 均衡（建議）',
-  '3 — Fastest (up to 3 platforms)': '3 — 最快（最多 3 個平台）',
-  'Platforms in Parallel': '並行平台數',
-  'How many different providers may run together (1–3). This is separate from each provider’s conversation concurrency.':
-    '允許多少個不同平台同時執行（1–3）。這與每個平台的對話並行數分開設定。',
   'Minimum interval between starting detail reads for each provider ({0}s)':
     '同一平台啟動下一次對話詳情讀取前的最小間隔（{0} 秒）',
-  'Total limit across every enabled platform in this one run (1–200). It is a safety budget, not the number saved forever.':
-    '這一次執行中所有已啟用平台合計可處理的上限（1–200）。這是安全預算，不是永久儲存數量。',
   Hourly: '每小時',
   'Every 6 Hours': '每 6 小時',
   Daily: '每天',
   Weekly: '每週',
   'Enable schedule for {0}': '啟用 {0} 的排程',
-  'Frequency for {0}': '{0} 的頻率',
   'Max limit for {0}': '{0} 的最大限制',
   'Background Task Status': '背景任務狀態',
   'Running Auto-Export...': '正在執行自動匯出...',
@@ -342,31 +294,17 @@ export const options = {
   'Last finished:': '上次完成：',
   'Exported:': '已匯出：',
   'Failed:': '失敗：',
-  'Recovered by page fallback:': '頁面備援恢復：',
   'Sign-in required': '需要登入',
   'Ready — signed in': '已就緒 · 已登入',
   'Rate limited — retry later': '已限流 · 請稍後重試',
   'Check failed': '檢查失敗',
-  'Provider rate limit reached': '已觸發平台限流',
-  'Conversation details unavailable': '對話詳情無法使用',
-  'Conversation details incomplete': '對話詳情不完整',
-  'Page fallback unavailable': '頁面備援無法使用',
-  'Page fallback incomplete': '頁面備援內容不完整',
-  'Export content could not be prepared': '匯出內容無法準備',
-  'Download request rejected': '下載請求被拒絕',
   'Download interrupted': '下載被中斷',
-  'Download did not complete in time': '下載未能及時完成',
-  'Export history could not be saved': '匯出歷史無法儲存',
-  'Rate limited: {0}. New reads for these providers stopped; queued conversations remain eligible next run. Reduce conversation concurrency or increase the request delay before retrying.':
-    '已觸發限流：{0}。這些平台不會再啟動新的讀取；排隊中的對話會保留到下次執行。重試前請降低對話並行數或增加請求延遲。',
   'Error:': '錯誤：',
   'No background exports completed yet.': '尚未完成背景匯出。',
   'Trigger Run Now': '立即觸發執行',
   'Clear Logs & History': '清除日誌與歷史',
   'Stopped by user. Completed files were kept; queued conversations will be eligible next run.':
     '使用者已停止任務。已完成檔案會保留；未開始的對話會在下次執行時繼續可匯出。',
-  'Stop requested — finishing the current browser operation.':
-    '已要求停止，正在結束目前的瀏覽器操作。',
   About: '關於',
   'Settings saved successfully!': '設定儲存成功！',
   'Settings could not be saved.': '無法儲存設定。',
@@ -381,14 +319,12 @@ export const preview = {
   'No conversation to preview': '沒有可預覽的對話',
   'Failed to load conversation': '載入對話失敗',
   'Copied!': '已複製！',
-  'Downloaded!': '已下載！',
   'Format:': '格式：',
   Selected: '已選',
   'Detecting...': '正在檢測...',
   'Extracting conversation content': '正在擷取對話內容',
   User: '使用者',
   System: '系統',
-  'Conversation {0} is unavailable for preview': '對話 {0} 無法預覽',
   'Conversation is unavailable': '對話無法使用',
   'Download failed': '下載失敗',
   'View GitHub Repository': '查看 GitHub 儲存庫',
@@ -399,42 +335,14 @@ export const preview = {
   Schedule: '排程',
   On: '已啟用',
   Off: '已停用',
-  'Export interval': '匯出間隔',
-  'Runs every {0} minutes for enabled platforms. You can override an individual platform below.':
-    '已啟用平台每 {0} 分鐘按滾動週期匯出一次；可在下方單獨覆寫某個平台。',
-  'Scheduled export interval (minutes)': '排程匯出間隔（分鐘）',
   min: '分鐘',
-  'Custom interval': '自訂間隔',
-  'Interval (minutes)': '間隔（分鐘）',
-  'Runs on a rolling interval from the last completed run. Very short intervals can trigger provider rate limits.':
-    '將從上次完成執行開始按滾動間隔工作。過短的間隔可能觸發平台限流。',
-  'Runs every {0} minutes, at or shortly after the interval is due.':
-    '每 {0} 分鐘執行一次，在間隔到期時或稍後執行。',
-  'Custom interval for {0}': '{0} 的自訂間隔',
   Collapse: '收起',
   Expand: '展開',
-  Output: '輸出格式',
   'Saved to': '儲存位置',
-  'Scheduled exports are Markdown only — the background worker cannot render PDF. PDF remains available from manual Current Chat and Bulk Export.':
-    '排程匯出僅支援 Markdown：背景工作器無法渲染 PDF。PDF 仍可透過「目前聊天」和「批次匯出」手動產生。',
-  'Runs while Chrome and the extension are alive. The worker checks every 15 minutes, so a set time means at or shortly after it — never to the exact second.':
-    '僅在 Chrome 和擴充功能保持執行時工作。工作器每 15 分鐘檢查一次，因此會在設定時間或稍後執行，無法精確到秒。',
-  'Runs while Chrome and the extension are alive. Changing the interval above applies that rolling schedule to every enabled platform; individual platform settings can override it. A set time means at or shortly after it — never to the exact second.':
-    '僅在 Chrome 和擴充功能保持執行時工作。修改上方間隔會把該滾動週期套用到所有已啟用平台；下方可以單獨覆寫某個平台。設定時間只保證在該時間或稍後執行，無法精確到秒。',
-  'Time (local)': '時間（本地）',
   Day: '星期',
-  'Runs at or shortly after {0}, local time.': '將在本地時間 {0} 或稍後執行。',
-  'No time set — runs on a rolling interval from the last run.':
-    '未設定時間：將從上次執行開始按滾動間隔工作。',
-  'Local time for {0}': '{0} 的本地時間',
-  'Weekday for {0}': '{0} 的星期',
   'Next run: {0}': '下次執行：{0}',
   'Due on the next background check': '將在下次背景檢查時執行',
-  'Calculating next run…': '正在計算下次執行時間…',
-  'Checked {0}': '檢查於 {0}',
-  'Not checked yet': '尚未檢查',
-  'Status reflects the last background check; it does not keep your provider credentials.':
-    '狀態反映最近一次背景檢查；擴充功能不會儲存平台憑據。'
+  'Not checked yet': '尚未檢查'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Generated Markdown/PDF documents */
@@ -459,8 +367,6 @@ export const exportedDocument = {
   Image: '圖片',
   'Image unavailable': '圖片不可用',
   'Image attachment': '圖片附件',
-  'image omitted': '圖片已省略',
-  'external image content is not embedded': '未嵌入外部圖片內容',
   'image unavailable': '圖片不可用',
   Attachment: '附件',
   'Exported from {0} on {1}': '由 {0} 匯出於 {1}'
@@ -484,7 +390,6 @@ export const exportScope = {
     '部分匯出不支援封存組合包，下載將使用 Markdown。',
   'No assistant answer is available to export.': '沒有可匯出的助理回答。',
   'Select at least one message to copy or download.': '請至少選取一則訊息進行複製或下載。',
-  'Select at least one message to export': '請至少選取一則訊息匯出',
   'What this export includes': '本次匯出包含的內容',
   '{0} messages · {1} source references · {2} attachment labels · {3} artifact bodies':
     '{0} 則訊息 · {1} 則來源引用 · {2} 個附件標籤 · {3} 個 Artifact 內文',
@@ -504,171 +409,31 @@ export const exportFlow = {
   'Open download folder': '開啟下載資料夾',
   'Could not open the download folder.': '無法開啟下載資料夾。',
   Cancelled: '已取消',
-  'Recapture failed: {0}': '重新擷取失敗：{0}',
-  'Showing the previous capture from {0}.': '正在顯示 {0} 的上次擷取內容。',
-  'This workspace handoff belongs to a different tab. Defaults were restored; please reselect conversations.':
-    '此工作區接力資料屬於其他分頁。已恢復預設設定，請重新選取對話。',
-  'The workspace handoff expired or was already used. Defaults were restored; please reselect conversations.':
-    '工作區接力資料已過期或已被使用。已恢復預設設定，請重新選取對話。',
-  '{0} restored selection(s) are not in the refreshed list and were skipped.':
-    '已恢復的選取中有 {0} 項不在重新整理後的清單中，已略過。',
   'Per-platform subfolders': '按平台子資料夾',
   'Browser default download folder': '瀏覽器預設下載資料夾',
   'Scope: {0} selected conversations · {1} · saved to {2}':
     '範圍：{0} 個所選對話 · {1} · 儲存至 {2}',
-  'Workspace opened without your current selection: session storage is unavailable.':
-    '開啟工作區時未保留目前所選內容：工作階段儲存不可用。',
   'Reading PDF': '閱讀版 PDF',
   'Editable Markdown': '可編輯 Markdown',
-  'Archive ZIP': '封存 ZIP',
-  'Your current selection could not be carried over: session storage is unavailable. The workspace was not opened.':
-    '無法保留目前所選內容：工作階段儲存不可用，未開啟工作區。',
-  'Open workspace without selection': '開啟不帶所選內容的工作區'
+  'Archive ZIP': '封存 ZIP'
 } satisfies Partial<Record<MessageKey, string>>
 
-/** Page snapshot and local recovery */
+/** Preview and download actions */
 export const snapshot = {
-  'Page snapshot': '頁面快照',
-  'Capture page snapshot': '擷取頁面快照',
-  'Capturing…': '擷取中…',
-  'Save Markdown': '儲存 Markdown',
   'Copy Markdown': '複製 Markdown',
-  'Copying…': '複製中…',
-  'Preview ↗': '預覽 ↗',
-  'Export PDF ↗': '匯出 PDF ↗',
-  Recapture: '重新擷取',
-  'Local recovery': '本機復原',
-  'Protection on': '保護已開啟',
-  Paused: '已暫停',
-  'Stop protection': '停止保護',
-  'Open recovery page': '開啟復原頁面',
-  'Capture failed. Please retry.': '擷取失敗，請重試。',
-  'The page changed while capturing. Please retry.': '擷取期間頁面已變更，請重試。',
-  'Saved {0}': '已儲存 {0}',
-  'This chat could not be verified as complete, so a page snapshot was saved instead: {0}. It contains what the page has loaded.':
-    '無法確認這段對話是否完整，已改為儲存頁面快照：{0}。內容為頁面已載入的部分。',
-  'A page snapshot could not be saved either: {0}': '頁面快照也未能儲存：{0}',
   'Copy failed': '複製失敗',
-  'You can still save what this page shows with “Capture page snapshot” below.':
-    '你仍然可以用下方的「擷取頁面快照」儲存目前頁面顯示的內容。',
-  'Copied Markdown!': '已複製 Markdown！',
-  'Still generating': '仍在生成',
-  'Generation stopped': '生成已停止',
-  'Generation status unknown': '生成狀態不明',
-  'Captured: {0}': '擷取時間：{0}',
-  'Last saved: {0}': '上次儲存：{0}',
-  'Save failed': '儲存失敗',
-  'Save failed: {0}': '儲存失敗：{0}',
-  'Preparing preview…': '正在準備預覽…',
-  'Working…': '處理中…',
   'Download Markdown': '下載 Markdown',
   'Download PDF': '下載 PDF',
   'Cancel download': '取消下載',
-  'Delete temporary snapshot': '刪除暫存快照',
   'Download cancelled': '下載已取消',
-  'Could not delete temporary snapshot': '無法刪除暫存快照',
-  'Local recovery drafts': '本機復原草稿',
-  'No recovery drafts available.': '沒有可用的復原草稿。',
-  'Loading recovery drafts…': '正在載入復原草稿…',
-  'Delete all drafts': '刪除所有草稿',
-  'Delete permanently': '永久刪除',
-  'Confirm deletion': '確認刪除',
-  'Untitled conversation': '未命名對話',
-  'Captured {0}': '擷取於 {0}',
-  'Last saved {0}': '上次儲存於 {0}',
-  'The answer was still generating at capture time.': '擷取時回答仍在生成。',
-  'Generation status at capture time is unknown.': '擷取時的生成狀態不明。',
-  'Snapshot output could not be prepared under the current settings.': '目前設定無法準備快照輸出。',
-  'Page snapshot is unavailable for preview': '頁面快照無法預覽',
-  'Recovery draft is missing or invalid': '復原草稿遺失或無效',
   Delete: '刪除',
   Cancel: '取消',
-  'The source tab was closed before the capture finished. Please retry.':
-    '擷取完成前來源分頁已關閉，請重試。',
-  'Open a supported conversation tab to capture a snapshot.': '開啟支援的對話分頁以擷取快照。',
-  'Download cancelled. Nothing was saved.': '下載已取消，未儲存檔案。',
-  'Preview is unavailable right now.': '目前無法預覽。',
-  'Protection could not be enabled. Please retry.': '無法啟用保護，請重試。',
-  'Protection could not be stopped. Please retry.': '無法停止保護，請重試。',
-  'Save the conversation content currently loaded and readable on this page. The full history is not verified.':
-    '儲存目前頁面已載入且可讀取的對話內容。完整歷史紀錄未經驗證。',
-  'Scope: content observed on this page (DOM only)': '範圍：此頁面上觀察到的內容（僅 DOM）',
-  'The source tab was closed. This captured snapshot can still be exported.':
-    '來源分頁已關閉。仍可匯出已擷取的快照。',
-  'PDF opens in the preview page; keep that tab open until the download finishes.':
-    'PDF 會在預覽頁開啟；下載完成前請保持該分頁開啟。',
-  'Markdown and PDF only — no ZIP archives, raw provider data, or tool records. Output follows your current privacy settings.':
-    '僅支援 Markdown 和 PDF；不含 ZIP、平台原始資料或工具紀錄。輸出遵循目前隱私設定。',
-  'Local protection is on for this conversation.': '此對話的本機保護已開啟。',
-  'Local protection is paused for this conversation.': '此對話的本機保護已暫停。',
-  'Drafts can be viewed and cleared on the recovery page.': '可在復原頁面檢視和清除草稿。',
-  'Enable local protection for this conversation': '為此對話啟用本機保護',
-  'PDF export does not start automatically. Choose Download PDF below when you are ready.':
-    'PDF 不會自動匯出。準備好後請選擇下方的「下載 PDF」。',
-  'Copy and download are disabled. Adjust the output settings and reopen the preview to export this capture.':
-    '複製和下載已停用。調整輸出設定並重新開啟預覽以匯出此次擷取。',
-  'Saved checkpoints contain only observed page content, not complete verified history. They cannot restore a conversation to its provider.':
-    '已儲存檢查點僅包含頁面上觀察到的內容，不是經過驗證的完整歷史紀錄；無法將對話復原至平台。',
-  'Drafts stay only in this browser — retained for up to 7 days and limited to 4 MiB.':
-    '草稿僅保存在此瀏覽器，最多保留 7 天，總量上限 4 MiB。',
-  'Drafts stay only in this browser and are limited to 4 MiB in total.':
-    '草稿僅保存在此瀏覽器，總量上限 4 MiB。',
-  'Optional and off by default. When enabled, the visible content of this conversation is kept as a recovery draft that stays only in this browser, for 7 days unless you choose a longer time on the recovery page, up to 4 MiB in total. Nothing is uploaded or synced, and protection does not restart by itself after the browser restarts.':
-    '預設關閉，可自行開啟。開啟後，此對話的可見內容作為復原草稿僅保存在此瀏覽器，預設保留 7 天（可在復原頁面改長），總量上限 4 MiB。不上傳或同步；瀏覽器重新啟動後保護不會自動恢復。',
-  'Enable expanded local storage': '啟用擴充本機儲存',
-  'Use default storage limits': '使用預設儲存限額',
-  'Expanded storage is on: no fixed draft byte limit. Browser and disk limits still apply; at most 20 drafts.':
-    '擴充儲存已開啟：不設固定草稿位元組上限，仍受瀏覽器和磁碟限制，最多 20 筆草稿。',
-  'Default storage: 1 MiB per draft, 4 MiB total, at most 20 drafts. Existing drafts are not evicted to make room.':
-    '預設儲存：每筆 1 MiB、總量 4 MiB，最多 20 筆。不會為騰出空間刪除現有草稿。',
-  'Expanded storage needs browser permission. It does not upload or sync drafts. Returning to default limits keeps existing drafts but may pause new saves.':
-    '擴充儲存需要瀏覽器權限，不會上傳或同步草稿。恢復預設限額會保留現有草稿，但可能暫停後續儲存。',
-  'Storage permission was not granted. Existing drafts were retained.':
-    '未獲儲存授權，現有草稿已保留。',
-  'Storage setting could not be saved. Please retry.': '儲存設定儲存失敗，請重試。',
-  'Save Markdown directly': '直接儲存 Markdown',
-  'Direct Markdown saving does not use the 1 MiB temporary preview cache.':
-    '直接儲存 Markdown 不受 1 MiB 暫存預覽限制。',
-  'Markdown saved.': 'Markdown 已儲存。',
-  'Download failed or was cancelled. Please retry.': '下載失敗或已取消，請重試。',
-  'Local recovery is off by default and stays only in this browser. Default limits are 7 days and 4 MiB total. Change retention or enable expanded storage on the recovery page. Nothing is uploaded or synced; protection does not resume after a browser restart.':
-    '本機復原預設關閉，草稿僅儲存在此瀏覽器。預設保留 7 天、總量 4 MiB，可在復原頁面修改保留時間或啟用擴充儲存。不會上傳或同步；瀏覽器重新啟動後保護不會自行恢復。',
-  'Keep drafts for': '草稿保留時間',
-  '{0} days': '{0} 天',
-  'Until I delete them': '直到我手動刪除',
-  'Retention could not be saved. Please retry.': '保留時間未能儲存，請重試。',
-  'Open fixed snapshot preview (copy / Markdown / PDF)':
-    '開啟固定快照預覽（複製 / Markdown / PDF）',
-  'Heuristic safe-share: {0} redactions; review for remaining sensitive information.':
-    '啟發式安全分享：已遮蓋 {0} 處；請檢查是否仍有敏感資訊。',
-  'Optional and off by default. When enabled, the visible content of this conversation is kept as a recovery draft that stays only in this browser — retained for up to 7 days and limited to 4 MiB. Nothing is uploaded or synced, and protection does not restart by itself after the browser restarts.':
-    '預設關閉，可自行開啟。開啟後，此對話的可見內容作為復原草稿僅保存在此瀏覽器，最多保留 7 天，總量上限 4 MiB。不上傳或同步；瀏覽器重新啟動後保護不會自動恢復。',
-  "Stopping protection does not delete saved drafts. Deleting a draft also stops that draft's protection, and protection does not resume by itself.":
-    '停止保護不會刪除已儲存的草稿。刪除草稿也會停止對應的保護，且不會自行恢復。',
-  'Permanently delete all local recovery drafts? This cannot be undone. Any draft still under protection loses that protection and it does not resume by itself.':
-    '永久刪除所有本機復原草稿？此操作無法復原。仍受保護的草稿也會停止保護且不會自動恢復。',
-  'Permanently delete this local recovery draft? This cannot be undone. If this draft is still protected, protection stops and does not resume by itself.':
-    '永久刪除此本機復原草稿？此操作無法復原。若仍受保護，保護會停止且不會自動恢復。',
-  'Page snapshot · captured at {0}. Includes only conversation content loaded and readable on this page at capture time; complete history has not been verified. Unloaded messages and external attachment contents may be absent.':
-    '頁面快照 · 擷取於 {0}。僅包含擷取時此頁面已載入且可讀取的對話內容；完整歷史紀錄未經驗證。未載入的訊息及外部附件內容可能缺失。',
-  'External image content may be unavailable.': '外部圖片內容可能無法顯示。',
-  'Recovery request failed. Please retry.': '復原要求失敗，請重試。',
-  'Invalid recovery list': '復原清單無效',
-  'Recovery list unavailable': '復原清單無法使用',
-  'Recovery draft unavailable': '復原草稿無法使用',
-  'Preview could not be opened': '無法開啟預覽',
-  'The recovery drafts could not be deleted. Saved content was retained; please retry.':
-    '無法刪除復原草稿；已保留儲存的內容，請重試。',
-  'The recovery draft could not be deleted. Saved content was retained; please retry.':
-    '無法刪除復原草稿；已保留儲存的內容，請重試。'
+  'Preview is unavailable right now.': '目前無法預覽。'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': '下載 ZIP',
-  'Capture without downloading': '僅擷取，暫不下載',
-  'Capture first to inspect or copy the page before saving. The main save button above captures and downloads in one step.':
-    '先擷取，可在儲存前檢查或複製頁面。上方主按鈕會一次完成擷取及下載。',
   'Quick start': '快速上手',
   '1. Open your chat': '1. 開啟對話',
   'Open a conversation on a supported site, then click the extension icon again.':
@@ -688,12 +453,6 @@ export const onboarding = {
   'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
     'ZIP 包含 Markdown、清單檔案和已擷取的內嵌檔案；不會下載外部檔案。',
   'Markdown for editing in a notes app.': 'Markdown 適合在筆記應用中編輯。',
-  'Complete history could not be verified. This action saves only content loaded on this page as a labelled snapshot, not a complete archive.':
-    '無法驗證完整歷史紀錄。此操作僅將頁面已載入的內容儲存為帶標註的快照，而非完整封存。',
-  'Preview page snapshot PDF': '預覽頁面快照 PDF',
-  'Save page snapshot Markdown': '儲存頁面快照 Markdown',
-  'The snapshot filename includes its capture time and is not added to complete-archive history.':
-    '快照檔名包含擷取時間，且不會計入完整封存紀錄。',
   'Saved to: {0}': '儲存位置：{0}',
   'Choose a location when saving': '儲存時選擇位置',
   'Change in Settings': '在設定中更改',
@@ -721,32 +480,8 @@ export const providerErrors = {
     '操作失敗。請重新載入平台頁面後重試。'
 } satisfies Partial<Record<MessageKey, string>>
 
-/** Optional weekday and hour window for automatic scheduled exports */
+/** Scheduled export */
 export const scheduleWindow = {
-  'Automatic export days & hours': '自動匯出的日期與時段',
-  'Device local time zone: {0}': '裝置本地時區：{0}',
-  'Limit to selected weekdays': '僅在選定的星期執行',
-  'Weekdays (Mon–Fri)': '工作日（週一至週五）',
-  'Weekdays means Monday–Friday; public holidays are not excluded.':
-    '工作日指週一至週五，不自動排除國定假日。',
-  'Limit to a daily time window': '僅在每天的指定時段執行',
-  'Window start (inclusive)': '開始時間（包含）',
-  'No weekdays selected — automatic exports are paused.': '未選擇任何星期，自動匯出已暫停。',
-  'Choose valid, different start and end times — automatic exports are paused.':
-    '請選擇有效且不同的開始與結束時間，自動匯出已暫停。',
-  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
-    '跨午夜時段歸屬開始的那一天。時段結束後不再發起新的平台請求，已開始的下載可繼續完成。「立即執行」不受這些限制。',
-  'Runs immediately, bypassing the next-due check and allowed days/hours':
-    '立即執行，略過到期檢查以及日期與時段限制',
-  'No automatic run: check weekdays, window and platform time.':
-    '無可用自動執行時間，請檢查星期、時段和平台時間設定。',
-  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
-    '允許執行的時段已結束。已停止發起新的平台請求，本次執行未記為完成；已完成的檔案已保留，排隊任務可在下次繼續。',
-  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
-    '啟用日期或時段限制後，瀏覽器每分鐘檢查一次。各平台的匯出頻率保持不變。',
-  'Window end (inclusive minute)': '結束時間（包含整分鐘）',
-  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    '間隔排班按「開始時間 + N × 間隔」執行，不從儲存時間或上次執行時間重新計時。喚醒較晚時只執行最近一個到期輪次。每天/每週明確設定的時刻優先。',
   'Rate limited. Resumes automatically after {0}.': '已被限流，將在 {0} 之後自動恢復。'
 } satisfies Partial<Record<MessageKey, string>>
 

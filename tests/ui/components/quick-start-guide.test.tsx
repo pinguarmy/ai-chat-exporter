@@ -38,7 +38,6 @@ const ONBOARDING_KEYS = [
   'Verified source',
   '{0} messages',
   'No Chat Detected',
-  'Open a conversation on a supported platform to export:',
   'Quick Export',
   'Will download: {0} ({1})'
 ] satisfies MessageKey[]

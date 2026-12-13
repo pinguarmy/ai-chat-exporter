@@ -431,8 +431,7 @@ textarea {
 }
 
 /* Compact uppercase micro-label — one treatment for editor and rail labels */
-.filename-editor-label,
-.schedule-rail-label {
+.filename-editor-label {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1037,15 +1036,6 @@ textarea {
   white-space: nowrap;
 }
 
-.snapshot-recapture-error {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.snapshot-recapture-kept {
-  color: var(--text-secondary);
-}
-
 /* ===== Loading Spinner ===== */
 @keyframes spin {
   to {
@@ -1416,9 +1406,6 @@ textarea {
 .justify-between {
   justify-content: space-between;
 }
-.justify-center {
-  justify-content: center;
-}
 .gap-1 {
   gap: 4px;
 }
@@ -1448,9 +1435,6 @@ textarea {
 }
 .mt-1 {
   margin-top: 4px;
-}
-.mt-half {
-  margin-top: 2px;
 }
 .mt-2 {
   margin-top: 8px;
@@ -1538,28 +1522,6 @@ textarea {
 .empty-state .quick-start-guide p {
   font-size: 12px;
   line-height: 1.4;
-}
-.snapshot-preflight {
-  margin: 0;
-  padding: 8px 10px;
-  font-size: 11px;
-  line-height: 1.4;
-}
-.snapshot-secondary {
-  font-size: 12px;
-  border-top: 1px solid var(--border-light);
-  padding-top: 10px;
-}
-.snapshot-secondary > summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.snapshot-secondary > summary:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 3px;
-}
-.snapshot-secondary > p {
-  margin-block: 8px;
 }
 .quick-start-step {
   min-width: 0;

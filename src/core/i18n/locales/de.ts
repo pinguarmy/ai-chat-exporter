@@ -27,7 +27,6 @@ export const exportOptions = {
   'Conversation ID': 'Gesprächs-ID',
   'Keep this popup open for PDF or Save As exports.':
     'Für PDF oder Speichern unter dieses Popup offen lassen.',
-  'Open full export workspace': 'Export-Arbeitsbereich öffnen',
   'Resume remaining': 'Rest fortsetzen',
   Interrupted: 'Unterbrochen',
   Finished: 'Beendet',
@@ -78,8 +77,6 @@ export const popup = {
   'Current Chat': 'Aktueller Chat',
   'Bulk Export': 'Sammel-Export',
   'No Chat Detected': 'Kein Chat erkannt',
-  'Open a conversation on a supported platform to export:':
-    'Öffnen Sie eine Unterhaltung auf einer unterstützten Plattform zum Exportieren:',
   '{0} messages': '{0} Nachrichten',
   Unknown: 'Unbekannt',
   'Quick Export': 'Schnellexport',
@@ -219,14 +216,8 @@ export const options = {
   'Enables automated background scans and continuous backup':
     'Aktiviert automatische Hintergrundprüfungen und fortlaufende Sicherungen',
   'Request Rate Limit Delay': 'Pause für Ratenlimits',
-  'Max Conversations Per Run': 'Maximale Gespräche je Lauf',
-  'Close Tab After Export': 'Tab nach Export schließen',
-  'Platform Schedule Details': 'Zeitplan je Plattform',
   Frequency: 'Häufigkeit',
   'Per-platform max': 'Maximum je Plattform',
-  'Conversation concurrency': 'Gleichzeitige Gespräche',
-  '{0} concurrent reads': '{0} gleichzeitige Lesevorgänge',
-  'Platforms in Parallel': 'Parallele Plattformen',
   'Background Task Status': 'Status der Hintergrundaufgabe',
   'Trigger Run Now': 'Jetzt ausführen',
   'Clear Logs & History': 'Protokoll & Verlauf löschen',
@@ -249,22 +240,10 @@ export const preview = {
   Schedule: 'Zeitplan',
   On: 'An',
   Off: 'Aus',
-  'Export interval': 'Exportintervall',
-  'Runs every {0} minutes for enabled platforms. You can override an individual platform below.':
-    'Läuft für aktivierte Plattformen alle {0} Minuten. Unten kann jede Plattform abweichen.',
-  'Scheduled export interval (minutes)': 'Intervall für geplante Exporte (Minuten)',
   min: 'Min.',
-  'Custom interval': 'Eigenes Intervall',
-  'Interval (minutes)': 'Intervall (Minuten)',
   Collapse: 'Einklappen',
   Expand: 'Ausklappen',
-  Output: 'Ausgabe',
   'Saved to': 'Gespeichert in',
-  'Scheduled exports are Markdown only — the background worker cannot render PDF. PDF remains available from manual Current Chat and Bulk Export.':
-    'Geplante Exporte sind nur Markdown: Der Hintergrunddienst kann keine PDFs rendern. PDFs bleiben über Aktueller Chat und Sammel-Export verfügbar.',
-  'Runs while Chrome and the extension are alive. Changing the interval above applies that rolling schedule to every enabled platform; individual platform settings can override it. A set time means at or shortly after it — never to the exact second.':
-    'Läuft, solange Chrome und die Erweiterung aktiv sind. Das Intervall oben gilt für alle aktivierten Plattformen; einzelne Plattformen können es überschreiben. Feste Zeiten werden kurz danach ausgeführt, nie sekundengenau.',
-  'Time (local)': 'Uhrzeit (lokal)',
   Day: 'Tag'
 } satisfies Partial<Record<MessageKey, string>>
 
@@ -274,8 +253,6 @@ export const exportedDocument = {
   Platform: 'Plattform',
   'Image unavailable': 'Bild nicht verfügbar',
   'Image attachment': 'Bildanhang',
-  'image omitted': 'Bild ausgelassen',
-  'external image content is not embedded': 'externer Bildinhalt nicht eingebettet',
   'image unavailable': 'Bild nicht verfügbar'
 } satisfies Partial<Record<MessageKey, string>>
 
@@ -299,7 +276,6 @@ export const exportScope = {
     'Keine Assistentenantwort zum Exportieren verfügbar.',
   'Select at least one message to copy or download.':
     'Mindestens eine Nachricht zum Kopieren oder Herunterladen auswählen.',
-  'Select at least one message to export': 'Mindestens eine Nachricht zum Exportieren auswählen',
   'What this export includes': 'Was dieser Export enthält',
   '{0} messages · {1} source references · {2} attachment labels · {3} artifact bodies':
     '{0} Nachrichten · {1} Quellenverweise · {2} Anhang-Bezeichnungen · {3} Artifact-Inhalte',
@@ -319,189 +295,31 @@ export const exportFlow = {
   'Open download folder': 'Downloadordner öffnen',
   'Could not open the download folder.': 'Downloadordner konnte nicht geöffnet werden.',
   Cancelled: 'Abgebrochen',
-  'Recapture failed: {0}': 'Erneute Aufnahme fehlgeschlagen: {0}',
-  'Showing the previous capture from {0}.': 'Vorherige Aufnahme von {0} wird angezeigt.',
-  'This workspace handoff belongs to a different tab. Defaults were restored; please reselect conversations.':
-    'Diese Arbeitsbereichsübergabe gehört zu einem anderen Tab. Standardwerte wiederhergestellt; bitte Unterhaltungen neu auswählen.',
-  'The workspace handoff expired or was already used. Defaults were restored; please reselect conversations.':
-    'Die Arbeitsbereichsübergabe ist abgelaufen oder wurde bereits verwendet. Standardwerte wiederhergestellt; bitte Unterhaltungen neu auswählen.',
-  '{0} restored selection(s) are not in the refreshed list and were skipped.':
-    '{0} wiederhergestellte Auswahl(en) sind nicht in der aktualisierten Liste und wurden übersprungen.',
   'Per-platform subfolders': 'Plattform-Unterordner',
   'Browser default download folder': 'Standard-Downloadordner des Browsers',
   'Scope: {0} selected conversations · {1} · saved to {2}':
     'Umfang: {0} ausgewählte Unterhaltungen · {1} · gespeichert in {2}',
-  'Workspace opened without your current selection: session storage is unavailable.':
-    'Arbeitsbereich ohne aktuelle Auswahl geöffnet: Sitzungsspeicher nicht verfügbar.',
   'Reading PDF': 'Lese-PDF',
   'Editable Markdown': 'Bearbeitbares Markdown',
-  'Archive ZIP': 'Archiv-ZIP',
-  'Your current selection could not be carried over: session storage is unavailable. The workspace was not opened.':
-    'Aktuelle Auswahl konnte nicht übernommen werden: Sitzungsspeicher nicht verfügbar. Arbeitsbereich wurde nicht geöffnet.',
-  'Open workspace without selection': 'Arbeitsbereich ohne Auswahl öffnen'
+  'Archive ZIP': 'Archiv-ZIP'
 } satisfies Partial<Record<MessageKey, string>>
 
-/** Page snapshot and local recovery */
+/** Preview and download actions */
 export const snapshot = {
-  'Page snapshot': 'Seitenaufnahme',
-  'Capture page snapshot': 'Seite aufnehmen',
-  'Capturing…': 'Aufnahme läuft…',
-  'Save Markdown': 'Markdown speichern',
   'Copy Markdown': 'Markdown kopieren',
-  'Copying…': 'Wird kopiert…',
-  'Preview ↗': 'Vorschau ↗',
-  'Export PDF ↗': 'PDF exportieren ↗',
-  Recapture: 'Erneut aufnehmen',
-  'Local recovery': 'Lokale Wiederherstellung',
-  'Protection on': 'Schutz aktiv',
-  Paused: 'Pausiert',
-  'Stop protection': 'Schutz beenden',
-  'Open recovery page': 'Wiederherstellung öffnen',
-  'Capture failed. Please retry.': 'Aufnahme fehlgeschlagen. Bitte erneut versuchen.',
-  'The page changed while capturing. Please retry.':
-    'Die Seite hat sich während der Aufnahme geändert. Bitte erneut versuchen.',
-  'Saved {0}': '{0} gespeichert',
-  'This chat could not be verified as complete, so a page snapshot was saved instead: {0}. It contains what the page has loaded.':
-    'Dieser Chat konnte nicht als vollständig bestätigt werden, daher wurde stattdessen eine Seitenaufnahme gespeichert: {0}. Sie enthält, was die Seite geladen hat.',
-  'A page snapshot could not be saved either: {0}':
-    'Auch eine Seitenaufnahme konnte nicht gespeichert werden: {0}',
   'Copy failed': 'Kopieren fehlgeschlagen',
-  'You can still save what this page shows with “Capture page snapshot” below.':
-    'Mit „Seite aufnehmen“ unten kannst du trotzdem speichern, was diese Seite anzeigt.',
-  'Copied Markdown!': 'Markdown kopiert!',
-  'Still generating': 'Wird noch generiert',
-  'Generation stopped': 'Generierung beendet',
-  'Generation status unknown': 'Generierungsstatus unbekannt',
-  'Captured: {0}': 'Aufgenommen: {0}',
-  'Last saved: {0}': 'Zuletzt gespeichert: {0}',
-  'Save failed': 'Speichern fehlgeschlagen',
-  'Save failed: {0}': 'Speichern fehlgeschlagen: {0}',
-  'Preparing preview…': 'Vorschau wird vorbereitet…',
-  'Working…': 'Wird verarbeitet…',
   'Download Markdown': 'Markdown herunterladen',
   'Download PDF': 'PDF herunterladen',
   'Cancel download': 'Download abbrechen',
-  'Delete temporary snapshot': 'Temporäre Aufnahme löschen',
   'Download cancelled': 'Download abgebrochen',
-  'Could not delete temporary snapshot': 'Temporäre Aufnahme konnte nicht gelöscht werden',
-  'Local recovery drafts': 'Lokale Wiederherstellungsentwürfe',
-  'No recovery drafts available.': 'Keine Wiederherstellungsentwürfe vorhanden.',
-  'Loading recovery drafts…': 'Wiederherstellungsentwürfe werden geladen…',
-  'Delete all drafts': 'Alle Entwürfe löschen',
-  'Delete permanently': 'Endgültig löschen',
-  'Confirm deletion': 'Löschen bestätigen',
-  'Untitled conversation': 'Unterhaltung ohne Titel',
-  'Captured {0}': 'Aufgenommen {0}',
-  'Last saved {0}': 'Zuletzt gespeichert {0}',
-  'The answer was still generating at capture time.':
-    'Die Antwort wurde zum Aufnahmezeitpunkt noch generiert.',
-  'Generation status at capture time is unknown.':
-    'Der Generierungsstatus zum Aufnahmezeitpunkt ist unbekannt.',
-  'Snapshot output could not be prepared under the current settings.':
-    'Die Aufnahme kann mit diesen Einstellungen nicht ausgegeben werden.',
-  'Page snapshot is unavailable for preview': 'Seitenaufnahme kann nicht angezeigt werden',
-  'Recovery draft is missing or invalid': 'Wiederherstellungsentwurf fehlt oder ist ungültig',
   Delete: 'Löschen',
   Cancel: 'Abbrechen',
-  'The source tab was closed before the capture finished. Please retry.':
-    'Der Quelltab wurde vor Abschluss der Aufnahme geschlossen. Bitte erneut versuchen.',
-  'Open a supported conversation tab to capture a snapshot.':
-    'Öffnen Sie einen unterstützten Unterhaltungstab für eine Aufnahme.',
-  'Download cancelled. Nothing was saved.': 'Download abgebrochen. Es wurde nichts gespeichert.',
-  'Preview is unavailable right now.': 'Vorschau ist derzeit nicht verfügbar.',
-  'Protection could not be enabled. Please retry.':
-    'Schutz konnte nicht aktiviert werden. Bitte erneut versuchen.',
-  'Protection could not be stopped. Please retry.':
-    'Schutz konnte nicht beendet werden. Bitte erneut versuchen.',
-  'Save the conversation content currently loaded and readable on this page. The full history is not verified.':
-    'Speichert nur den derzeit geladenen und lesbaren Gesprächsinhalt. Der gesamte Verlauf ist nicht geprüft.',
-  'Scope: content observed on this page (DOM only)':
-    'Umfang: auf dieser Seite sichtbarer Inhalt (nur DOM)',
-  'The source tab was closed. This captured snapshot can still be exported.':
-    'Der Quelltab wurde geschlossen. Die Aufnahme kann weiterhin exportiert werden.',
-  'PDF opens in the preview page; keep that tab open until the download finishes.':
-    'PDF öffnet sich in der Vorschau. Lassen Sie den Tab bis zum Ende des Downloads geöffnet.',
-  'Markdown and PDF only — no ZIP archives, raw provider data, or tool records. Output follows your current privacy settings.':
-    'Nur Markdown und PDF – keine ZIP-Archive, Anbieterrohdaten oder Werkzeugprotokolle. Es gelten Ihre Datenschutzeinstellungen.',
-  'Local protection is on for this conversation.':
-    'Lokaler Schutz für diese Unterhaltung ist aktiv.',
-  'Local protection is paused for this conversation.':
-    'Lokaler Schutz für diese Unterhaltung ist pausiert.',
-  'Drafts can be viewed and cleared on the recovery page.':
-    'Entwürfe können auf der Wiederherstellungsseite angesehen und gelöscht werden.',
-  'Enable local protection for this conversation':
-    'Lokalen Schutz für diese Unterhaltung aktivieren',
-  'PDF export does not start automatically. Choose Download PDF below when you are ready.':
-    'Der PDF-Export startet nicht automatisch. Wählen Sie unten „PDF herunterladen“.',
-  'Copy and download are disabled. Adjust the output settings and reopen the preview to export this capture.':
-    'Kopieren und Herunterladen sind deaktiviert. Passen Sie die Ausgabeeinstellungen an und öffnen Sie die Vorschau erneut.',
-  'Saved checkpoints contain only observed page content, not complete verified history. They cannot restore a conversation to its provider.':
-    'Gespeicherte Stände enthalten nur sichtbaren Seiteninhalt, keinen geprüften vollständigen Verlauf. Sie können Gespräche nicht beim Anbieter wiederherstellen.',
-  'Drafts stay only in this browser — retained for up to 7 days and limited to 4 MiB.':
-    'Entwürfe bleiben nur in diesem Browser, höchstens 7 Tage und insgesamt 4 MiB.',
-  'Drafts stay only in this browser and are limited to 4 MiB in total.':
-    'Entwürfe bleiben nur in diesem Browser, insgesamt höchstens 4 MiB.',
-  'Optional and off by default. When enabled, the visible content of this conversation is kept as a recovery draft that stays only in this browser, for 7 days unless you choose a longer time on the recovery page, up to 4 MiB in total. Nothing is uploaded or synced, and protection does not restart by itself after the browser restarts.':
-    'Optional und standardmäßig aus. Bei Aktivierung bleibt der sichtbare Gesprächsinhalt als Entwurf nur in diesem Browser, 7 Tage lang, sofern du auf der Wiederherstellungsseite keine längere Dauer wählst, insgesamt höchstens 4 MiB. Keine Übertragung oder Synchronisierung; nach einem Browserneustart beginnt der Schutz nicht automatisch erneut.',
-  'Enable expanded local storage': 'Erweiterten lokalen Speicher aktivieren',
-  'Use default storage limits': 'Standardlimits verwenden',
-  'Expanded storage is on: no fixed draft byte limit. Browser and disk limits still apply; at most 20 drafts.':
-    'Erweiterter Speicher aktiv: kein festes Byte-Limit. Browser- und Festplattenlimits gelten; maximal 20 Entwürfe.',
-  'Default storage: 1 MiB per draft, 4 MiB total, at most 20 drafts. Existing drafts are not evicted to make room.':
-    'Standard: 1 MiB pro Entwurf, insgesamt 4 MiB, maximal 20 Entwürfe. Vorhandene Entwürfe werden nicht für neuen Platz gelöscht.',
-  'Expanded storage needs browser permission. It does not upload or sync drafts. Returning to default limits keeps existing drafts but may pause new saves.':
-    'Erweiterter Speicher benötigt Browserrechte. Keine Übertragung oder Synchronisierung. Standardlimits behalten Entwürfe, können aber neue Speicherungen pausieren.',
-  'Storage permission was not granted. Existing drafts were retained.':
-    'Speicherberechtigung nicht erteilt. Entwürfe bleiben erhalten.',
-  'Storage setting could not be saved. Please retry.':
-    'Speichereinstellung konnte nicht gespeichert werden. Bitte erneut versuchen.',
-  'Save Markdown directly': 'Markdown direkt speichern',
-  'Direct Markdown saving does not use the 1 MiB temporary preview cache.':
-    'Direktes Markdown-Speichern verwendet nicht den temporären 1-MiB-Vorschaucache.',
-  'Markdown saved.': 'Markdown gespeichert.',
-  'Download failed or was cancelled. Please retry.':
-    'Download fehlgeschlagen oder abgebrochen. Bitte erneut versuchen.',
-  'Local recovery is off by default and stays only in this browser. Default limits are 7 days and 4 MiB total. Change retention or enable expanded storage on the recovery page. Nothing is uploaded or synced; protection does not resume after a browser restart.':
-    'Lokale Wiederherstellung ist standardmäßig aus und bleibt nur in diesem Browser. Standard: 7 Tage, insgesamt 4 MiB. Auf der Wiederherstellungsseite Dauer ändern oder erweiterten Speicher aktivieren. Keine Übertragung oder Synchronisierung; nach Browserneustart startet der Schutz nicht erneut.',
-  'Keep drafts for': 'Entwürfe behalten für',
-  '{0} days': '{0} Tage',
-  'Until I delete them': 'Bis ich sie lösche',
-  'Retention could not be saved. Please retry.':
-    'Die Aufbewahrungsdauer konnte nicht gespeichert werden. Bitte erneut versuchen.',
-  'Open fixed snapshot preview (copy / Markdown / PDF)':
-    'Feste Aufnahme öffnen (Kopieren / Markdown / PDF)',
-  'Heuristic safe-share: {0} redactions; review for remaining sensitive information.':
-    'Heuristische Freigabe: {0} Stellen maskiert; prüfen Sie verbleibende vertrauliche Daten.',
-  'Optional and off by default. When enabled, the visible content of this conversation is kept as a recovery draft that stays only in this browser — retained for up to 7 days and limited to 4 MiB. Nothing is uploaded or synced, and protection does not restart by itself after the browser restarts.':
-    'Optional und standardmäßig aus. Bei Aktivierung bleibt der sichtbare Gesprächsinhalt als Entwurf nur in diesem Browser, höchstens 7 Tage und insgesamt 4 MiB. Keine Übertragung oder Synchronisierung; nach einem Browserneustart beginnt der Schutz nicht automatisch erneut.',
-  "Stopping protection does not delete saved drafts. Deleting a draft also stops that draft's protection, and protection does not resume by itself.":
-    'Das Beenden des Schutzes löscht keine Entwürfe. Das Löschen eines Entwurfs beendet auch dessen Schutz; er startet nicht selbst erneut.',
-  'Permanently delete all local recovery drafts? This cannot be undone. Any draft still under protection loses that protection and it does not resume by itself.':
-    'Alle lokalen Entwürfe endgültig löschen? Dies kann nicht rückgängig gemacht werden. Aktiver Schutz endet und startet nicht automatisch erneut.',
-  'Permanently delete this local recovery draft? This cannot be undone. If this draft is still protected, protection stops and does not resume by itself.':
-    'Diesen lokalen Entwurf endgültig löschen? Dies kann nicht rückgängig gemacht werden. Sein Schutz endet und startet nicht automatisch erneut.',
-  'Page snapshot · captured at {0}. Includes only conversation content loaded and readable on this page at capture time; complete history has not been verified. Unloaded messages and external attachment contents may be absent.':
-    'Seitenaufnahme · {0}. Enthält nur beim Aufnehmen geladene und lesbare Gesprächsinhalte; der gesamte Verlauf wurde nicht geprüft. Ungeladene Nachrichten und externe Anhänge können fehlen.',
-  'External image content may be unavailable.':
-    'Externe Bildinhalte sind möglicherweise nicht verfügbar.',
-  'Recovery request failed. Please retry.':
-    'Wiederherstellungsanfrage fehlgeschlagen. Bitte erneut versuchen.',
-  'Invalid recovery list': 'Ungültige Wiederherstellungsliste',
-  'Recovery list unavailable': 'Wiederherstellungsliste nicht verfügbar',
-  'Recovery draft unavailable': 'Wiederherstellungsentwurf nicht verfügbar',
-  'Preview could not be opened': 'Vorschau konnte nicht geöffnet werden',
-  'The recovery drafts could not be deleted. Saved content was retained; please retry.':
-    'Entwürfe konnten nicht gelöscht werden. Gespeicherte Inhalte bleiben erhalten; bitte erneut versuchen.',
-  'The recovery draft could not be deleted. Saved content was retained; please retry.':
-    'Der Entwurf konnte nicht gelöscht werden. Gespeicherter Inhalt bleibt erhalten; bitte erneut versuchen.'
+  'Preview is unavailable right now.': 'Vorschau ist derzeit nicht verfügbar.'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': 'ZIP herunterladen',
-  'Capture without downloading': 'Aufnehmen, ohne herunterzuladen',
-  'Capture first to inspect or copy the page before saving. The main save button above captures and downloads in one step.':
-    'Zuerst aufnehmen, um die Seite vor dem Speichern zu prüfen oder zu kopieren. Die Hauptschaltfläche oben nimmt auf und lädt direkt herunter.',
   'Quick start': 'Schnellstart',
   '1. Open your chat': '1. Chat öffnen',
   'Open a conversation on a supported site, then click the extension icon again.':
@@ -521,12 +339,6 @@ export const onboarding = {
   'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
     'ZIP enthält Markdown, ein Manifest und erfasste Inline-Dateien. Externe Dateien werden nicht heruntergeladen.',
   'Markdown for editing in a notes app.': 'Markdown zum Bearbeiten in einer Notiz-App.',
-  'Complete history could not be verified. This action saves only content loaded on this page as a labelled snapshot, not a complete archive.':
-    'Der vollständige Verlauf konnte nicht bestätigt werden. Diese Aktion speichert nur den auf dieser Seite geladenen Inhalt als gekennzeichnete Aufnahme, nicht als vollständiges Archiv.',
-  'Preview page snapshot PDF': 'Seitenaufnahme-PDF anzeigen',
-  'Save page snapshot Markdown': 'Seitenaufnahme-Markdown speichern',
-  'The snapshot filename includes its capture time and is not added to complete-archive history.':
-    'Der Dateiname der Aufnahme enthält den Aufnahmezeitpunkt; sie wird nicht als vollständiges Archiv gezählt.',
   'Saved to: {0}': 'Zielort: {0}',
   'Choose a location when saving': 'Speicherort beim Speichern wählen',
   'Change in Settings': 'In den Einstellungen ändern',
@@ -555,33 +367,8 @@ export const providerErrors = {
     'Der Vorgang ist fehlgeschlagen. Lade die Plattformseite neu und versuche es erneut.'
 } satisfies Partial<Record<MessageKey, string>>
 
-/** Optional weekday and hour window for automatic scheduled exports */
+/** Scheduled export */
 export const scheduleWindow = {
-  'Automatic export days & hours': 'Automatische Exporttage und -zeiten',
-  'Device local time zone: {0}': 'Lokale Gerätezeitzone: {0}',
-  'Limit to selected weekdays': 'Auf ausgewählte Wochentage begrenzen',
-  'Weekdays (Mon–Fri)': 'Werktage (Mo–Fr)',
-  'Weekdays means Monday–Friday; public holidays are not excluded.':
-    'Werktage sind Montag bis Freitag; Feiertage werden nicht ausgeschlossen.',
-  'Limit to a daily time window': 'Auf ein tägliches Zeitfenster begrenzen',
-  'Window start (inclusive)': 'Beginn (einschließlich)',
-  'No weekdays selected — automatic exports are paused.':
-    'Keine Wochentage ausgewählt — automatische Exporte sind pausiert.',
-  'Choose valid, different start and end times — automatic exports are paused.':
-    'Gültige, unterschiedliche Start- und Endzeiten wählen — automatische Exporte sind pausiert.',
-  'An overnight window belongs to its starting weekday. After the window closes, no new provider requests start; downloads already started can finish. Run now bypasses these restrictions.':
-    'Ein Zeitfenster über Mitternacht gehört zum Starttag. Nach Ende des Fensters starten keine neuen Plattformanfragen; bereits gestartete Downloads werden abgeschlossen. „Jetzt ausführen“ umgeht diese Grenzen.',
-  'Runs immediately, bypassing the next-due check and allowed days/hours':
-    'Sofort ausführen, unabhängig von Fälligkeit und erlaubten Tagen/Zeiten',
-  'No automatic run: check weekdays, window and platform time.':
-    'Kein automatischer Lauf: Wochentage, Zeitfenster und Plattformzeit prüfen.',
-  'Allowed window ended. New provider requests stopped and this run was not recorded as finished; completed files were kept and queued work stays eligible next time.':
-    'Erlaubtes Zeitfenster beendet. Neue Plattformanfragen wurden gestoppt und dieser Lauf wurde nicht als abgeschlossen gespeichert; fertige Dateien bleiben erhalten, wartende Aufgaben sind beim nächsten Mal wieder verfügbar.',
-  'With days/hours restrictions, the browser checks once per minute. Platform export frequencies stay unchanged.':
-    'Bei Tages-/Zeitbeschränkungen prüft der Browser einmal pro Minute. Die Exportintervalle der Plattformen bleiben unverändert.',
-  'Window end (inclusive minute)': 'Ende (ganze Minute eingeschlossen)',
-  'Interval schedules follow window start + N × interval, not save time or last run. Only the latest due slot runs after a late wake. Explicit daily/weekly times take priority.':
-    'Intervallpläne folgen Fensterbeginn + N × Intervall, nicht Speicherzeit oder letztem Lauf. Bei spätem Aufwachen läuft nur der letzte fällige Termin. Explizite tägliche/wöchentliche Uhrzeiten haben Vorrang.',
   'Rate limited. Resumes automatically after {0}.':
     'Ratenbegrenzt. Wird nach {0} automatisch fortgesetzt.'
 } satisfies Partial<Record<MessageKey, string>>

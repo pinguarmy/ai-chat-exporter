@@ -42,9 +42,7 @@ const NEWLY_TYPED_KEYS: MessageKey[] = [
   'Conversation Title',
   'Number (for bulk)',
   'Message Count',
-  '{0} concurrent reads',
-  'Download cancelled',
-  'Could not delete temporary snapshot'
+  'Download cancelled'
 ]
 
 describe('previously untyped UI keys', () => {
@@ -54,15 +52,6 @@ describe('previously untyped UI keys', () => {
       expect(translated, `${locale}: ${key}`).toBeTruthy()
       expect(translated, `${locale}: ${key} must not be the English copy`).not.toBe(en[key])
       expect(STRINGS[locale][key]).toBe(translated)
-    }
-  })
-
-  it('keeps the concurrency choice free of an English plural suffix slot', () => {
-    expect(Object.keys(en).some(key => key.includes('concurrent read{1}'))).toBe(false)
-    for (const locale of ['en', ...NON_ENGLISH] as Locale[]) {
-      const rendered = t('{0} concurrent reads', locale, 3)
-      expect(rendered).toContain('3')
-      expect(rendered).not.toMatch(/\{\d\}/)
     }
   })
 })
