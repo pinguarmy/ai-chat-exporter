@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "dompurify": "^3.5.1",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "katex": "^0.19.1",
@@ -47,7 +47,7 @@
     "react-dom": "^18.2.0"
   },
   "overrides": {
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
