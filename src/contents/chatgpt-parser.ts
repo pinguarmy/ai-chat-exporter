@@ -31,6 +31,7 @@ import {
 } from '../core/provider-rate-limit'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
+import { chatGptAssetRef, ChatGptToolImageQueue } from '../providers/chatgpt-images'
 import type {
   ChatGptContentPart,
   ChatGptConversationPayload,
@@ -502,6 +503,9 @@ export class ChatGPTParser implements ProviderParser {
 
       if (!data) return null
       const messages: ChatMessage[] = []
+      const assetConversationId = data.id || id
+      // Images shown by visible tool messages (generated images, chart output).
+      const toolImages = new ChatGptToolImageQueue(assetConversationId)
       let sourceCompleteness: Conversation['sourceCompleteness'] = 'unverified'
       let verification = createVerificationEvidence({
         provider: 'chatgpt',
@@ -552,16 +556,29 @@ export class ChatGPTParser implements ProviderParser {
               (msg.recipient && msg.recipient !== 'all')
             )
               continue
+            if (role === 'tool') {
+              toolImages.add(msg)
+              continue
+            }
+            if (role === 'user') {
+              const orphanImages = toolImages.flush(generateId)
+              if (orphanImages) messages.push(orphanImages)
+            }
             if (role === 'user' || role === 'assistant') {
-              const { text: rawContent, attachments: partAttachments } = this.extractParts(
+              const { text: rawContent, attachments: ownAttachments } = this.extractParts(
                 msg.content?.parts,
-                role
+                role,
+                assetConversationId
               )
               const { content, references, citationSpans, referenceDiagnostics } =
                 this.extractChatGptContentReferences(
                   rawContent,
                   msg.metadata?.content_references ?? msg.metadata?.citations
                 )
+              const partAttachments =
+                role === 'assistant' && (content.trim() || ownAttachments.length > 0)
+                  ? [...toolImages.take(), ...ownAttachments]
+                  : ownAttachments
               if (content.trim() || partAttachments.length > 0) {
                 modelName ||= chatGptModelName(
                   msg.metadata?.model_slug,
@@ -612,16 +629,29 @@ export class ChatGPTParser implements ProviderParser {
             (msg.recipient && msg.recipient !== 'all')
           )
             continue
+          if (role === 'tool') {
+            toolImages.add(msg)
+            continue
+          }
+          if (role === 'user') {
+            const orphanImages = toolImages.flush(generateId)
+            if (orphanImages) messages.push(orphanImages)
+          }
           if (role === 'user' || role === 'assistant') {
-            const { text: rawContent, attachments: partAttachments } = this.extractParts(
+            const { text: rawContent, attachments: ownAttachments } = this.extractParts(
               msg.content?.parts,
-              role
+              role,
+              assetConversationId
             )
             const { content, references, citationSpans, referenceDiagnostics } =
               this.extractChatGptContentReferences(
                 rawContent,
                 msg.metadata?.content_references ?? msg.metadata?.citations
               )
+            const partAttachments =
+              role === 'assistant' && (content.trim() || ownAttachments.length > 0)
+                ? [...toolImages.take(), ...ownAttachments]
+                : ownAttachments
             if (content.trim() || partAttachments.length > 0) {
               modelName ||= chatGptModelName(
                 msg.metadata?.model_slug,
@@ -650,6 +680,9 @@ export class ChatGPTParser implements ProviderParser {
           }
         }
       }
+
+      const trailingImages = toolImages.flush(generateId)
+      if (trailingImages) messages.push(trailingImages)
 
       return syncSourceCompleteness({
         schemaVersion: 2,
@@ -767,7 +800,8 @@ export class ChatGPTParser implements ProviderParser {
    */
   private extractParts(
     parts: Array<ChatGptContentPart | string> | undefined,
-    role: ChatMessage['role']
+    role: ChatMessage['role'],
+    conversationId?: string
   ): { text: string; attachments: Attachment[] } {
     const textParts: string[] = []
     const attachments: Attachment[] = []
@@ -783,8 +817,9 @@ export class ChatGPTParser implements ProviderParser {
         textParts.push(part.text)
       } else if (part.content_type === 'image_asset_pointer') {
         // asset_pointer is a provider-private handle (usually sediment://),
-        // not a browser image URL. Do not resolve it or copy it into exports.
-        // An empty-URL image still retains image-only turns and can later be
+        // not a browser image URL. Never copy it into exports: only its file
+        // id is kept, in memory, for export-time download (PDF/ZIP). An
+        // empty-URL image still retains image-only turns and can later be
         // enriched by a confidently matched rendered message.
         const url = [part.url, part.image_url?.url, part.source?.url, part.file?.url].find(
           value => {
@@ -801,11 +836,14 @@ export class ChatGPTParser implements ProviderParser {
             }
           }
         )
+        const assetRef =
+          typeof url === 'string' ? undefined : chatGptAssetRef(part.asset_pointer, conversationId)
         attachments.push({
           type: 'image',
           url: typeof url === 'string' ? url : '',
           name: typeof part.name === 'string' && part.name.trim() ? part.name : 'Image',
-          uploaded: role === 'user'
+          uploaded: role === 'user',
+          ...(assetRef ? { assetRef } : {})
         })
       } else if (part.type === 'image_file') {
         const url = (part.file && part.file.url) || part.image_url?.url || ''

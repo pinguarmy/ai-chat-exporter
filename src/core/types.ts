@@ -61,7 +61,28 @@ export interface Attachment {
   /** True when the attachment originated in a user turn. Exporters use this
    *  provenance to hide uploaded non-image files without removing images. */
   uploaded?: boolean
+  /**
+   * Opaque provider reference to bytes the exporter may download at export
+   * time (PDF/ZIP only), kept alongside `url: ''`. In-memory only: exporters
+   * never render it, and share copies drop it.
+   */
+  assetRef?: AttachmentAssetRef
+  /**
+   * Outcome of the export-time download, set only on the copy rendered into a
+   * PDF or ZIP: `embedded` (url now holds the bytes) or `failed`.
+   */
+  assetStatus?: 'embedded' | 'failed'
 }
+
+/** ChatGPT file reference (the id after `sediment://` or `file-service://`). */
+export interface ChatGptAssetRef {
+  provider: 'chatgpt'
+  fileId: string
+  conversationId?: string
+}
+
+/** Provider asset references; other providers add their own variant here. */
+export type AttachmentAssetRef = ChatGptAssetRef
 
 /**
  * Represents a code block in a message
