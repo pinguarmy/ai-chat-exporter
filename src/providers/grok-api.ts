@@ -19,6 +19,7 @@ import {
   isPrivateReferenceUrl
 } from '../core/message-references'
 import { retryThrottledListPage } from './throttle-retry'
+import { extractGrokResponseMedia } from './grok-media'
 
 type JsonRecord = Record<string, unknown>
 
@@ -292,17 +293,22 @@ export async function fetchGrokConversationDetail(
       }
 
       const role = responseRole(response.sender)
-      const rawContent = nonEmptyString(response.message)
-      if (!role || !rawContent) {
+      if (!role) {
         missingResponses += 1
         continue
       }
+      const rawMessage = typeof response.message === 'string' ? response.message : ''
+      // Place generated images at their render tags before provider-only
+      // markup is stripped, then keep every image as an attachment once.
+      const media = extractGrokResponseMedia(response, rawMessage, role)
 
       // Grok's API sometimes embeds citation-card XML in the message body.
       // Keep the Markdown, but remove provider-only UI markup before the
       // conversation reaches any export format.
-      const content = stripProviderArtifacts(rawContent).trim()
-      if (!content) {
+      const content = stripProviderArtifacts(media.content).trim()
+      // A response is real when it has text or images; neither means the body
+      // is missing and the transcript cannot be verified.
+      if (!content && media.imageCount === 0) {
         missingResponses += 1
         continue
       }
@@ -314,6 +320,7 @@ export async function fetchGrokConversationDetail(
         role,
         content,
         timestamp: timestamp(response.createTime),
+        ...(media.attachments.length ? { attachments: media.attachments } : {}),
         ...(references.length ? { references } : {})
       })
     }
