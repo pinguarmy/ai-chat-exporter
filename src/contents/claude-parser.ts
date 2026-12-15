@@ -26,7 +26,7 @@ import { buildDomMessageExtras } from '../providers/dom-message'
 import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler } from '../providers/parser-runtime'
 import { getApiMessageRecords, normalizeApiMessageRole } from '../providers/api-message-normalizer'
-import { extractClaudeDisplayArtifact, inferClaudeArtifactType } from '../providers/claude-artifact'
+import { ClaudeArtifactCollector } from '../providers/claude-artifact'
 import {
   claudeElementToMarkdown,
   extractClaudeMessageMarkdown,
@@ -85,13 +85,6 @@ interface ClaudeContentBlock {
   url?: string
   file?: { url?: string }
   source?: { url?: string; file?: { url?: string } }
-  input?: {
-    content?: string
-    title?: string
-    language?: string
-    lang?: string
-    mimeType?: string
-  }
 }
 
 type ClaudeConversationListMeta = {
@@ -649,7 +642,8 @@ export class ClaudeParser implements ProviderParser {
       this.authenticationRequired = false
       const data = await readJsonOrThrottle(response)
       const messages: ChatMessage[] = []
-      const artifacts: ConversationArtifact[] = []
+      const artifactCollector = new ClaudeArtifactCollector()
+      const artifacts: ConversationArtifact[] = artifactCollector.artifacts
 
       const apiRecords = getApiMessageRecords(data) as ClaudeApiRecord[]
       const branch = resolveClaudeActiveBranch(apiRecords, data)
@@ -679,7 +673,7 @@ export class ClaudeParser implements ProviderParser {
           if (!file || typeof file !== 'object') continue
           const name = firstString(file.file_name, file.name) || 'Uploaded File'
           attachments.push({ type: 'file', name, url: '', uploaded: role === 'user' })
-          artifacts.push({
+          artifactCollector.push({
             type: 'document',
             title: name,
             content: typeof file.extracted_content === 'string' ? file.extracted_content : '',
@@ -690,18 +684,7 @@ export class ClaudeParser implements ProviderParser {
         for (const block of blocks) {
           if (!block || typeof block !== 'object') continue
           const typedBlock = block as ClaudeContentBlock
-          const displayArtifact = extractClaudeDisplayArtifact(block as JsonRecord)
-          if (
-            displayArtifact &&
-            !artifacts.some(
-              artifact =>
-                artifact.type === displayArtifact.type &&
-                artifact.language === displayArtifact.language &&
-                artifact.content === displayArtifact.content
-            )
-          ) {
-            artifacts.push(displayArtifact)
-          }
+          artifactCollector.addBlock(block as JsonRecord)
           if (typedBlock.type === 'image') {
             const url = firstString(
               typedBlock.source?.url,
@@ -720,20 +703,8 @@ export class ClaudeParser implements ProviderParser {
             }
             continue
           }
-          if (typedBlock.type === 'tool_use' && typedBlock.input?.content) {
-            const artifactType = inferClaudeArtifactType(block as JsonRecord)
-            artifacts.push({
-              type: artifactType,
-              title: typedBlock.input.title || typedBlock.name || 'Artifact',
-              content: typedBlock.input.content,
-              language:
-                typedBlock.input.language ||
-                typedBlock.input.lang ||
-                (artifactType === 'code' ? typedBlock.name : undefined),
-              mimeType: typedBlock.input.mimeType
-            })
-          } else if (typedBlock.type === 'document') {
-            artifacts.push({
+          if (typedBlock.type === 'document') {
+            artifactCollector.push({
               type: 'document',
               title: typedBlock.title || typedBlock.file_name || 'Uploaded File',
               content:
@@ -764,6 +735,13 @@ export class ClaudeParser implements ProviderParser {
             )
           })
         }
+      }
+
+      if (artifactCollector.orphanEdits > 0) {
+        // Counts only: artifact ids and content are private.
+        log.warn('Claude artifact edits without a prior version were not applied', {
+          count: artifactCollector.orphanEdits
+        })
       }
 
       if (messages.length === 0 && artifacts.length === 0) {
