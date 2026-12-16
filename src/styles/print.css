@@ -394,6 +394,11 @@ body {
   page-break-inside: avoid;
 }
 
+/* Diagrams (SVG, Mermaid) are drawn for a light page; keep them readable in the dark theme. */
+.chat-bubble .image.diagram img {
+  background: #fff;
+}
+
 .chat-bubble .markdown-image {
   max-width: 100%;
   max-height: 720px;

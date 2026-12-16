@@ -36,6 +36,8 @@ import { prepareShareCopy } from '../core/share-copy'
 import { redactShareText } from '../core/share-redaction'
 import { selectConversationMessages, type MessageSelectionMode } from '../core/message-selection'
 import { asUnverifiedCopy, isPartialExport } from '../core/export-scope'
+import { prerenderMermaidDiagrams } from '../core/mermaid-diagram'
+import type { RenderedDiagrams } from '../core/svg-diagram'
 
 type PreviewMode = 'rendered' | 'markdown'
 
@@ -52,6 +54,7 @@ function MessageBubble({
   includeUploadedFiles,
   showMessageTimestamps,
   referenceExportMode,
+  renderedDiagrams,
   locale
 }: {
   msg: ChatMessage
@@ -63,6 +66,7 @@ function MessageBubble({
   includeUploadedFiles?: boolean
   showMessageTimestamps: boolean
   referenceExportMode: ExtensionSettings['referenceExportMode']
+  renderedDiagrams?: RenderedDiagrams
   locale: Locale
 }) {
   const isUser = msg.role === 'user'
@@ -75,6 +79,7 @@ function MessageBubble({
     includeUploadedFiles,
     showMessageTimestamps,
     referenceExportMode,
+    renderedDiagrams,
     locale
   })
   const renderedContent = prepared.contentHtml
@@ -190,6 +195,7 @@ export default function Preview() {
   const [savedFilename, setSavedFilename] = useState<string | null>(null)
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS)
   const [integrityWarning, setIntegrityWarning] = useState<string | null>(null)
+  const [renderedDiagrams, setRenderedDiagrams] = useState<RenderedDiagrams | undefined>()
 
   useThemeSync(theme)
   useLocaleSync(locale)
@@ -221,8 +227,47 @@ export default function Preview() {
     )
   const artifactHtml =
     displayed && settings.exportArtifacts
-      ? generateArtifactsHtml(displayed, buildExportOptions('markdown', settings))
+      ? generateArtifactsHtml(displayed, buildExportOptions('markdown', settings), {
+          renderedDiagrams
+        })
       : ''
+
+  // Mermaid diagrams render in the background; until then (or if they fail)
+  // their fences show as code. `source` is already share-redacted.
+  const { includeImages, includeCodeBlocks, includeUploadedFiles, exportArtifacts } = settings
+  const referenceMode = settings.referenceExportMode
+  useEffect(() => {
+    setRenderedDiagrams(undefined)
+    if (!source) return
+    const controller = new AbortController()
+    const options = {
+      ...buildExportOptions('markdown', {
+        ...DEFAULT_SETTINGS,
+        includeImages,
+        includeCodeBlocks,
+        includeUploadedFiles,
+        exportArtifacts,
+        referenceExportMode: referenceMode
+      }),
+      safeShare: false
+    }
+    void prerenderMermaidDiagrams(
+      source,
+      options,
+      () => import('../core/mermaid-render').then(module => module.loadMermaidRenderer()),
+      controller.signal
+    ).then(rendered => {
+      if (!controller.signal.aborted) setRenderedDiagrams(rendered)
+    })
+    return () => controller.abort()
+  }, [
+    source,
+    includeImages,
+    includeCodeBlocks,
+    includeUploadedFiles,
+    exportArtifacts,
+    referenceMode
+  ])
 
   useEffect(() => {
     let active = true
@@ -619,6 +664,7 @@ export default function Preview() {
                     includeUploadedFiles={settings.includeUploadedFiles}
                     showMessageTimestamps={settings.showMessageTimestamps}
                     referenceExportMode={settings.referenceExportMode}
+                    renderedDiagrams={renderedDiagrams}
                     locale={locale}
                   />
                 </div>
