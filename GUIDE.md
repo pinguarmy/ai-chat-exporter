@@ -67,7 +67,7 @@ Provider API text and order stay authoritative, but the DOM can hold browser-res
 
 ## Export formats
 
-- **Markdown** (`export-markdown.ts`): optional metadata, role-labelled messages in order, fenced code, image and attachment references, artifacts.
+- **Markdown** (`export-markdown.ts`): title and details line (`export-header.ts`, shared with PDF/preview), role-labelled messages in order, fenced code, image and attachment references, artifacts.
 - **ZIP** (`export-archive.ts`): `conversation.md`, `references.json`, `trace.json`, `manifest.json` (hashes each payload, records source diagnostics and unavailable coverage) and inline artifact files. Not offered for partial or unverified exports.
 - **PDF** (`export-pdf.ts`, HTML from `export-html.ts`, shared with the preview): multi-page rendering with an optional searchable text layer.
 

@@ -35,7 +35,7 @@ async function freshI18n(source?: Source): Promise<I18n> {
   return module
 }
 
-const KEY = 'Visible messages' as const
+const KEY = 'Transcript source' as const
 
 describe('locale catalogue loading', () => {
   beforeEach(() => {

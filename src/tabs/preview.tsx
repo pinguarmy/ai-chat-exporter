@@ -8,10 +8,12 @@ import type { Conversation, ChatMessage, ExtensionSettings, SettingsStorage } fr
 import { DEFAULT_SETTINGS, mergeExtensionSettings } from '../core/types'
 import { conversationToMarkdown } from '../core/export-markdown'
 import {
+  formatMessageTimestamp,
   generateArtifactsHtml,
   getAssistantDisplayName,
   platformDisplayName
 } from '../core/export-html'
+import { conversationDetails } from '../core/export-header'
 import { preparePreviewMessage, shouldShowHeaderMetadata } from '../core/preview-message'
 import { exportConversationFile } from '../platform/export-download'
 import { buildExportOptions } from '../core/export-options'
@@ -30,7 +32,6 @@ import { ExportDiagnostics } from '../components/ExportDiagnostics'
 import { ExportCoverage } from '../components/ExportCoverage'
 import { requestSettingsPatch } from '../platform/settings-store'
 import { loadPreviewConversation } from '../platform/preview-handoff'
-import { transcriptMetadata } from '../core/transcript-metadata'
 import { prepareShareCopy } from '../core/share-copy'
 import { redactShareText } from '../core/share-redaction'
 import { selectConversationMessages, type MessageSelectionMode } from '../core/message-selection'
@@ -99,7 +100,7 @@ function MessageBubble({
               ·
             </span>
             <time className="timestamp" dateTime={timestamp.toISOString()}>
-              {timestamp.toISOString()}
+              {formatMessageTimestamp(timestamp, locale)}
             </time>
           </>
         )}
@@ -417,8 +418,24 @@ export default function Preview() {
     ? redactShareText(assistantLabelRaw).text
     : assistantLabelRaw
 
-  const createdDate =
-    (conversation && transcriptMetadata(conversation).provider_created_at) || T('Date unavailable')
+  // Same parts as the exported details line; unknown parts are left out.
+  const details =
+    (displayed ?? source) &&
+    conversationDetails((displayed ?? source)!, {
+      locale,
+      includeMessageCount: settings.includeMessageCount
+    })
+  const detailParts = details
+    ? [
+        details.platform,
+        details.model,
+        details.date,
+        details.messageCount,
+        settings.includeTechnicalDetails && isTranscriptVerified(conversation) === true
+          ? T('Verified source')
+          : undefined
+      ].filter((part): part is string => Boolean(part))
+    : []
 
   return (
     <div className={`preview-container pdf-style-${settings.pdfStyle || 'minimal'}`}>
@@ -429,18 +446,33 @@ export default function Preview() {
       <div className="preview-header">
         <div className="preview-header-title">
           <h1>{source?.title || T('Preview')}</h1>
-          {shouldShowHeaderMetadata({ includeMetadata: settings.includeMetadata }) && (
+          {shouldShowHeaderMetadata({ includeMetadata: settings.includeMetadata }) && details && (
             <div className="preview-header-meta">
-              <span>{createdDate}</span>
-              <span>&bull;</span>
-              <span className="preview-header-platform">{platformName}</span>
-              <span>&bull;</span>
-              <span>{t('{0} messages', locale, displayed?.messages.length || 0)}</span>
-              {isTranscriptVerified(conversation) === true && (
-                <>
-                  <span>&bull;</span>
-                  <span>{T('Verified source')}</span>
-                </>
+              {[
+                ...detailParts.map((part, index) => (
+                  <span
+                    key={`part-${index}`}
+                    className={index === 0 ? 'preview-header-platform' : undefined}
+                  >
+                    {part}
+                  </span>
+                )),
+                ...(details.url
+                  ? [
+                      <a key="url" href={details.url} target="_blank" rel="noreferrer">
+                        {T('Open original chat')}
+                      </a>
+                    ]
+                  : [])
+              ].flatMap((node, index) =>
+                index === 0
+                  ? [node]
+                  : [
+                      <span key={`separator-${index}`} aria-hidden="true">
+                        &bull;
+                      </span>,
+                      node
+                    ]
               )}
             </div>
           )}

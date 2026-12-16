@@ -80,9 +80,15 @@ export const popup = {
   'Could not read this conversation.': 'Could not read this conversation.',
   'No conversation to export': 'No conversation to export',
   'Advanced Export Options': 'Advanced Export Options',
-  'Include Metadata': 'Include Metadata',
-  'Add date, title, and platform at the top of exports':
-    'Add date, title, and platform at the top of exports',
+  'Conversation Details': 'Conversation Details',
+  'Show platform, model, date, and a link to the original chat under the title':
+    'Show platform, model, date, and a link to the original chat under the title',
+  'Add the number of messages to the details line':
+    'Add the number of messages to the details line',
+  'Technical Details': 'Technical Details',
+  'Add transcript source, verification, and timestamp coverage for archiving':
+    'Add transcript source, verification, and timestamp coverage for archiving',
+  'Open original chat': 'Open original chat',
   'Include Code Blocks': 'Include Code Blocks',
   'Export code blocks in messages': 'Export code blocks in messages',
   'Include Images': 'Include Images',
@@ -98,7 +104,6 @@ export const popup = {
   'Public links': 'Public links also included',
   'All sanitized links': 'All links (sanitized)',
   Sources: 'Sources',
-  'Visible messages': 'Visible messages',
   'Transcript source': 'Transcript source',
   'Source verification': 'Source verification',
   'Provider API': 'Provider API',
@@ -357,10 +362,8 @@ export const preview = {
 /** Generated Markdown/PDF documents */
 export const exportedDocument = {
   'Untitled Conversation': 'Untitled Conversation',
-  Metadata: 'Metadata',
   Platform: 'Platform',
   Model: 'Model',
-  URL: 'URL',
   Messages: 'Messages',
   Created: 'Created',
   Attachments: 'Attachments',

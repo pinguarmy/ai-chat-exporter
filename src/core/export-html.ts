@@ -5,7 +5,15 @@ import {
   shouldIncludeAttachment
 } from './export-assets'
 import { toolSummary } from './execution-trace'
-import { transcriptMetadata, isoTimestamp } from './transcript-metadata'
+import { isoTimestamp } from './transcript-metadata'
+import {
+  conversationDetails,
+  formatExportDate,
+  formatMessageTimestamp,
+  formatModelDisplayName,
+  platformDisplayName,
+  technicalDetails
+} from './export-header'
 import {
   renderCitationContent,
   isPrivateReferenceUrl,
@@ -20,9 +28,8 @@ import {
   removeInlineMarkdownCodeBlocks,
   removeInlineMarkdownImages
 } from './inline-media'
-import { isTranscriptVerified } from './conversation-integrity'
 import { splitFencedCode } from './markdown-fence'
-import { localeTag, t, type Locale } from './i18n'
+import { t } from './i18n'
 import { sanitizePreviewHtml } from './preview-sanitize'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
@@ -35,54 +42,7 @@ export function safePdfLinkTarget(value: string): string | null {
   return /^(https?:|mailto:)/i.test(trimmed) ? trimmed : null
 }
 
-/** Stable human-facing platform labels used by both the PDF and preview. */
-export function platformDisplayName(platform: Conversation['platform']): string {
-  switch (platform) {
-    case 'chatgpt':
-      return 'ChatGPT'
-    case 'gemini':
-      return 'Google Gemini'
-    case 'claude':
-      return 'Claude'
-    case 'deepseek':
-      return 'DeepSeek'
-    case 'grok':
-      return 'Grok'
-    default:
-      return platform
-  }
-}
-
-/**
- * Turn the common provider model slugs into a compact document label. Keep
- * custom labels verbatim: they are a deliberate user setting, not a slug to
- * reinterpret.
- */
-export function formatModelDisplayName(value: string): string {
-  const model = value.trim()
-  if (!model) return ''
-
-  // `gpt-5-6-thinking` is what the ChatGPT API commonly returns. It is useful
-  // as data, but its kebab-case form looks like a build identifier in a PDF.
-  const gptTokens = model.split(/[-_]+/)
-  if (gptTokens[0]?.toLowerCase() === 'gpt' && gptTokens.length > 1) {
-    const tokens = gptTokens.slice(1)
-    const version: string[] = []
-    while (tokens.length > 0 && /^(?:\d+(?:\.\d+)?|\d+[a-z]+)$/i.test(tokens[0])) {
-      version.push(tokens.shift()!)
-      if (version.length === 3) break
-    }
-    if (version.length > 0) {
-      const suffix = tokens
-        .map(token => (token ? `${token.slice(0, 1).toUpperCase()}${token.slice(1)}` : ''))
-        .filter(Boolean)
-        .join(' ')
-      return `GPT-${version.join('.')}${suffix ? ` ${suffix}` : ''}`
-    }
-  }
-
-  return model
-}
+export { platformDisplayName, formatModelDisplayName, formatMessageTimestamp }
 
 /** Resolve the assistant heading without pretending a model slug is known. */
 export function getAssistantDisplayName(
@@ -93,24 +53,6 @@ export function getAssistantDisplayName(
   if (override) return override
   if (conversation.modelName?.trim()) return formatModelDisplayName(conversation.modelName)
   return platformDisplayName(conversation.platform)
-}
-
-/** Compact message time for a quiet conversation header. */
-export function formatMessageTimestamp(value: number | Date, locale: Locale = 'en'): string {
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  if (locale !== 'en') {
-    return date.toLocaleString(localeTag(locale), {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    })
-  }
-  const pad = (part: number) => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} · ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 /**
@@ -148,7 +90,7 @@ export function conversationToHtml(conversation: Conversation, options: ExportOp
 <body class="pdf-document-root pdf-style-${pdfStyle}">
   <div class="conversation">
     ${options.safeShare ? `<aside class="export-notice">${escapeHtml(t('Heuristic credential redaction only. Review names, private content and unrecognized secrets before sharing.', locale))}</aside>` : ''}
-    ${options.includeMetadata ? generateMetadataSection(conversation, platform, locale) : ''}
+    ${generateHeaderSection(conversation, options)}
     ${partialExportNotice(conversation, locale) ? `<aside class="export-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale)!)}</aside>` : ''}
 
     <div class="messages">
@@ -173,7 +115,7 @@ export function conversationToHtml(conversation: Conversation, options: ExportOp
           'Exported from {0} on {1}',
           locale,
           platform,
-          new Date(options.exportedAt ?? Date.now()).toISOString()
+          formatExportDate(options.exportedAt ?? Date.now(), locale)
         )
       )}</p>
     </footer>
@@ -183,39 +125,49 @@ export function conversationToHtml(conversation: Conversation, options: ExportOp
 }
 
 /**
- * Generate metadata HTML section
- * @param conversation - The conversation
- * @param platform - Platform name
- * @returns HTML string
+ * Title, then (with includeMetadata) one compact details line and the opt-in
+ * technical details. Notices are rendered separately and never depend on this.
  */
-function generateMetadataSection(
-  conversation: Conversation,
-  platform: string,
-  locale: Locale
-): string {
-  const createdInfo = Object.entries(transcriptMetadata(conversation))
-    .filter(([, v]) => v && (!Array.isArray(v) || v.length))
-    .map(
-      ([k, v]) =>
-        `<p><strong>${k}:</strong> ${escapeHtml(Array.isArray(v) ? v.join(', ') : String(v))}</p>`
-    )
-    .join('')
-  const safeConversationUrl = safePdfLinkTarget(conversation.url)
-  const conversationUrl = safeConversationUrl
-    ? `<a href="${escapeHtml(safeConversationUrl)}">${escapeHtml(conversation.url)}</a>`
-    : escapeHtml(conversation.url)
+function generateHeaderSection(conversation: Conversation, options: ExportOptions): string {
+  const locale = options.locale ?? 'en'
+  const title = `<h1>${escapeHtml(stripProviderArtifacts(conversation.title || t('Untitled Conversation', locale)))}</h1>`
+  if (!options.includeMetadata)
+    return `
+    <header>
+      ${title}
+    </header>
+    <hr>`
+
+  const details = conversationDetails(conversation, {
+    locale,
+    includeMessageCount: options.includeMessageCount
+  })
+  const safeUrl = details.url ? safePdfLinkTarget(details.url) : null
+  const parts = [
+    escapeHtml(details.platform),
+    details.model && escapeHtml(details.model),
+    details.date && escapeHtml(details.date),
+    details.messageCount && escapeHtml(details.messageCount),
+    safeUrl && `<a href="${escapeHtml(safeUrl)}">${escapeHtml(t('Open original chat', locale))}</a>`
+  ].filter(Boolean)
+  const detailsLine = `<p class="details-line">${parts.join(' <span class="meta-separator" aria-hidden="true">·</span> ')}</p>`
+  const technical = options.includeTechnicalDetails
+    ? `<div class="technical-details"><p><strong>${escapeHtml(t('Technical Details', locale))}</strong></p>${technicalDetails(
+        conversation,
+        { locale, exportedAt: options.exportedAt }
+      )
+        .map(
+          ([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`
+        )
+        .join('')}</div>`
+    : ''
 
   return `
     <header>
-      <h1>${escapeHtml(stripProviderArtifacts(conversation.title || t('Untitled Conversation', locale)))}</h1>
+      ${title}
       <div class="metadata">
-        <p><strong>${escapeHtml(t('Platform', locale))}:</strong> ${platform}</p>
-        ${conversation.modelName ? `<p><strong>${escapeHtml(t('Model', locale))}:</strong> ${escapeHtml(formatModelDisplayName(conversation.modelName))}</p>` : ''}
-        <p><strong>${escapeHtml(t('URL', locale))}:</strong> ${conversationUrl}</p>
-        <p><strong>${escapeHtml(t('Visible messages', locale))}:</strong> ${conversation.messages.length}</p>
-        ${conversation.source ? `<p><strong>${escapeHtml(t('Transcript source', locale))}:</strong> ${escapeHtml(t(conversation.source === 'api' ? 'Provider API' : conversation.source === 'dom' ? 'Rendered page' : 'Provider API + rendered media', locale))}</p>` : ''}
-        ${conversation.sourceCompleteness || conversation.verification ? `<p><strong>${escapeHtml(t('Source verification', locale))}:</strong> ${escapeHtml(t(isTranscriptVerified(conversation) === true ? 'Verified by provider structure' : 'Not verified', locale))}</p>` : ''}
-        ${createdInfo}
+        ${detailsLine}
+        ${technical}
       </div>
     </header>
     <hr>`
@@ -256,8 +208,8 @@ function generateMessageHtml(
   ) {
     const date = new Date(message.timestamp!)
     const iso = Number.isNaN(date.getTime()) ? '' : date.toISOString()
-    const time = date.toISOString()
-    if (time)
+    const time = formatMessageTimestamp(date, locale)
+    if (iso && time)
       timestampHtml = `<span class="meta-separator" aria-hidden="true">·</span><time class="timestamp" datetime="${iso}">${escapeHtml(time)}</time>`
   }
 

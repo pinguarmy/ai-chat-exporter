@@ -67,8 +67,32 @@ this is not a full internal execution history.
 its redaction count. It cannot identify every secret or private fact; inspect the
 copy before sharing. Rendered preview, copy, standalone Markdown and PDF also apply the heuristic credential redaction when this setting is active; attachment/reference targets are omitted. This is not anonymization of names or private prose. Raw provider payloads are excluded from share copies; a private archive can include them only when explicitly enabled and available.
 
-Export metadata uses explicit ISO timestamps, separates provider creation from
-first/last visible messages and export time, and lists observed model names.
+## Document header
+
+Every Markdown and PDF export starts with the conversation title. With
+**Conversation Details** on (the default), one short line follows it:
+platform · model · conversation date · **Open original chat** link. The date is
+the provider's creation date, or the first message's date when the provider
+gives none; parts the provider did not supply are left out. Message times are
+shown as readable local times (turn them off with **Message Timestamps**), and
+an answer shows its own model only when it differs from the conversation's.
+The export time appears once, in the footer.
+
+Two extras under **Conversation Details**, both off by default, are available in
+Settings and in **Advanced Export Options**:
+
+- **Message Count** adds the number of exported messages to the details line.
+- **Technical Details** adds the archival field list below the details line:
+  transcript source, source verification, merged progress drafts, and the
+  `provider_created_at`, `first_visible_message_at`, `last_visible_message_at`,
+  `last_visible_message_at_source`, `message_timestamp_coverage`, `exported_at`,
+  `models_observed` and `validation_scope` fields as explicit ISO UTC values.
+
+Turning **Conversation Details** off keeps the title and removes the details
+line, the extras and message times. Partial-export, unverified-copy and
+share-copy notices are always shown, whatever these settings. The ZIP
+`manifest.json` always contains the complete machine-readable record.
+
 ChatGPT references are normalized before marker cleanup, including nested web
 sources and entity labels. Unresolved references remain visible diagnostics rather
 than invented citations. Structural verification does not prove authenticity.
@@ -105,11 +129,11 @@ change them while the device timezone is unchanged. They do **not** guarantee
 the last edit time of older messages, and missing timestamps or an incomplete transcript can hide more recent work.
 `unknown` means unavailable, not inactive.
 
-With **Include Metadata** enabled, Markdown and PDF/preview show the same
+With **Technical Details** enabled, Markdown and PDF show the same
 `last_visible_message_at` as an ISO UTC timestamp (or `unknown`), its source,
 and `message_timestamp_coverage` as known/total transcript messages (before any
-optional progress-draft merging). ZIP manifests
-include these fields as well. Existing `{date}`, `{datetime}` and `{end_date}`
+optional progress-draft merging). ZIP manifests always
+include these fields. Existing `{date}`, `{datetime}` and `{end_date}`
 keep their original meanings. This feature does not filter chats by age.
 
 ## Languages and scripts

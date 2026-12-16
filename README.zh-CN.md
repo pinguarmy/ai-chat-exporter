@@ -41,7 +41,7 @@
 
 - **平台：** ChatGPT、Gemini、Claude、DeepSeek、Grok。
 - **阅读版 PDF：** 适合打印，保留标题、列表、代码块、LaTeX 公式、图片和分页。
-- **可编辑 Markdown：** 结构清晰的 `.md`，保留代码块和 LaTeX，可选附带元数据。
+- **可编辑 Markdown：** 结构清晰的 `.md`，保留代码块和 LaTeX，标题下附一行简短详情（平台、模型、日期、原始对话链接）。
 - **归档 ZIP：** 在 Markdown 之外附带 `references.json`、`trace.json`、记录各文件哈希的 `manifest.json` 以及内嵌的产物文件。外部附件不会被下载，清单中会明确注明。
 
 ## 功能

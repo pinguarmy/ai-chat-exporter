@@ -12,7 +12,7 @@ import { en } from '../../src/core/i18n/locales/en'
 import { zhCN } from '../../src/core/i18n/locales/zh-CN'
 import { ja } from '../../src/core/i18n/locales/ja'
 
-const KEY = 'Visible messages' as const
+const KEY = 'Transcript source' as const
 
 const readCatalogue = (locale: string) =>
   JSON.parse(

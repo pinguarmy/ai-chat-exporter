@@ -79,7 +79,7 @@ it('loads the requested locale before building the exported Markdown', async () 
 
   expect(source).toHaveBeenCalledWith('zh-CN')
   const markdown = await textOf(blobs[0])
-  expect(markdown).toContain(`**${zhCN['Visible messages']}:**`)
+  expect(markdown).toContain(`[${zhCN['Open original chat']}](`)
 })
 
 it('exports in English when the requested locale cannot be loaded', async () => {
@@ -92,5 +92,5 @@ it('exports in English when the requested locale cannot be loaded', async () => 
   await exportConversationFile(conversation, options('zh-CN'), { filenamePattern: '{title}' })
 
   const markdown = await textOf(blobs[0])
-  expect(markdown).toContain('**Visible messages:**')
+  expect(markdown).toContain('[Open original chat](')
 })

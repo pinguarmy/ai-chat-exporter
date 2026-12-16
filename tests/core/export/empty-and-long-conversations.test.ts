@@ -23,7 +23,9 @@ describe('CHECK 2: Empty conversations', () => {
     const md = conversationToMarkdown(conv, defaultOptions)
 
     expect(md).toContain('# Test Conversation')
-    expect(md).toContain('**Visible messages:** 0')
+    expect(
+      conversationToMarkdown(conv, { ...defaultOptions, includeMessageCount: true })
+    ).toContain(' · 0 messages')
     expect(md).toContain('---') // Footer
     expect(md).toContain('Exported from Claude')
   })
@@ -82,7 +84,9 @@ describe('CHECK 2: Empty conversations', () => {
 
     // Should still produce valid output
     expect(md).toContain('# Test Conversation')
-    expect(md).toContain('**Visible messages:** 2')
+    expect(
+      conversationToMarkdown(conv, { ...defaultOptions, includeMessageCount: true })
+    ).toContain(' · 2 messages')
     expect(md).toContain('---')
   })
 
@@ -213,6 +217,8 @@ describe('CHECK 3: Very long messages', () => {
     expect(md).toContain('A'.repeat(5000))
     expect(md).toContain('Another short question')
     expect(md).toContain('Short answer')
-    expect(md).toContain('**Visible messages:** 4')
+    expect(
+      conversationToMarkdown(conv, { ...defaultOptions, includeMessageCount: true })
+    ).toContain(' · 4 messages')
   })
 })

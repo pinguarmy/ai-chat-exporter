@@ -41,7 +41,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 - **Platforms:** ChatGPT, Gemini, Claude, DeepSeek and Grok.
 - **Reading PDF:** print-ready, with headings, lists, code blocks, LaTeX, images and page breaks.
-- **Editable Markdown:** structured `.md` with code blocks, LaTeX and optional metadata.
+- **Editable Markdown:** structured `.md` with code blocks, LaTeX, and a title with a short details line (platform, model, date, link).
 - **Archive ZIP:** Markdown plus `references.json`, `trace.json`, a `manifest.json` that hashes each payload, and inline artifact files. External attachments are not downloaded and the manifest says so.
 
 ## Features

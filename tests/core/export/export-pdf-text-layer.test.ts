@@ -649,6 +649,9 @@ describe('end-to-end PDF text layer (real jsPDF)', () => {
       const layer = text.normalize('NFC')
       const source = (entry.title + entry.user + entry.assistant)
         .replace(/^```.*$/gm, '')
+        // TeX control words (\frac, \pi) are typeset, not text; their letters
+        // used to pass only because the metadata header happened to contain them.
+        .replace(/\\[a-zA-Z]+/g, '')
         .replace(/[`$]/g, '')
         .normalize('NFC')
       const lost = [...new Set(Array.from(source))]

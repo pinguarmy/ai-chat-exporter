@@ -107,8 +107,11 @@ describe('last visible message filename times', () => {
 
   it('keeps unknown/source/coverage explicit in Markdown, HTML and archive metadata', async () => {
     const conv = conversation([undefined])
-    expect(conversationToMarkdown(conv, options)).toContain('**last_visible_message_at:** unknown')
-    expect(conversationToHtml(conv, options)).toContain('last_visible_message_at:</strong> unknown')
+    const archival = { ...options, includeTechnicalDetails: true }
+    expect(conversationToMarkdown(conv, archival)).toContain('**last_visible_message_at:** unknown')
+    expect(conversationToHtml(conv, archival)).toContain(
+      'last_visible_message_at:</strong> unknown'
+    )
     vi.stubGlobal('crypto', webcrypto)
     expect((await buildArchive(conv, options, 'synthetic-test')).manifest).toMatchObject({
       last_visible_message_at: 'unknown',

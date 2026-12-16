@@ -124,11 +124,35 @@ export function ExportOptionsPanel({
               disabled={loading}
             />
             <Toggle
-              label={T('Include Metadata')}
-              description={T('Add date, title, and platform at the top of exports')}
+              label={T('Conversation Details')}
+              description={T(
+                'Show platform, model, date, and a link to the original chat under the title'
+              )}
               checked={settings?.includeMetadata ?? true}
               onChange={val => onOptionChange('includeMetadata', val)}
               disabled={loading}
+            />
+            <Toggle
+              label={T('Message Count')}
+              description={T('Add the number of messages to the details line')}
+              checked={
+                (settings?.includeMetadata ?? true) && (settings?.includeMessageCount ?? false)
+              }
+              onChange={val => onOptionChange('includeMessageCount', val)}
+              disabled={loading || !(settings?.includeMetadata ?? true)}
+              className="toggle-nested"
+            />
+            <Toggle
+              label={T('Technical Details')}
+              description={T(
+                'Add transcript source, verification, and timestamp coverage for archiving'
+              )}
+              checked={
+                (settings?.includeMetadata ?? true) && (settings?.includeTechnicalDetails ?? false)
+              }
+              onChange={val => onOptionChange('includeTechnicalDetails', val)}
+              disabled={loading || !(settings?.includeMetadata ?? true)}
+              className="toggle-nested"
             />
             <Toggle
               label={T('Include Code Blocks')}

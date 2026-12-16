@@ -80,9 +80,14 @@ export const popup = {
   Unknown: '不明',
   'Quick Export': 'クイックエクスポート',
   'Advanced Export Options': '詳細なエクスポート設定',
-  'Include Metadata': 'メタデータを含める',
-  'Add date, title, and platform at the top of exports':
-    'エクスポートの先頭に日付・タイトル・プラットフォームを追加',
+  'Conversation Details': '会話の詳細',
+  'Show platform, model, date, and a link to the original chat under the title':
+    'タイトルの下にプラットフォーム、モデル、日付、元のチャットへのリンクを表示',
+  'Add the number of messages to the details line': '詳細行にメッセージ数を追加',
+  'Technical Details': '技術的な詳細',
+  'Add transcript source, verification, and timestamp coverage for archiving':
+    'アーカイブ用に取得元、検証状態、タイムスタンプの網羅率を追加',
+  'Open original chat': '元のチャットを開く',
   'Include Code Blocks': 'コードブロックを含める',
   'Export code blocks in messages': 'メッセージ内のコードブロックを書き出す',
   'Include Images': '画像を含める',

@@ -125,6 +125,8 @@ export const estimateSize = (conv: Conversation, settings: ExtensionSettings | n
     const exportOptions = {
       format: 'markdown' as ExportFormat,
       includeMetadata: settings?.includeMetadata ?? true,
+      includeMessageCount: settings?.includeMessageCount ?? false,
+      includeTechnicalDetails: settings?.includeTechnicalDetails ?? false,
       includeCodeBlocks: settings?.includeCodeBlocks ?? true,
       includeImages: settings?.includeImages ?? true,
       exportArtifacts: settings?.exportArtifacts ?? true,

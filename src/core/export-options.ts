@@ -18,6 +18,8 @@ export function buildExportOptions(
     includeRawPayload: resolved.includeRawPayload,
     safeShare: resolved.safeShare,
     includeMetadata: resolved.includeMetadata,
+    includeMessageCount: resolved.includeMessageCount,
+    includeTechnicalDetails: resolved.includeTechnicalDetails,
     includeCodeBlocks: resolved.includeCodeBlocks,
     includeImages: resolved.includeImages,
     exportArtifacts: resolved.exportArtifacts,

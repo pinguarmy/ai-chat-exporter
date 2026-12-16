@@ -22,10 +22,30 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
 
       <Section title={T('Export Content')} className="mb-2">
         <Toggle
-          label={T('Include Metadata')}
-          description={T('Add date, title, and platform at the top of exports')}
+          label={T('Conversation Details')}
+          description={T(
+            'Show platform, model, date, and a link to the original chat under the title'
+          )}
           checked={settings.includeMetadata}
           onChange={val => updateSetting('includeMetadata', val)}
+        />
+        <Toggle
+          label={T('Message Count')}
+          description={T('Add the number of messages to the details line')}
+          checked={settings.includeMetadata && settings.includeMessageCount}
+          onChange={val => updateSetting('includeMessageCount', val)}
+          disabled={!settings.includeMetadata}
+          className="toggle-nested"
+        />
+        <Toggle
+          label={T('Technical Details')}
+          description={T(
+            'Add transcript source, verification, and timestamp coverage for archiving'
+          )}
+          checked={settings.includeMetadata && settings.includeTechnicalDetails}
+          onChange={val => updateSetting('includeTechnicalDetails', val)}
+          disabled={!settings.includeMetadata}
+          className="toggle-nested"
         />
 
         <Toggle

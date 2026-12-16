@@ -54,3 +54,29 @@ describe('ExportOptionsPanel share copy switch', () => {
     expect(screen.getAllByRole('switch', { name: 'Create share copy' })).toHaveLength(1)
   })
 })
+
+describe('ExportOptionsPanel details-line extras', () => {
+  it('nests the message count and technical details under the details toggle', () => {
+    const onOptionChange = renderPanel('markdown', {
+      includeMetadata: true,
+      includeMessageCount: false,
+      includeTechnicalDetails: false
+    })
+    const count = screen.getByRole('switch', { name: 'Message Count' })
+    const technical = screen.getByRole('switch', { name: 'Technical Details' })
+    expect(count).toHaveProperty('disabled', false)
+    expect(technical).toHaveProperty('checked', false)
+    fireEvent.click(technical)
+    expect(onOptionChange).toHaveBeenCalledWith('includeTechnicalDetails', true)
+    fireEvent.click(screen.getByRole('switch', { name: 'Conversation Details' }))
+    expect(onOptionChange).toHaveBeenCalledWith('includeMetadata', false)
+  })
+
+  it('disables the extras while the details line is off', () => {
+    renderPanel('pdf', { includeMetadata: false, includeTechnicalDetails: true })
+    const technical = screen.getByRole('switch', { name: 'Technical Details' })
+    expect(technical).toHaveProperty('disabled', true)
+    expect(technical).toHaveProperty('checked', false)
+    expect(screen.getByRole('switch', { name: 'Message Count' })).toHaveProperty('disabled', true)
+  })
+})
