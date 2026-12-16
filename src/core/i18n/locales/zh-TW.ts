@@ -39,8 +39,8 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     '將平台回傳的原始資料一併打包（gzip 壓縮），便於長期存檔或日後重新解析。檔案會較大，只保存在你的下載裡。',
   'Progress drafts merged': '合併流式過程草稿',
-  'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.':
-    '包含 Markdown、雜湊與內嵌產物，不下載外部附件。',
+  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
+    '包含 Markdown、雜湊、內嵌產物與可下載的 ChatGPT 圖片，不下載其他外部附件。',
   'Download ZIP with manifest': '下載 ZIP 打包檔案',
   'Archive bundle': '打包下載（ZIP）',
   'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
@@ -368,6 +368,8 @@ export const exportedDocument = {
   'Image unavailable': '圖片不可用',
   'Image attachment': '圖片附件',
   'image unavailable': '圖片不可用',
+  'included in PDF and ZIP exports': '已包含在 PDF 和 ZIP 匯出中',
+  'image could not be downloaded': '圖片無法下載',
   Attachment: '附件',
   'Exported from {0} on {1}': '由 {0} 匯出於 {1}'
 } satisfies Partial<Record<MessageKey, string>>

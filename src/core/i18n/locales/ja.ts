@@ -41,8 +41,8 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     'プラットフォームの元の応答を gzip 圧縮でアーカイブに同梱し、長期保存や再解析に使えます。ファイルは大きくなり、ダウンロード先にのみ保存されます。',
   'Progress drafts merged': '結合された途中下書き',
-  'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.':
-    'Markdown、ハッシュ、内蔵成果物を含みます。外部添付ファイルはダウンロードしません。',
+  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
+    'Markdown、ハッシュ、内蔵成果物、ダウンロード可能な ChatGPT 画像を含みます。その他の外部添付ファイルはダウンロードしません。',
   'Download ZIP with manifest': 'ZIP パッケージファイルをダウンロード',
   'Archive bundle': 'パッケージダウンロード（ZIP）',
   'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
@@ -259,7 +259,9 @@ export const exportedDocument = {
   Platform: 'プラットフォーム',
   'Image unavailable': '画像を利用できません',
   'Image attachment': '画像添付',
-  'image unavailable': '画像を利用できません'
+  'image unavailable': '画像を利用できません',
+  'included in PDF and ZIP exports': 'PDF と ZIP のエクスポートに含まれます',
+  'image could not be downloaded': '画像をダウンロードできませんでした'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Selection export and fidelity warnings */

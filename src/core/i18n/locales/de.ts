@@ -42,8 +42,8 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     'Packt die Originalantwort der Plattform (gzip) zur Langzeitarchivierung oder erneuten Analyse ins Archiv. Größere Datei; bleibt nur in deinem Download.',
   'Progress drafts merged': 'Zusammengeführte Fortschrittsentwürfe',
-  'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.':
-    'Enthält Markdown, Hashes und eingebettete Artefakte. Externe Anhänge werden nicht heruntergeladen.',
+  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
+    'Enthält Markdown, Hashes, eingebettete Artefakte und herunterladbare ChatGPT-Bilder. Andere externe Anhänge werden nicht heruntergeladen.',
   'Download ZIP with manifest': 'ZIP-Paketdatei herunterladen',
   'Archive bundle': 'Paket-Download (ZIP)',
   'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
@@ -253,7 +253,9 @@ export const exportedDocument = {
   Platform: 'Plattform',
   'Image unavailable': 'Bild nicht verfügbar',
   'Image attachment': 'Bildanhang',
-  'image unavailable': 'Bild nicht verfügbar'
+  'image unavailable': 'Bild nicht verfügbar',
+  'included in PDF and ZIP exports': 'in PDF- und ZIP-Exporten enthalten',
+  'image could not be downloaded': 'Bild konnte nicht heruntergeladen werden'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Selection export and fidelity warnings */

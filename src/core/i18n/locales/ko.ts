@@ -40,8 +40,8 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     '플랫폼의 원본 응답을 gzip으로 압축해 아카이브에 포함하여 장기 보관하거나 다시 분석할 수 있습니다. 파일이 커지며 다운로드 위치에만 저장됩니다.',
   'Progress drafts merged': '병합된 진행 중 초안',
-  'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.':
-    'Markdown, 해시 및 내장 산출물을 포함합니다. 외부 첨부 파일은 다운로드하지 않습니다.',
+  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
+    'Markdown, 해시, 내장 산출물 및 다운로드 가능한 ChatGPT 이미지를 포함합니다. 기타 외부 첨부 파일은 다운로드하지 않습니다.',
   'Download ZIP with manifest': 'ZIP 패키지 파일 다운로드',
   'Archive bundle': '패키지 다운로드(ZIP)',
   'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
@@ -244,7 +244,9 @@ export const exportedDocument = {
   Platform: '플랫폼',
   'Image unavailable': '이미지를 사용할 수 없음',
   'Image attachment': '이미지 첨부',
-  'image unavailable': '이미지를 사용할 수 없음'
+  'image unavailable': '이미지를 사용할 수 없음',
+  'included in PDF and ZIP exports': 'PDF 및 ZIP 내보내기에 포함됨',
+  'image could not be downloaded': '이미지를 다운로드할 수 없음'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Selection export and fidelity warnings */

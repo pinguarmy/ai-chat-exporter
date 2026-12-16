@@ -26,6 +26,7 @@ import { localeTag, t, type Locale } from './i18n'
 import { sanitizePreviewHtml } from './preview-sanitize'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
+import { unresolvedImageNoteKey } from './export-image-assets'
 import { redactShareText } from './share-redaction'
 import { renderToString as renderLatexToString } from 'katex'
 import { splitStaticChatGptUi } from './static-chatgpt-ui'
@@ -325,7 +326,7 @@ function generateMessageHtml(
 
     if (options.includeImages !== false) {
       for (const image of attachments.filter(a => a.type === 'image' && !a.url)) {
-        content += `<div class="attachments">${escapeHtml(image.name || t('Image', locale))} (${t('image unavailable', locale)})</div>\n`
+        content += `<div class="attachments">${escapeHtml(image.name || t('Image', locale))} (${t(unresolvedImageNoteKey(image, 'image unavailable'), locale)})</div>\n`
       }
     }
     const otherAttachments = attachments.filter(a => a.type !== 'image')
