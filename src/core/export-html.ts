@@ -36,9 +36,9 @@ import {
   fenceBareSvgBlocks,
   isDiagramFence,
   isSvgDocument,
-  svgDiagramDataUrl,
   type RenderedDiagrams
 } from './svg-diagram'
+import { svgDiagramDataUrl } from './svg-sanitize'
 import { isMermaidArtifact } from './mermaid-diagram'
 import { sanitizePreviewHtml } from './preview-sanitize'
 import { partialExportNotice } from './export-scope'

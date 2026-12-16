@@ -54,6 +54,9 @@ export const KNOWN_WARNINGS = [
       /^chunks\/export-html-[\w-]+\.js$/,
       // Vendored PDF/DOM libraries: html2canvas font probe, jsPDF html plugin and DOMPurify.
       /^chunks\/(html2canvas|jspdf\.es\.min)-[\w-]+\.js$/,
+      // DOMPurify behind src/core/svg-sanitize.ts: extension pages sanitize SVG diagrams
+      // before writing them into ZIP archives. Never bundled into the background worker.
+      /^chunks\/export-download-[\w-]+\.js$/,
       // DOMPurify plus the offscreen PDF render container in src/core/export-pdf.ts,
       // which receives markup that is already escaped/sanitized where it is generated.
       /^chunks\/export-pdf-download-[\w-]+\.js$/

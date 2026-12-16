@@ -52,6 +52,8 @@ for (const file of [...contentScripts, ...backgroundFiles]) {
   for (const marker of MERMAID_MARKERS)
     assert(!source.includes(marker), `${file} bundles the Mermaid renderer`)
   assert(!/mermaid-render|mermaid\.core/.test(source), `${file} references the Mermaid chunks`)
+  // The SVG sanitizer (src/core/svg-sanitize.ts) is for extension pages only.
+  assert(!/dompurify/i.test(source), `${file} bundles DOMPurify`)
 }
 
 /** Files reached from `file` through static `import`/`export … from` only. */

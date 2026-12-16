@@ -7,11 +7,9 @@ import {
   findSvgElementEnd,
   isDiagramFence,
   isSvgDocument,
-  linkDiagramAssets,
-  sanitizeSvg,
-  svgDataUrl,
-  svgDiagramDataUrl
+  linkDiagramAssets
 } from '../../../src/core/svg-diagram'
+import { sanitizeSvg, svgDataUrl, svgDiagramDataUrl } from '../../../src/core/svg-sanitize'
 import { removeInlineMarkdownCodeBlocks } from '../../../src/core/inline-media'
 
 const BOX =

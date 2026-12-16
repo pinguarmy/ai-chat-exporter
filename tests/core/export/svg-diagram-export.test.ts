@@ -11,6 +11,7 @@ import { conversationToMarkdown } from '../../../src/core/export-markdown'
 import { buildArchive, sha256 } from '../../../src/core/export-archive'
 import { preparePreviewMessage } from '../../../src/core/preview-message'
 import { diagramFenceKey } from '../../../src/core/svg-diagram'
+import { sanitizeSvg } from '../../../src/core/svg-sanitize'
 import { artifactFileExtension } from '../../../src/core/artifact-files'
 import type { Conversation, ExportOptions } from '../../../src/core/types'
 
@@ -195,7 +196,8 @@ describe('diagrams in Markdown and archives', () => {
       }),
       { ...markdownOptions, exportArtifacts: true },
       'test',
-      1000
+      1000,
+      { sanitizeSvg }
     )
     const files = unzipSync(archive.bytes)
     const markdown = strFromU8(files['conversation.md'])

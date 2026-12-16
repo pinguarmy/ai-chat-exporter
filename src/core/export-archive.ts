@@ -5,7 +5,6 @@ import { conversationToMarkdown } from './export-markdown'
 import { transcriptMetadata } from './transcript-metadata'
 import { sanitizeFilename } from './filename'
 import { redactShareText } from './share-redaction'
-import { sanitizeSvg } from './svg-diagram'
 import { artifactFileExtension } from './artifact-files'
 import {
   archiveAssetCoverage,
@@ -73,8 +72,12 @@ export async function buildArchive(
   conversation: Conversation,
   options: ExportOptions,
   exporterVersion: string,
-  exportedAt = Date.now()
+  exportedAt = Date.now(),
+  // Extension pages pass the DOMPurify-backed sanitizer; the background worker
+  // has no DOM and passes none, so its archives keep diagrams as fences only.
+  deps: { sanitizeSvg?: (source: string) => string | null } = {}
 ) {
+  const sanitizeSvg = deps.sanitizeSvg ?? (() => null)
   if (conversation.selection)
     throw new Error('Selected messages cannot be exported as complete archives')
   // Downloaded images become assets/image-N files; share copies never carry them.
@@ -90,9 +93,8 @@ export async function buildArchive(
     redactions += processed.replacements
     files[name] = strToU8(processed.text)
   }
-  // Diagrams are written only after sanitization. In the background service
-  // worker there is no DOM, sanitizeSvg returns null, and the Markdown keeps
-  // the ```svg fences without a file or link.
+  // Diagrams are written only after sanitization. Without a sanitizer (the
+  // background worker) the Markdown keeps the ```svg fences, no file or link.
   let diagramCount = 0
   const writeDiagramAsset = (source: string): string | null => {
     const svg = sanitizeSvg(source)

@@ -1,4 +1,5 @@
 import { buildArchive } from '../core/export-archive'
+import { sanitizeSvg } from '../core/svg-sanitize'
 import type { ExportOptions } from '../core/types'
 /**
  * Shared helpers for the interactive export download flow: turn rendered
@@ -87,7 +88,13 @@ export async function downloadArchiveFile(
 ): Promise<string> {
   // Exported documents use the requested locale's copy; load it first.
   await loadLocale(options.locale)
-  const archive = await buildArchive(conversation, options, chrome.runtime.getManifest().version)
+  const archive = await buildArchive(
+    conversation,
+    options,
+    chrome.runtime.getManifest().version,
+    undefined,
+    { sanitizeSvg }
+  )
   throwIfExportCancelled(download.signal)
   const url = URL.createObjectURL(
     new Blob([archive.bytes as BlobPart], { type: 'application/zip' })
