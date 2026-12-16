@@ -170,7 +170,7 @@ describe('writing blocks', () => {
   })
 })
 
-describe('other widgets', () => {
+describe('other widgets and display-only references', () => {
   it('removes code_block and unknown widget markers, keeping alt text', () => {
     const text = `${widgetMarker('code')}\n\`\`\`js\nrun()\n\`\`\`\nThen ${widgetMarker('x')}.`
     const result = normalizeChatGptReferences(text, [
@@ -180,6 +180,57 @@ describe('other widgets', () => {
     expect(result.content).toBe('```js\nrun()\n```\nThen a map.')
     expect(result.references).toBeUndefined()
     expect(result.referenceDiagnostics).toBeUndefined()
+  })
+
+  it('links image carousel source pages through the reference policy', () => {
+    const marker = '\uE200i\uE202turn0image0\uE201'
+    const result = normalizeChatGptReferences(`Look ${marker} here`, [
+      {
+        type: 'image_group',
+        matched_text: marker,
+        images: [
+          {
+            title: 'Cat',
+            url: 'https://cats.example/page',
+            content_url: 'https://img.example/c.jpg'
+          },
+          { title: 'Bad', url: 'javascript:alert(1)' },
+          { title: 'Plain', url: 'http://insecure.example/' },
+          'junk'
+        ]
+      }
+    ])
+    expect(result.content).toBe('Look [Cat] here')
+    expect(result.references).toEqual([
+      { type: 'web', title: 'Cat', url: 'https://cats.example/page', private: false }
+    ])
+    const message = { id: 'a', role: 'assistant' as const, ...result }
+    expect(renderCitationContent(message, 'off')).toBe('Look  here')
+    expect(renderCitationContent(message, 'safe-links')).toBe(
+      'Look [Cat](https://cats.example/page) here'
+    )
+    expect(JSON.stringify(result)).not.toContain('img.example')
+  })
+
+  it('removes empty image groups, footnotes and nav lists cleanly and keeps alt text', () => {
+    const m = (n: string) => `\uE200${n}\uE201`
+    const result = normalizeChatGptReferences(`A${m('i')} B${m('f')} C${m('n')} D ${m('alt')}`, [
+      { type: 'image_v2', matched_text: m('i'), images: [] },
+      { type: 'sources_footnote', matched_text: m('f') },
+      { type: 'nav_list', matched_text: m('n'), items: [] },
+      { type: 'alt_text', matched_text: m('alt'), alt: '(a chart)' }
+    ])
+    expect(result.content).toBe('A B C D (a chart)')
+    expect(result.referenceDiagnostics).toBeUndefined()
+  })
+
+  it('strips stray marker characters outside code and shifts spans after a leading marker', () => {
+    const result = normalizeChatGptReferences(
+      `${widgetMarker('x')} Hi\uE202 there ${cite(0)} \`\uE202\``,
+      [widget('x', { widget_type: 'unknown' }), source(0)]
+    )
+    expect(result.content).toBe('Hi there [Source 0] `\uE202`')
+    spansMatchLabels(result)
   })
 
   it('keeps unresolved citations reported as before', () => {

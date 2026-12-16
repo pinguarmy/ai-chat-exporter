@@ -5,11 +5,38 @@ import {
   normalizeReferenceTitle,
   sanitizeReferenceUrl
 } from '../core/message-references'
-import { renderClientWidget, rewriteWritingDirectives } from './chatgpt-widgets'
+import { renderClientWidget, rewriteWritingDirectives, widgetAltText } from './chatgpt-widgets'
 
 type RecordValue = Record<string, unknown>
 const record = (value: unknown): value is RecordValue =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value))
+
+// Reference types that only decorate the provider UI. When one resolves to no
+// source, its marker is replaced by its alt text (or nothing), not reported.
+const DISPLAY_ONLY_TYPES = new Set([
+  'image_group',
+  'image_v2',
+  'sources_footnote',
+  'nav_list',
+  'alt_text'
+])
+const IMAGE_GROUP_MAX = 10
+// Private-use delimiters ChatGPT wraps around UI markers.
+const STRAY_MARKER_CHARACTERS = /[\uE200-\uE2FF]/g
+
+/** Source pages of a web image carousel as link references; image files are never fetched. */
+function imageGroupReferences(images: unknown): MessageReference[] {
+  if (!Array.isArray(images)) return []
+  return images
+    .filter(record)
+    .slice(0, IMAGE_GROUP_MAX)
+    .flatMap(image => {
+      const url = sanitizeReferenceUrl(image.url)
+      if (!url || !url.startsWith('https:')) return []
+      const title = normalizeReferenceTitle(image.title, '') || new URL(url).hostname
+      return [{ type: 'web' as const, title, url, private: isPrivateReferenceUrl(url) }]
+    })
+}
 
 /** Normalize nested provider sources before touching the private-use delimiters. */
 export function normalizeChatGptReferences(
@@ -20,6 +47,7 @@ export function normalizeChatGptReferences(
   const byId = new Map<string, MessageReference[]>()
   const byMarker = new Map<string, MessageReference[]>()
   const widgets = new Map<string, RecordValue>()
+  const displayOnly = new Map<string, RecordValue>()
   const walk = (value: unknown, parent: RecordValue = {}, depth = 0): MessageReference[] => {
     if (depth > 12) return []
     if (Array.isArray(value)) return value.flatMap(child => walk(child, parent, depth + 1))
@@ -45,7 +73,10 @@ export function normalizeChatGptReferences(
     )
     const url = sanitizeReferenceUrl(raw.cloud_doc_url ?? raw.url)
     const title = normalizeReferenceTitle(raw.title ?? raw.name ?? raw.display_label, '')
-    const found = [...children]
+    const found = [
+      ...children,
+      ...(/image/.test(typeName) ? imageGroupReferences(value.images) : [])
+    ]
     if (title || url) {
       const type = /file/.test(typeName)
         ? 'file'
@@ -72,7 +103,11 @@ export function normalizeChatGptReferences(
       if (ref.turn_index !== undefined && ref.ref_index !== undefined)
         byId.set(`turn${ref.turn_index}${ref.ref_type || 'search'}${ref.ref_index}`, found)
     }
-    if (typeof raw.matched_text === 'string') byMarker.set(raw.matched_text, found)
+    if (typeof raw.matched_text === 'string') {
+      byMarker.set(raw.matched_text, found)
+      if (DISPLAY_ONLY_TYPES.has(typeName) || typeof raw.alt === 'string')
+        displayOnly.set(raw.matched_text, raw)
+    }
     return found
   }
   references.push(...dedupeMessageReferences(walk(values)))
@@ -100,7 +135,7 @@ export function normalizeChatGptReferences(
     let cursor = 0
     const markers = /\uE200([\s\S]*?)\uE201/g
     for (const match of cleanChunk.matchAll(markers)) {
-      content += cleanChunk.slice(cursor, match.index)
+      content += cleanChunk.slice(cursor, match.index).replace(STRAY_MARKER_CHARACTERS, '')
       cursor = match.index! + match[0].length
       const body = match[1]
       const widget = widgets.get(match[0])
@@ -140,12 +175,14 @@ export function normalizeChatGptReferences(
         const start = content.length
         content += label
         citationSpans.push({ start, end: content.length, referenceIndexes: indices })
+      } else if (displayOnly.has(match[0])) {
+        content += widgetAltText(displayOnly.get(match[0])!)
       } else {
         referenceDiagnostics.push({ code: 'unresolved_provider_reference', marker: match[0] })
         content += '[Unresolved reference]'
       }
     }
-    content += cleanChunk.slice(cursor)
+    content += cleanChunk.slice(cursor).replace(STRAY_MARKER_CHARACTERS, '')
   }
   // Removed or block-level markers can leave edge whitespace; callers trim the
   // content, so trim here and keep citation offsets pointing at the same text.
