@@ -23,6 +23,7 @@ import {
   handleGetExportedConversationIds
 } from './export-history'
 import { handleStartManualExport, handleStopManualExport } from './manual-export'
+import { handleResolveGeminiAsset } from './gemini-assets'
 import { handleScheduledExportRun, handleScheduledExportStop } from './scheduled-export'
 
 export type BackgroundHandler<T extends BackgroundRequestType> = (
@@ -44,7 +45,8 @@ export const HANDLERS: BackgroundHandlerTable = {
   SCHEDULED_EXPORT_RUN: () => handleScheduledExportRun(),
   SCHEDULED_EXPORT_CLEAR_HISTORY: () => handleClearExportHistory(),
   SCHEDULED_EXPORT_STOP: () => handleScheduledExportStop(),
-  GET_EXPORTED_CONVERSATION_IDS: ({ data }) => handleGetExportedConversationIds(data)
+  GET_EXPORTED_CONVERSATION_IDS: ({ data }) => handleGetExportedConversationIds(data),
+  RESOLVE_GEMINI_ASSET: ({ data }, sender) => handleResolveGeminiAsset(data, sender)
 }
 
 function dispatch<T extends BackgroundRequestType>(

@@ -82,11 +82,11 @@ function isParserRequest(message: { type: unknown; data?: unknown }): message is
   }
   if (message.type === 'RESOLVE_ASSET') {
     const ref = (data as { ref?: unknown } | undefined)?.ref as
-      { provider?: unknown; fileId?: unknown; conversationId?: unknown } | undefined
+      { provider?: unknown; fileId?: unknown; conversationId?: unknown; url?: unknown } | undefined
+    if (!ref || typeof ref !== 'object' || typeof ref.provider !== 'string') return false
+    // Grok images are fetched by URL; ChatGPT images by file id.
+    if (ref.provider === 'grok') return typeof ref.url === 'string'
     return (
-      !!ref &&
-      typeof ref === 'object' &&
-      typeof ref.provider === 'string' &&
       typeof ref.fileId === 'string' &&
       (ref.conversationId === undefined || typeof ref.conversationId === 'string')
     )

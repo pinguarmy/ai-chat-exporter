@@ -53,7 +53,11 @@ const VALID: { [T in BackgroundRequestType]: BackgroundRequestOf<T> } = {
   SCHEDULED_EXPORT_RUN: { type: 'SCHEDULED_EXPORT_RUN' },
   SCHEDULED_EXPORT_CLEAR_HISTORY: { type: 'SCHEDULED_EXPORT_CLEAR_HISTORY' },
   SCHEDULED_EXPORT_STOP: { type: 'SCHEDULED_EXPORT_STOP' },
-  GET_EXPORTED_CONVERSATION_IDS: { type: 'GET_EXPORTED_CONVERSATION_IDS', data: 'chatgpt' }
+  GET_EXPORTED_CONVERSATION_IDS: { type: 'GET_EXPORTED_CONVERSATION_IDS', data: 'chatgpt' },
+  RESOLVE_GEMINI_ASSET: {
+    type: 'RESOLVE_GEMINI_ASSET',
+    data: { ref: { provider: 'gemini', url: 'https://lh3.googleusercontent.com/gg/synthetic' } }
+  }
 }
 
 describe('isBackgroundRequest', () => {

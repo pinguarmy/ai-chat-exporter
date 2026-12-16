@@ -12,6 +12,7 @@
 import type { ChatMessage, ConversationListItem } from '../../core/types'
 import { normalizeApiTimestamp as geminiTimestamp } from '../api-message-normalizer'
 import { generateId, stripProviderArtifacts } from '../../core/dom-utils'
+import { extractGeminiGeneratedImages } from './images'
 
 // The live Gemini app currently asks for both conversation-list streams. Keep
 // the same page size and envelope shape so bulk history does not depend on the
@@ -226,7 +227,8 @@ export function extractGeminiMessagesFromDetailPayload(payload: unknown): ChatMe
     const rawResponseId = pick(turn, 0, 1)
     const responseId = typeof rawResponseId === 'string' ? rawResponseId : generateId()
     const userText = pick(turn, 2, 0, 0)
-    const assistantMarkdown = pick(turn, 3, 0, 0, 1, 0)
+    const candidate = pick(turn, 3, 0, 0)
+    const assistantMarkdown = pick(candidate, 1, 0)
 
     if (typeof userText === 'string' && userText.trim()) {
       messages.push({
@@ -238,11 +240,16 @@ export function extractGeminiMessagesFromDetailPayload(payload: unknown): ChatMe
     }
 
     if (typeof assistantMarkdown === 'string' && assistantMarkdown.trim()) {
+      const { content, attachments } = extractGeminiGeneratedImages(
+        candidate,
+        stripProviderArtifacts(assistantMarkdown).trim()
+      )
       messages.push({
         id: responseId,
         role: 'assistant',
-        content: stripProviderArtifacts(assistantMarkdown).trim(),
-        timestamp
+        content,
+        timestamp,
+        ...(attachments.length ? { attachments } : {})
       })
     }
   }

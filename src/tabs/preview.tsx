@@ -16,6 +16,10 @@ import {
 import { conversationDetails } from '../core/export-header'
 import { preparePreviewMessage, shouldShowHeaderMetadata } from '../core/preview-message'
 import { exportConversationFile } from '../platform/export-download'
+import {
+  exportNeedsGeminiImageAccess,
+  requestGeminiImageAccess
+} from '../platform/gemini-image-access'
 import { buildExportOptions } from '../core/export-options'
 import {
   analyzeConversationIntegrity,
@@ -383,26 +387,30 @@ export default function Preview() {
       setFeedback(T('Conversation is unavailable'))
       return
     }
+    const options = buildExportOptions(format, settings)
+    if (partial) {
+      options.archiveBundle = false
+      options.includeRawPayload = false
+    }
+    // Asked before any await: optional host access needs the click's gesture.
+    const target = partial ? displayed : conversation!
+    const imageAccess = exportNeedsGeminiImageAccess(target, options)
+      ? requestGeminiImageAccess()
+      : undefined
     const controller = new AbortController()
     downloadController.current = controller
     setDownloading(true)
     setFeedback(null)
     setSavedFilename(null)
     try {
-      const options = buildExportOptions(format, settings)
-      if (partial) {
-        options.archiveBundle = false
-        options.includeRawPayload = false
-      }
+      await imageAccess
       const markdown = conversationToMarkdown(displayed, options)
       // A share preview has redacted identities. Full downloads still use
       // the authoritative source so successful archive history keeps its ID.
-      const filename = await exportConversationFile(
-        partial ? displayed : conversation!,
-        options,
-        settings,
-        { markdown, signal: controller.signal }
-      )
+      const filename = await exportConversationFile(target, options, settings, {
+        markdown,
+        signal: controller.signal
+      })
       setSavedFilename(filename)
       setFeedback(null)
     } catch (err) {

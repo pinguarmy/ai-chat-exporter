@@ -8,6 +8,7 @@
 import type { Attachment, Conversation } from './types'
 import type { MessageKey } from './i18n'
 import { decodeRasterDataUrl, rasterImageExtension } from './image-bytes'
+import { assetRefPublicUrl } from './asset-resolution'
 
 /** The note printed next to an image that has no renderable URL. */
 export function unresolvedImageNoteKey(
@@ -23,13 +24,14 @@ export function unresolvedImageNoteKey(
 
 /**
  * The attachment without bytes downloaded at export time (back to its
- * placeholder). Standalone Markdown and the preview hand-off never carry them.
+ * placeholder, or to its public remote URL for Grok). Standalone Markdown and
+ * the preview hand-off never carry them.
  */
 export function withoutDownloadedBytes(attachment: Attachment): Attachment {
   if (attachment.assetStatus !== 'embedded' || !attachment.url.startsWith('data:'))
     return attachment
   const { assetStatus: _status, ...rest } = attachment
-  return { ...rest, url: '' }
+  return { ...rest, url: assetRefPublicUrl(attachment.assetRef) }
 }
 
 /** A conversation copy without export-time image bytes (same object when there are none). */

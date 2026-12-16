@@ -92,7 +92,9 @@ describe('extractGrokResponseMedia (synthetic)', () => {
       {
         type: 'image',
         url: 'https://assets.grok.com/users/u/generated/one.jpg',
-        name: 'A fox'
+        name: 'A fox',
+        assetRef: { provider: 'grok', url: 'https://assets.grok.com/users/u/generated/one.jpg' },
+        inlineKey: 'https://assets.grok.com/users/u/generated/one.jpg'
       }
     ])
     expect(media.imageCount).toBe(1)
@@ -114,6 +116,13 @@ describe('extractGrokResponseMedia (synthetic)', () => {
       'https://assets.grok.com/two.jpg',
       'https://assets.grok.com/three.jpg',
       'https://cdn.example.com/four.png'
+    ])
+    // Only assets.grok.com images can have their bytes embedded.
+    expect(media.attachments.map(attachment => Boolean(attachment.assetRef))).toEqual([
+      true,
+      true,
+      true,
+      false
     ])
   })
 
@@ -139,7 +148,9 @@ describe('extractGrokResponseMedia (synthetic)', () => {
         type: 'image',
         url: 'https://assets.grok.com/users/u/upload.png',
         name: 'Image',
-        uploaded: true
+        uploaded: true,
+        assetRef: { provider: 'grok', url: 'https://assets.grok.com/users/u/upload.png' },
+        inlineKey: 'https://assets.grok.com/users/u/upload.png'
       },
       { type: 'file', name: 'notes.pdf', url: '', uploaded: true }
     ])

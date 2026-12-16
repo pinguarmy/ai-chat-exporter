@@ -12,18 +12,13 @@
  * Never logs file ids, URLs or bytes. A throttle starts a cooldown during
  * which every request answers `rate_limited` without touching the network.
  */
-import type { AttachmentAssetRef } from '../core/types'
+import type { AttachmentAssetRef, ChatGptAssetRef } from '../core/types'
 import { ASSET_LIMITS, type AssetFetchOutcome } from '../core/asset-resolution'
-import { rasterImageDataUrl } from '../core/image-bytes'
-import {
-  isProviderRateLimitError,
-  isProviderThrottleResponse,
-  retryAfterMsFromResponse
-} from '../core/provider-rate-limit'
+import { isProviderThrottleResponse } from '../core/provider-rate-limit'
 import { isChatGptFileId } from './chatgpt-images'
+import { AssetDownloadCooldown, assetFailed as failed } from './asset-download'
 
 const CONVERSATION_ID = /^[A-Za-z0-9-]{1,100}$/
-const DEFAULT_COOLDOWN_MS = 60_000
 
 export interface ChatGptAssetDownloaderDeps {
   origin: string
@@ -36,90 +31,30 @@ export interface ChatGptAssetDownloaderDeps {
   maxImageBytes?: number
 }
 
-class AssetFailure extends Error {
-  constructor(readonly outcome: AssetFetchOutcome) {
-    super('asset download failed')
-  }
-}
-
-const failed = (reason: Extract<AssetFetchOutcome, { status: 'failed' }>['reason']) =>
-  new AssetFailure({ status: 'failed', reason })
-
-async function readLimited(response: Response, max: number): Promise<Uint8Array> {
-  const declared = Number(response.headers?.get?.('content-length'))
-  if (Number.isFinite(declared) && declared > max) throw failed('too_large')
-  const reader = response.body?.getReader?.()
-  if (!reader) {
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.length > max) throw failed('too_large')
-    return bytes
-  }
-  const chunks: Uint8Array[] = []
-  let total = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    total += value.length
-    if (total > max) {
-      await reader.cancel().catch(() => undefined)
-      throw failed('too_large')
-    }
-    chunks.push(value)
-  }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.length
-  }
-  return bytes
-}
-
 export class ChatGptAssetDownloader {
-  private cooldownUntil = 0
+  private readonly cooldown: AssetDownloadCooldown
 
-  constructor(private readonly deps: ChatGptAssetDownloaderDeps) {}
+  constructor(private readonly deps: ChatGptAssetDownloaderDeps) {
+    this.cooldown = new AssetDownloadCooldown(() => this.deps.now?.() ?? Date.now())
+  }
 
   private get fetch(): typeof fetch {
     return this.deps.fetch ?? globalThis.fetch.bind(globalThis)
   }
 
-  private now(): number {
-    return this.deps.now?.() ?? Date.now()
-  }
-
-  private throttled(response: Response): AssetFailure {
-    const retryAfterMs = retryAfterMsFromResponse(response, this.now())
-    this.cooldownUntil = this.now() + (retryAfterMs ?? DEFAULT_COOLDOWN_MS)
-    return new AssetFailure(
-      retryAfterMs === undefined
-        ? { status: 'rate_limited' }
-        : { status: 'rate_limited', retryAfterMs }
-    )
-  }
-
   async download(ref: AttachmentAssetRef): Promise<AssetFetchOutcome> {
     if (ref?.provider !== 'chatgpt' || !isChatGptFileId(ref.fileId))
       return { status: 'failed', reason: 'invalid_reference' }
-    if (this.now() < this.cooldownUntil) return { status: 'rate_limited' }
+    if (this.cooldown.active) return { status: 'rate_limited' }
     try {
       const downloadUrl = await this.downloadUrl(ref)
       return { status: 'resolved', dataUrl: await this.bytes(downloadUrl) }
     } catch (error) {
-      if (error instanceof AssetFailure) return error.outcome
-      if (isProviderRateLimitError(error)) {
-        this.cooldownUntil = this.now() + DEFAULT_COOLDOWN_MS
-        return { status: 'rate_limited' }
-      }
-      const name = error instanceof Error ? error.name : ''
-      return {
-        status: 'failed',
-        reason: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'network'
-      }
+      return this.cooldown.outcomeFromError(error)
     }
   }
 
-  private async downloadUrl(ref: AttachmentAssetRef): Promise<URL> {
+  private async downloadUrl(ref: ChatGptAssetRef): Promise<URL> {
     const { origin } = this.deps
     const params = new URLSearchParams()
     if (ref.conversationId && CONVERSATION_ID.test(ref.conversationId))
@@ -142,7 +77,7 @@ export class ChatGptAssetDownloader {
       break
     }
     if (!response) throw failed('unavailable')
-    if (isProviderThrottleResponse(response)) throw this.throttled(response)
+    if (isProviderThrottleResponse(response)) throw this.cooldown.throttled(response)
     if (!response.ok) throw failed('unavailable')
     let body: unknown
     try {
@@ -177,11 +112,9 @@ export class ChatGptAssetDownloader {
       credentials: sameOrigin ? 'include' : 'omit',
       signal: AbortSignal.timeout(this.deps.downloadTimeoutMs ?? 30_000)
     })
-    if (isProviderThrottleResponse(response)) throw this.throttled(response)
-    if (!response.ok) throw failed('unavailable')
-    const bytes = await readLimited(response, this.deps.maxImageBytes ?? ASSET_LIMITS.maxImageBytes)
-    const dataUrl = rasterImageDataUrl(bytes)
-    if (!dataUrl) throw failed('unsupported_type')
-    return dataUrl
+    return this.cooldown.rasterDataUrl(
+      response,
+      this.deps.maxImageBytes ?? ASSET_LIMITS.maxImageBytes
+    )
   }
 }

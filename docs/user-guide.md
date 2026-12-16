@@ -72,7 +72,25 @@ requested. An image that cannot be downloaded (no ChatGPT tab, an expired file,
 throttling) is listed as "image could not be downloaded" instead of being dropped.
 Standalone Markdown never embeds images; it notes that the image is included in
 PDF and ZIP exports. Share copies never download images. Not live-tested against
-every ChatGPT account type: the download endpoint is private and may change. Enable **Include tool trace** separately to include provider-exposed
+every ChatGPT account type: the download endpoint is private and may change.
+
+Grok images (on `assets.grok.com`) are embedded the same way, through an open
+Grok tab, at the position where they appeared in the answer. Grok's image host
+may refuse requests from anywhere but grok.com, so a remote link alone may not
+load later. If the download fails (no Grok tab, the host refuses, throttling),
+the PDF and ZIP keep the Grok link as before. Standalone Markdown always keeps
+the Grok link.
+
+Gemini generated images need your Google sign-in on Google's image hosts, which
+the Gemini page cannot read. The first time you export a Gemini chat with
+generated images to PDF or ZIP from the popup or the preview, the browser asks
+you to allow access to `lh3.googleusercontent.com` and `lh3.google.com`. Allow
+it to embed the images where they appeared; decline and the export continues
+with "image could not be downloaded" notes. Background bulk exports use the
+access only if you granted it earlier; they never ask. Standalone Markdown notes
+that the image is included in PDF and ZIP exports and never contains the image
+link. Gemini's image data is undocumented and read defensively: if Google
+changes it, the images are simply left out. Neither route is live-tested. Enable **Include tool trace** separately to include provider-exposed
 ChatGPT tool arguments/results. Other providers report unavailable trace coverage;
 this is not a full internal execution history.
 

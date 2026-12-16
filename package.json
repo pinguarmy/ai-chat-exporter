@@ -95,6 +95,10 @@
       "https://grok.com/*",
       "https://www.grok.com/*"
     ],
+    "optional_host_permissions": [
+      "https://lh3.googleusercontent.com/*",
+      "https://lh3.google.com/*"
+    ],
     "browser_specific_settings": {
       "gecko": {
         "id": "ai-chat-exporter@pinguarmy.github.io",

@@ -46,6 +46,22 @@ written into exported files, logs or share copies, and downloaded images are not
 kept in extension storage. Standalone Markdown and share copies do not download
 images.
 
+For Grok, images on `assets.grok.com` may not load outside grok.com, so PDF and
+ZIP exports ask an open Grok tab to download them with your existing session
+and embed the bytes. If that fails, the export keeps the image's Grok link, as
+standalone Markdown always does.
+
+For Gemini, generated images are served from `lh3.googleusercontent.com` and
+`lh3.google.com` and only with your Google sign-in, which the Gemini page
+itself cannot read. When you export a Gemini conversation with generated images
+to PDF or ZIP, the extension asks for optional access to those two image hosts
+(only from your export click, only when such images are present). With access,
+the extension downloads each image once with your Google session and writes the
+bytes into the PDF or the ZIP's `assets/` folder on your device. You can decline,
+or remove the access later in the browser's extension settings; the export then
+shows a placeholder where each image was. Gemini image links are never written
+into exported files, logs or share copies.
+
 Diagrams are drawn locally. SVG diagrams are sanitized and shown as images, and
 Mermaid diagrams are rendered by the Mermaid library bundled with the extension
 (MIT licensed, no remote code); their source never leaves your browser.
@@ -102,6 +118,7 @@ computer; delete those files separately if you no longer want them.
 | `activeTab` | Access the current tab when you click export |
 | `downloads` | Save exported files to your computer |
 | `alarms` | Check enabled export schedules and resume a paused background export |
+| `lh3.googleusercontent.com`, `lh3.google.com` (optional) | Download Gemini generated images into PDF and ZIP exports; requested from the export click only when needed |
 
 ## Contact
 

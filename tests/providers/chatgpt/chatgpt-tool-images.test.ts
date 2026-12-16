@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import chatgptFixture from '../../fixtures/providers/chatgpt/2026-08-24-normal.json'
-import type { Conversation } from '../../../src/core/types'
+import type { AttachmentAssetRef, Conversation } from '../../../src/core/types'
 import {
   chatGptAssetRef,
   chatGptFileIdFromPointer,
   isChatGptFileId
 } from '../../../src/providers/chatgpt-images'
+
+const chatGptFileId = (ref: AttachmentAssetRef | undefined) =>
+  ref?.provider === 'chatgpt' ? ref.fileId : undefined
 
 let ChatGPTParser: typeof import('../../../src/contents/chatgpt-parser').ChatGPTParser
 
@@ -171,7 +174,7 @@ describe('ChatGPT tool-message images (synthetic payloads)', () => {
       )
     )
     expect(parsed.messages.map(m => m.id)).toEqual(['u1', 'a1'])
-    expect(parsed.messages[1].attachments?.map(a => a.assetRef?.fileId)).toEqual([
+    expect(parsed.messages[1].attachments?.map(a => chatGptFileId(a.assetRef))).toEqual([
       'file_aaa',
       'file_bbb'
     ])
@@ -220,7 +223,9 @@ describe('ChatGPT tool-message images (synthetic payloads)', () => {
     ])
     expect(parsed.messages[1].content).toBe('')
     expect(parsed.messages[1].timestamp).toBe(1_700_000_000_000)
-    expect(parsed.messages[1].attachments?.[0].assetRef?.fileId).toBe('file-Chart1')
+    expect(parsed.messages[1].attachments?.map(a => chatGptFileId(a.assetRef))[0]).toBe(
+      'file-Chart1'
+    )
     expect(JSON.stringify(parsed.messages)).not.toContain('private tool text')
   })
 
