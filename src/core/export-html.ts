@@ -39,6 +39,7 @@ import {
   svgDiagramDataUrl,
   type RenderedDiagrams
 } from './svg-diagram'
+import { isMermaidArtifact } from './mermaid-diagram'
 import { sanitizePreviewHtml } from './preview-sanitize'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
@@ -110,7 +111,7 @@ export function conversationToHtml(
       ${conversation.messages.map(msg => generateMessageHtml(msg, conversation, options, diagrams)).join('\n')}
     </div>
 
-    ${options.exportArtifacts ? generateArtifactsHtml(conversation, options) : ''}
+    ${options.exportArtifacts ? generateArtifactsHtml(conversation, options, diagrams) : ''}
 
     ${
       options.includeToolTrace
@@ -327,7 +328,11 @@ function generateMessageHtml(
  * that parsers attached to `conversation.artifacts` or to individual messages.
  * User-uploaded document artifacts honor `includeUploadedFiles`.
  */
-export function generateArtifactsHtml(conversation: Conversation, options: ExportOptions): string {
+export function generateArtifactsHtml(
+  conversation: Conversation,
+  options: ExportOptions,
+  diagrams: Pick<HtmlDiagramOptions, 'renderedDiagrams'> = {}
+): string {
   const locale = options.locale ?? 'en'
   const refs = collectArtifactReferences(conversation, options)
   const inlineArtifacts = collectInlineArtifacts(conversation, options)
@@ -366,7 +371,10 @@ export function generateArtifactsHtml(conversation: Conversation, options: Expor
             ? `<p><strong>${escapeHtml(t('Open', locale))}:</strong> <a href="${escapeHtml(openLink.url.trim())}">${escapeHtml(openLink.url.trim())}</a></p>`
             : ''
         })(),
-        options.includeImages !== false ? svgArtifactFigure(artifact) : '',
+        options.includeImages !== false
+          ? svgArtifactFigure(artifact) ||
+            mermaidArtifactFigure(artifact, diagrams.renderedDiagrams)
+          : '',
         artifact.content ? `<pre${language}><code>${escapeHtml(artifact.content)}</code></pre>` : ''
       ]
         .filter(Boolean)
@@ -393,6 +401,16 @@ function svgArtifactFigure(artifact: {
     /^image\/svg\+xml\b/i.test(artifact.mimeType || '') || /^svg$/i.test(artifact.language || '')
   if (!isSvg || !artifact.content || !isSvgDocument(artifact.content)) return ''
   return diagramFigure(svgDiagramDataUrl(artifact.content))
+}
+
+/** Picture of a Mermaid artifact rendered ahead of time, above its source listing. */
+function mermaidArtifactFigure(
+  artifact: { content?: string; mimeType?: string; language?: string },
+  rendered?: RenderedDiagrams
+): string {
+  if (!rendered?.size || !artifact.content || !isMermaidArtifact(artifact)) return ''
+  const svg = rendered.get(diagramFenceKey('mermaid', artifact.content))
+  return svg ? diagramFigure(svgDiagramDataUrl(svg)) : ''
 }
 
 /** The figure markup shared by message diagrams and SVG artifacts. */
