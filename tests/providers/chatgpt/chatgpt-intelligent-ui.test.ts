@@ -84,7 +84,7 @@ async function parse(detail: unknown): Promise<Conversation> {
 
 describe('ChatGPT parser with Intelligent UI replies (synthetic payload)', () => {
   it('exports the fallback Markdown and still resolves citation markers in it', async () => {
-    const marker = 'citeturn0search0'
+    const marker = '\uE200cite\uE202turn0search0\uE201'
     const parsed = await parse({
       id: 'synthetic',
       current_node: 'a1',
