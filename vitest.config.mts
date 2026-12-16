@@ -15,6 +15,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Exported documents show local dates; pin the zone so expectations are stable.
+    env: { TZ: 'UTC' },
     setupFiles: ['tests/setup/i18n-source.ts'],
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     coverage: {
