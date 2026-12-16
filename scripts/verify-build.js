@@ -39,6 +39,75 @@ for (const file of contentScripts) {
   assert(!source.includes('Export diagnostics'), `${file} bundles the UI message catalogue`)
 }
 
+// Mermaid is large and only needed to render diagrams in extension pages. It
+// must be a lazily loaded chunk: never in content scripts or the background
+// worker, and never in the statically imported code of any page.
+const MERMAID_MARKERS = ['flowchart-elk', 'suppressErrorRendering']
+const backgroundFiles = [
+  manifest.background?.service_worker,
+  ...(manifest.background?.scripts || [])
+].filter(Boolean)
+for (const file of [...contentScripts, ...backgroundFiles]) {
+  const source = fs.readFileSync(path.join(buildDir, file), 'utf8')
+  for (const marker of MERMAID_MARKERS)
+    assert(!source.includes(marker), `${file} bundles the Mermaid renderer`)
+  assert(!/mermaid-render|mermaid\.core/.test(source), `${file} references the Mermaid chunks`)
+}
+
+/** Files reached from `file` through static `import`/`export … from` only. */
+function staticImportClosure(entry) {
+  const seen = new Set()
+  const pending = [entry]
+  while (pending.length) {
+    const file = pending.pop()
+    if (seen.has(file)) continue
+    seen.add(file)
+    const source = fs.readFileSync(path.join(buildDir, file), 'utf8')
+    const pattern =
+      /(?:^|[;}\s])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?["']([^"']+\.js)["']/g
+    for (const match of source.matchAll(pattern)) {
+      pending.push(
+        path.relative(buildDir, path.resolve(path.dirname(path.join(buildDir, file)), match[1]))
+      )
+    }
+  }
+  return seen
+}
+
+for (const page of ['popup.html', 'options.html', 'tabs/preview.html']) {
+  const html = fs.readFileSync(path.join(buildDir, page), 'utf8')
+  const entries = Array.from(html.matchAll(/<script[^>]+src="\/([^"]+\.js)"/g), match => match[1])
+  assert(entries.length > 0, `${page} has no module script`)
+  for (const entry of entries) {
+    for (const file of staticImportClosure(entry)) {
+      const source = fs.readFileSync(path.join(buildDir, file), 'utf8')
+      for (const marker of MERMAID_MARKERS)
+        assert(!source.includes(marker), `${page} loads the Mermaid renderer eagerly via ${file}`)
+    }
+  }
+}
+
+const mermaidChunks = fs
+  .readdirSync(path.join(buildDir, 'chunks'))
+  .filter(file => /^mermaid\.core-[\w-]+\.js$/.test(file))
+assert(mermaidChunks.length === 1, 'expected one lazily loaded mermaid.core chunk')
+assert(
+  !fs.readdirSync(path.join(buildDir, 'chunks')).some(file => /^elk-/.test(file)),
+  'the ELK layout engine must not be bundled (see mermaidWithoutElk in wxt.config.ts)'
+)
+
+// Firefox AMO flags very large single files; keep every script below 4 MB.
+function listFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name)
+    return entry.isDirectory() ? listFiles(full) : [full]
+  })
+}
+for (const file of listFiles(buildDir).filter(file => file.endsWith('.js'))) {
+  const size = fs.statSync(file).size
+  assert(size < 4 * 1024 * 1024, `${path.relative(buildDir, file)} is ${size} bytes (limit 4 MB)`)
+}
+
 if (target === 'firefox') {
   assert(manifest.browser_specific_settings?.gecko?.id, 'missing Firefox add-on id')
   assert(Array.isArray(manifest.background?.scripts), 'missing Firefox background.scripts')

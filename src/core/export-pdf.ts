@@ -3,6 +3,7 @@ import type { jsPDF } from 'jspdf'
 import type { Conversation, ExportOptions, PdfStyle } from './types'
 import { conversationToHtml, safePdfLinkTarget } from './export-html'
 import { throwIfExportCancelled } from './export-cancel'
+import { prerenderMermaidDiagrams } from './mermaid-diagram'
 import { paintMathForRaster } from './pdf-math-paint'
 
 /** Text blocks that hold inline formulas; see hidePdfTextForVectorOverlay. */
@@ -1602,7 +1603,15 @@ export async function exportToPdfBlob(
   signal?: AbortSignal
 ): Promise<Blob> {
   throwIfExportCancelled(signal)
-  const html = conversationToHtml(conversation, options)
+  // Mermaid sources become SVG first; the library loads only when one exists.
+  const renderedDiagrams = await prerenderMermaidDiagrams(
+    conversation,
+    options,
+    () => import('./mermaid-render').then(module => module.loadMermaidRenderer()),
+    signal
+  )
+  throwIfExportCancelled(signal)
+  const html = conversationToHtml(conversation, options, { renderedDiagrams })
 
   // Create a hidden container for rendering
   const container = document.createElement('div')

@@ -46,6 +46,10 @@ written into exported files, logs or share copies, and downloaded images are not
 kept in extension storage. Standalone Markdown and share copies do not download
 images.
 
+Diagrams are drawn locally. SVG diagrams are sanitized and shown as images, and
+Mermaid diagrams are rendered by the Mermaid library bundled with the extension
+(MIT licensed, no remote code); their source never leaves your browser.
+
 ## Data Transmission
 
 The extension accesses the following AI platforms using your existing signed-in session for exports and schedules you enable. Remote image rendering is described above:

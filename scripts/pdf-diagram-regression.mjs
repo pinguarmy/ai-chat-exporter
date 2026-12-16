@@ -12,6 +12,13 @@
  *   - the hidden text layer does not contain escaped `<svg` markup;
  *   - with images off, no diagram is painted.
  *
+ * Mermaid cases render ```mermaid fences and a Claude mermaid artifact with the
+ * bundled library (the same lazy renderer the extension uses). Their sources
+ * colour two shapes pure red and pure blue (`style`, `rect rgb(...)`), so the
+ * same pixel check applies, and the labels are read back from the sanitized SVG
+ * in the generated HTML: they must be SVG text that survived sanitization.
+ * Invalid syntax and images-off must leave the source as a code listing.
+ *
  * Synthetic data only; it never opens a provider session or reads credentials.
  *
  * Usage: node scripts/pdf-diagram-regression.mjs [--out DIR]
@@ -45,6 +52,42 @@ const DIAGRAM = [
   '</svg>'
 ].join('\n')
 
+const FLOWCHART = [
+  'flowchart TD',
+  '  A[Start here] --> B{Is it ok?}',
+  '  B -->|Yes| C[Ship it]',
+  '  B -->|No| D[Fix bug]',
+  '  style C fill:#ff0000',
+  '  style D fill:#0000ff'
+].join('\n')
+const SEQUENCE = [
+  'sequenceDiagram',
+  '  rect rgb(255, 0, 0)',
+  '  Alice->>Bob: Hello Bob',
+  '  end',
+  '  rect rgb(0, 0, 255)',
+  '  Bob-->>Alice: Hi Alice',
+  '  end'
+].join('\n')
+const fence = code => `Here is the diagram:\n\n\`\`\`mermaid\n${code}\n\`\`\`\n\nThat is all.`
+/** Diagram types whose labels must survive (no colour markers: theme colours only). */
+const LABEL_ONLY = {
+  class: [
+    'classDiagram\n  class Animal {\n    +String name\n    +eat() void\n  }\n  Animal <|-- Duck',
+    ['Animal', 'Duck', '+String name']
+  ],
+  state: [
+    'stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running : start\n  Running --> [*]',
+    ['Idle', 'Running', 'start']
+  ],
+  er: ['erDiagram\n  CUSTOMER ||--o{ ORDER : places', ['CUSTOMER', 'ORDER', 'places']],
+  gantt: [
+    'gantt\n  title Release plan\n  dateFormat YYYY-MM-DD\n  section Build\n  Write code :a1, 2024-01-01, 3d',
+    ['Release plan', 'Write code']
+  ],
+  pie: ['pie title Pets adopted\n  "Dogs" : 386\n  "Cats" : 85', ['Pets adopted', 'Dogs', 'Cats']]
+}
+
 const CASES = [
   { id: 'bare', content: `Here is the flow:\n${DIAGRAM}\nThat is all.`, painted: true },
   { id: 'fenced', content: `Diagram:\n\n\`\`\`svg\n${DIAGRAM}\n\`\`\`\n`, painted: true },
@@ -65,7 +108,51 @@ const CASES = [
     content: `Here is the flow:\n${DIAGRAM}\nThat is all.`,
     options: { includeImages: false },
     painted: false
-  }
+  },
+  {
+    id: 'mermaid-flowchart',
+    mermaid: true,
+    content: fence(FLOWCHART),
+    labels: ['Start here', 'Is it ok?', 'Ship it', 'Fix bug', 'Yes', 'No'],
+    painted: true
+  },
+  {
+    id: 'mermaid-sequence',
+    mermaid: true,
+    content: fence(SEQUENCE),
+    labels: ['Alice', 'Bob', 'Hello Bob', 'Hi Alice'],
+    painted: true
+  },
+  {
+    id: 'mermaid-artifact',
+    mermaid: true,
+    content: 'See the artifact.',
+    artifacts: [{ type: 'code', title: 'Flow', content: FLOWCHART, language: 'mermaid' }],
+    labels: ['Start here', 'Ship it'],
+    painted: true
+  },
+  {
+    id: 'mermaid-invalid',
+    mermaid: true,
+    content: fence('flowchart TD\n  A[Start --> (((\n  style A fill:#ff0000'),
+    painted: false,
+    source: 'flowchart TD'
+  },
+  {
+    id: 'mermaid-images-off',
+    mermaid: true,
+    content: fence(FLOWCHART),
+    options: { includeImages: false },
+    painted: false,
+    source: 'flowchart TD'
+  },
+  ...Object.entries(LABEL_ONLY).map(([id, [code, labels]]) => ({
+    id: `mermaid-${id}`,
+    mermaid: true,
+    content: fence(code),
+    labels,
+    painted: null
+  }))
 ]
 
 function run(command, commandArgs) {
@@ -96,8 +183,17 @@ function markerPixels(buffer) {
 
 const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ai-chat-exporter-pdf-diagram-'))
 const bundlePath = path.join(workDir, 'export-pdf.bundle.js')
+const entryPath = path.join(workDir, 'entry.ts')
+await fsp.writeFile(
+  entryPath,
+  [
+    `export * from ${JSON.stringify(path.join(repoRoot, 'src/core/export-pdf.ts'))}`,
+    `export { prerenderMermaidDiagrams } from ${JSON.stringify(path.join(repoRoot, 'src/core/mermaid-diagram.ts'))}`,
+    `export { loadMermaidRenderer } from ${JSON.stringify(path.join(repoRoot, 'src/core/mermaid-render.ts'))}`
+  ].join('\n')
+)
 run(path.join(repoRoot, 'node_modules/.bin/esbuild'), [
-  path.join(repoRoot, 'src/core/export-pdf.ts'),
+  entryPath,
   '--bundle',
   '--format=iife',
   '--global-name=PdfExport',
@@ -124,6 +220,7 @@ try {
   )
   await page.goto(pathToFileURL(pagePath).href)
   if (outDir) await fsp.mkdir(outDir, { recursive: true })
+  const bodyNodesBefore = await page.evaluate(() => document.body.querySelectorAll('*').length)
 
   for (const testCase of CASES) {
     const at = Date.UTC(2026, 0, 2, 3, 4, 5)
@@ -151,6 +248,45 @@ try {
       ...testCase.options
     }
     const failures = []
+    if (testCase.mermaid) {
+      // The same pre-render + HTML path exportToPdfBlob takes; read the labels
+      // back from the sanitized SVG of each diagram figure.
+      const figures = await page.evaluate(
+        async ([conv, opts]) => {
+          const rendered = await window.PdfExport.prerenderMermaidDiagrams(conv, opts, () =>
+            window.PdfExport.loadMermaidRenderer()
+          )
+          const html = window.PdfExport.conversationToHtml(conv, opts, {
+            renderedDiagrams: rendered
+          })
+          const doc = new DOMParser().parseFromString(html, 'text/html')
+          return Array.from(doc.querySelectorAll('figure.image.diagram img'), img => {
+            const base64 = img.getAttribute('src').split(',')[1]
+            const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0))
+            const svg = new DOMParser().parseFromString(
+              new TextDecoder().decode(bytes),
+              'image/svg+xml'
+            )
+            return {
+              texts: Array.from(svg.querySelectorAll('text'), text =>
+                text.textContent.replace(/\s+/g, ' ').trim()
+              ),
+              foreignObjects: svg.getElementsByTagName('foreignObject').length
+            }
+          })
+        },
+        [conversation, options]
+      )
+      const expectFigure = testCase.painted !== false
+      if (expectFigure && figures.length !== 1)
+        failures.push(`expected one diagram figure, found ${figures.length}`)
+      if (!expectFigure && figures.length) failures.push('a diagram figure was rendered')
+      const texts = figures.flatMap(figure => figure.texts)
+      for (const label of testCase.labels || [])
+        if (!texts.includes(label)) failures.push(`label "${label}" missing from the SVG text`)
+      if (figures.some(figure => figure.foreignObjects))
+        failures.push('foreignObject survived sanitization')
+    }
     let base64 = ''
     try {
       base64 = await page.evaluate(
@@ -197,15 +333,37 @@ try {
       const painted = pixels.red > 500 && pixels.blue > 500
       if (testCase.painted && !painted)
         failures.push(`diagram not painted (red ${pixels.red}, blue ${pixels.blue} px)`)
-      if (!testCase.painted && (pixels.red > 0 || pixels.blue > 0))
+      if (testCase.painted === false && (pixels.red > 0 || pixels.blue > 0))
         failures.push(`diagram painted with images off (red ${pixels.red}, blue ${pixels.blue})`)
       if (testCase.painted && !testCase.artifacts && /<svg/.test(layer))
         failures.push('SVG markup leaked into the text layer')
-      if (!testCase.painted && !/<svg viewBox/.test(layer))
+      if (testCase.mermaid) {
+        // Longest line of the fenced source, e.g. `A[Start here] --> B{Is it ok?}`.
+        const fenced = /```mermaid\n([\s\S]*?)\n```/.exec(testCase.content)?.[1] ?? ''
+        const sourceLine = fenced
+          .split('\n')
+          .map(line => line.trim())
+          .sort((a, b) => b.length - a.length)[0]
+        const hasSource = Boolean(sourceLine && layer.includes(sourceLine))
+        if (testCase.source && !layer.includes(testCase.source))
+          failures.push('the Mermaid source should stay readable as code')
+        if (testCase.painted !== false && !testCase.artifacts && hasSource)
+          failures.push('Mermaid source leaked into the text layer of a rendered diagram')
+        if (testCase.artifacts && !layer.includes('flowchart TD'))
+          failures.push('the artifact source listing is missing')
+      } else if (!testCase.painted && !/<svg viewBox/.test(layer))
         failures.push('with images off the SVG source should stay readable as code')
     }
     results.push({ id: testCase.id, pixels, failures })
   }
+  // Every Mermaid layout host is removed again: bulk exports must not leak nodes.
+  const bodyNodesAfter = await page.evaluate(() => document.body.querySelectorAll('*').length)
+  if (bodyNodesAfter !== bodyNodesBefore)
+    results.push({
+      id: 'dom-cleanup',
+      pixels: {},
+      failures: [`document grew from ${bodyNodesBefore} to ${bodyNodesAfter} elements`]
+    })
   if (pageErrors.length) results.push({ id: 'page', pixels: {}, failures: pageErrors })
 } finally {
   await browser.close()
@@ -214,7 +372,7 @@ try {
 
 for (const result of results) {
   console.log(
-    `${result.failures.length ? 'FAIL' : 'ok  '} ${result.id.padEnd(16)} red ${result.pixels.red ?? '-'} blue ${result.pixels.blue ?? '-'}`
+    `${result.failures.length ? 'FAIL' : 'ok  '} ${result.id.padEnd(20)} red ${result.pixels.red ?? '-'} blue ${result.pixels.blue ?? '-'}`
   )
   for (const failure of result.failures) console.log(`       ${failure}`)
 }
