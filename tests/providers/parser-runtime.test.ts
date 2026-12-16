@@ -146,3 +146,64 @@ describe('current export on a provider homepage', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('parser runtime RESOLVE_ASSET', () => {
+  type Handler = (message: unknown, sender: unknown, response: (value: unknown) => void) => unknown
+  function register(resolveAsset?: () => Promise<unknown>) {
+    let listener: Handler | undefined
+    vi.stubGlobal('chrome', {
+      runtime: { onMessage: { addListener: (next: Handler) => (listener = next) } }
+    })
+    registerParserMessageHandler({
+      platform: 'chatgpt',
+      parser: {
+        isConversationPage: () => false,
+        parseCurrentConversation: async () => null,
+        getConversationTitle: () => null,
+        getConversationList: () => [],
+        fetchConversationDetail: async () => null,
+        isAuthenticationRequired: () => false,
+        ...(resolveAsset ? { resolveAsset: resolveAsset as never } : {})
+      }
+    })
+    return must(listener, 'registered message listener')
+  }
+  const ref = { provider: 'chatgpt', fileId: 'file_a', conversationId: 'c' }
+  const ask = (handle: Handler, message: unknown) =>
+    new Promise(resolve => {
+      handle(message, {}, resolve)
+    })
+
+  it('answers the parser outcome and turns a throw into a failure', async () => {
+    const outcome = { status: 'resolved', dataUrl: 'data:image/png;base64,AA==' }
+    expect(
+      await ask(
+        register(async () => outcome),
+        { type: 'RESOLVE_ASSET', data: { ref } }
+      )
+    ).toEqual({ data: outcome })
+    expect(
+      await ask(
+        register(async () => {
+          throw new Error('boom')
+        }),
+        { type: 'RESOLVE_ASSET', data: { ref } }
+      )
+    ).toEqual({ data: { status: 'failed', reason: 'network' } })
+  })
+
+  it('rejects malformed references and providers without a resolver', async () => {
+    const resolveAsset = vi.fn(async () => ({ status: 'failed', reason: 'unavailable' }))
+    const handle = register(resolveAsset)
+    expect(await ask(handle, { type: 'RESOLVE_ASSET', data: { ref: { fileId: 1 } } })).toEqual({
+      error: 'Invalid provider request'
+    })
+    expect(
+      await ask(handle, { type: 'RESOLVE_ASSET', data: { ref: { ...ref, provider: 'other' } } })
+    ).toEqual({ data: { status: 'failed', reason: 'unavailable' } })
+    expect(resolveAsset).not.toHaveBeenCalled()
+    expect(await ask(register(), { type: 'RESOLVE_ASSET', data: { ref } })).toEqual({
+      data: { status: 'failed', reason: 'unavailable' }
+    })
+  })
+})
