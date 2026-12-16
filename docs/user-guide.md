@@ -58,8 +58,21 @@ open.
 For Markdown, **Archive bundle** optionally downloads a ZIP containing
 `conversation.md`, `references.json`, `trace.json`, `manifest.json`, and inline
 artifact files. The manifest hashes each payload and reports source diagnostics.
-External attachments are not downloaded, and the manifest explicitly records that
-limitation. Enable **Include tool trace** separately to include provider-exposed
+ChatGPT images (your uploads, generated images and Python charts) are downloaded
+into `assets/image-N.png|jpg|webp|gif` and linked from `conversation.md`; other
+external attachments are not downloaded. The manifest's `assets_coverage` counts
+embedded, unresolved and failed images and external attachments.
+
+ChatGPT returns images as private file references, not links. PDF and ZIP exports
+download them at export time through a ChatGPT tab that is already open, using
+your own signed-in session (the tab you export from, or the tab a background bulk
+run reads from; no tab is opened just for images). Only PNG, JPEG, WebP and GIF are kept, up to about 15 MB per image
+and 60 MB per conversation; if ChatGPT throttles, the remaining images are not
+requested. An image that cannot be downloaded (no ChatGPT tab, an expired file,
+throttling) is listed as "image could not be downloaded" instead of being dropped.
+Standalone Markdown never embeds images; it notes that the image is included in
+PDF and ZIP exports. Share copies never download images. Not live-tested against
+every ChatGPT account type: the download endpoint is private and may change. Enable **Include tool trace** separately to include provider-exposed
 ChatGPT tool arguments/results. Other providers report unavailable trace coverage;
 this is not a full internal execution history.
 

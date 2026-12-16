@@ -36,6 +36,20 @@ export interface ChatGptContentPart {
   image_url?: { url?: string }
   source?: { url?: string }
   file?: { url?: string }
+  /** Provider-private handle (`sediment://…`, `file-service://…`), never a browser URL. */
+  asset_pointer?: string
+  width?: number
+  height?: number
+  size_bytes?: number
+}
+
+/** One entry of a code-execution result (`metadata.aggregate_result.messages`). */
+export interface ChatGptAggregateResultMessage {
+  message_type?: string
+  /** Same private handle format as `asset_pointer`. */
+  image_url?: string
+  width?: number
+  height?: number
 }
 
 export interface ChatGptPayloadMessage {
@@ -55,6 +69,7 @@ export interface ChatGptPayloadMessage {
     default_model_slug?: string
     content_references?: unknown
     citations?: unknown
+    aggregate_result?: { messages?: ChatGptAggregateResultMessage[] }
   }
   content?: {
     content_type?: string

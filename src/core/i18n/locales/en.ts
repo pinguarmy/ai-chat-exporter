@@ -39,8 +39,8 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.',
   'Progress drafts merged': 'Progress drafts merged',
-  'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.':
-    'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.',
+  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
+    'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.',
   'Download ZIP with manifest': 'Download ZIP package',
   'Archive bundle': 'Package download (ZIP)',
   'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
@@ -380,6 +380,8 @@ export const exportedDocument = {
   'Image unavailable': 'Image unavailable',
   'Image attachment': 'Image attachment',
   'image unavailable': 'image unavailable',
+  'included in PDF and ZIP exports': 'included in PDF and ZIP exports',
+  'image could not be downloaded': 'image could not be downloaded',
   Attachment: 'Attachment',
   'Exported from {0} on {1}': 'Exported from {0} on {1}'
 }

@@ -4,12 +4,15 @@
  * disk; only the latest preview is kept.
  */
 import type { Conversation } from '../core/types'
+import { conversationWithoutDownloadedBytes } from '../core/export-image-assets'
 
 const PREFIX = 'preview:'
 
 export async function storePreviewConversation(conversation: Conversation): Promise<void> {
   // The raw provider payload is archive-only material, never needed to preview.
-  const { rawProviderPayload: _raw, ...preview } = conversation
+  // Images are downloaded at PDF/ZIP time, after the hand-off, never stored here
+  // (session storage has a small quota).
+  const { rawProviderPayload: _raw, ...preview } = conversationWithoutDownloadedBytes(conversation)
   const stale = Object.keys(await chrome.storage.session.get(null)).filter(key =>
     key.startsWith(PREFIX)
   )

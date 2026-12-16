@@ -4,6 +4,9 @@ import chatgptFixture from '../../fixtures/providers/chatgpt/2026-08-24-normal.j
 import { conversationToHtml } from '../../../src/core/export-html'
 import { conversationToMarkdown } from '../../../src/core/export-markdown'
 import { mergeRenderedImageAttachments } from '../../../src/providers/parser-fallback'
+import { buildArchive } from '../../../src/core/export-archive'
+import { prepareShareCopy } from '../../../src/core/share-copy'
+import { strFromU8, unzipSync } from 'fflate'
 import type { Conversation, ExportOptions } from '../../../src/core/types'
 
 let ChatGPTParser: typeof import('../../../src/contents/chatgpt-parser').ChatGPTParser
@@ -77,7 +80,7 @@ describe('export content regressions', () => {
     expect(conversationToMarkdown(conversation, options)).toContain(code)
   })
 
-  it('retains all seven active-branch image parts from the real sanitized ChatGPT capture', async () => {
+  it('retains all seven active-branch user/assistant image parts from the real sanitized ChatGPT capture', async () => {
     let pointerCount = 0
     for (const detail of chatgptFixture.payload.details) {
       vi.stubGlobal(
@@ -117,20 +120,22 @@ describe('export content regressions', () => {
         }
         id = node.parent
       }
+      // Handles may exist in memory only as an assetRef file id, never as the raw pointer.
       expect(JSON.stringify(parsed?.messages)).not.toContain('sediment://')
       expect(conversationToHtml(parsed!, options)).not.toContain('sediment://')
+      expect(conversationToMarkdown(parsed!, options)).not.toContain('sediment://')
     }
     expect(pointerCount).toBe(7)
   })
 
   it.each(['user', 'assistant'])(
-    'retains an image-only %s turn without disclosing or fetching its asset handle',
+    'retains an image-only %s turn with an in-memory asset reference that no export discloses',
     async role => {
       const parsed = await parseParts(
         [
           {
             content_type: 'image_asset_pointer',
-            asset_pointer: 'sediment://private-file',
+            asset_pointer: 'sediment://file_private123',
             name: 'Reference image'
           }
         ],
@@ -140,20 +145,46 @@ describe('export content regressions', () => {
       expect(parsed.messages[0]).toMatchObject({
         content: '',
         attachments: [
-          { type: 'image', name: 'Reference image', url: '', uploaded: role === 'user' }
+          {
+            type: 'image',
+            name: 'Reference image',
+            url: '',
+            uploaded: role === 'user',
+            // The file id lives on the in-memory conversation for PDF/ZIP download only.
+            assetRef: {
+              provider: 'chatgpt',
+              fileId: 'file_private123',
+              conversationId: 'synthetic'
+            }
+          }
         ]
       })
       const doc = documentFor(parsed)
       expect(doc.querySelector('img')).toBeNull()
-      expect(doc.body.textContent).toContain('Reference image (image unavailable)')
-      expect(JSON.stringify(parsed.messages)).not.toContain('private-file')
-      expect(conversationToHtml(parsed, options)).not.toContain('private-file')
+      expect(doc.body.textContent).toContain('Reference image (included in PDF and ZIP exports)')
+      const markdown = conversationToMarkdown(parsed, options)
+      expect(markdown).toContain('Reference image (included in PDF and ZIP exports)')
+      // Parsing never fetches the image; only an explicit PDF/ZIP export does.
       expect(
         vi
           .mocked(fetch)
           .mock.calls.map(call => String(call[0]))
-          .some(url => url.includes('sediment:'))
+          .some(url => url.includes('file_private123') || url.includes('sediment:'))
       ).toBe(false)
+      const archive = await buildArchive(parsed, options, '1.0.0', 0)
+      const outputs = [
+        conversationToHtml(parsed, options),
+        markdown,
+        JSON.stringify(archive.manifest),
+        ...Object.entries(unzipSync(archive.bytes)).map(([, data]) => strFromU8(data)),
+        JSON.stringify(prepareShareCopy(parsed)),
+        conversationToMarkdown(parsed, { ...options, safeShare: true })
+      ]
+      for (const output of outputs) {
+        expect(output).not.toContain('file_private123')
+        expect(output).not.toContain('sediment:')
+      }
+      expect(prepareShareCopy(parsed).messages[0].attachments?.[0]).not.toHaveProperty('assetRef')
     }
   )
 

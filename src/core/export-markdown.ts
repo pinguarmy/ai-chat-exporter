@@ -41,6 +41,7 @@ import {
 } from './svg-diagram'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
+import { unresolvedImageNoteKey, withoutDownloadedBytes } from './export-image-assets'
 import { redactShareText } from './share-redaction'
 
 /** Platform display name lookup */
@@ -262,9 +263,10 @@ function formatMessage(
     }
   }
 
-  const attachments = (message.attachments || []).filter(attachment =>
-    shouldIncludeAttachment(attachment, options)
-  )
+  const attachments = (message.attachments || [])
+    .filter(attachment => shouldIncludeAttachment(attachment, options))
+    // Downloaded bytes belong in archive assets only, never in a standalone .md.
+    .map(attachment => (options.archiveBundle ? attachment : withoutDownloadedBytes(attachment)))
   const inlineImages = embedInlineImageAttachments(
     renderCitationContent(message, options.referenceExportMode),
     attachments
@@ -353,7 +355,7 @@ function formatMessage(
     if (options.includeImages !== false) {
       for (const image of attachments.filter(a => a.type === 'image' && !a.url)) {
         lines.push(
-          `- ${escapeMarkdownLinkText(image.name || t('Image attachment', options.locale ?? 'en'))} (${t('Image unavailable', options.locale ?? 'en')})`
+          `- ${escapeMarkdownLinkText(image.name || t('Image attachment', options.locale ?? 'en'))} (${t(unresolvedImageNoteKey(image, 'Image unavailable', { archive: options.archiveBundle === true }), options.locale ?? 'en')})`
         )
       }
     }

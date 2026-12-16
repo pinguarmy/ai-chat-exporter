@@ -15,11 +15,14 @@ export function prepareShareCopy(
     citationSpans: undefined,
     authorName: message.authorName ? redact(message.authorName) : undefined,
     modelName: message.modelName ? redact(message.modelName) : undefined,
-    attachments: message.attachments?.map(attachment => ({
-      ...attachment,
-      name: attachment.name ? redact(attachment.name) : undefined,
-      url: ''
-    })),
+    // Share copies never carry provider asset references or downloaded bytes.
+    attachments: message.attachments?.map(
+      ({ assetRef: _ref, assetStatus: _status, ...attachment }) => ({
+        ...attachment,
+        name: attachment.name ? redact(attachment.name) : undefined,
+        url: ''
+      })
+    ),
     references: message.references?.map(reference => ({
       ...reference,
       title: redact(reference.title),

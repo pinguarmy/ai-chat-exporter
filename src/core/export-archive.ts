@@ -7,6 +7,11 @@ import { sanitizeFilename } from './filename'
 import { redactShareText } from './share-redaction'
 import { sanitizeSvg } from './svg-diagram'
 import { artifactFileExtension } from './artifact-files'
+import {
+  archiveAssetCoverage,
+  conversationWithoutDownloadedBytes,
+  extractArchiveImageAssets
+} from './export-image-assets'
 export { redactShareText } from './share-redaction'
 
 export type ExportDiagnosticCode =
@@ -15,6 +20,7 @@ export type ExportDiagnosticCode =
   | 'duplicate_message_ids'
   | 'tool_calls_without_observed_result'
   | 'external_assets_not_embedded'
+  | 'images_not_embedded'
 
 export interface ExportDiagnostic {
   code: ExportDiagnosticCode
@@ -49,10 +55,13 @@ export function diagnoseExport(conversation: Conversation): ExportDiagnostic[] {
         )
     ).length
   )
+  const attachments = conversation.messages.flatMap(m => m.attachments || [])
+  // Downloaded bytes (data: or the archive's own assets/ path) are embedded.
   add(
     'external_assets_not_embedded',
-    conversation.messages.flatMap(m => m.attachments || []).filter(a => Boolean(a.url)).length
+    attachments.filter(a => Boolean(a.url) && !/^(?:data:|assets\/)/i.test(a.url)).length
   )
+  add('images_not_embedded', attachments.filter(a => a.type === 'image' && !a.url).length)
   return result
 }
 
@@ -68,6 +77,12 @@ export async function buildArchive(
 ) {
   if (conversation.selection)
     throw new Error('Selected messages cannot be exported as complete archives')
+  // Downloaded images become assets/image-N files; share copies never carry them.
+  const imageAssets =
+    options.safeShare || options.includeImages === false
+      ? { conversation: conversationWithoutDownloadedBytes(conversation), files: {} }
+      : extractArchiveImageAssets(conversation)
+  conversation = imageAssets.conversation
   const files: Record<string, Uint8Array> = {}
   let redactions = 0
   const put = (name: string, text: string) => {
@@ -166,6 +181,7 @@ export async function buildArchive(
       }
       put(`assets/${i + 1}-${sanitizeFilename(title.text) || 'artifact'}.${extension}`, content)
     }
+  Object.assign(files, imageAssets.files)
   let rawProviderPayloadStatus: 'included' | 'not-collected' | 'excluded-from-share-copy' =
     'not-collected'
   if (options.includeRawPayload) {
@@ -200,7 +216,11 @@ export async function buildArchive(
     },
     authenticity_validation: 'unavailable',
     trace_coverage: conversation.traceCoverage || 'unavailable',
-    assets_coverage: 'inline-artifacts-only; external attachments are not downloaded',
+    assets_coverage: archiveAssetCoverage(
+      conversation,
+      Object.keys(imageAssets.files).length,
+      options.includeImages !== false
+    ),
     raw_provider_payload: rawProviderPayloadStatus,
     share_copy: Boolean(options.safeShare),
     redaction_count: redactions,

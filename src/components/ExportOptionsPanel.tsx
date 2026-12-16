@@ -280,7 +280,7 @@ export function ExportOptionsPanel({
                 <>
                   <p className="text-xs text-muted">
                     {T(
-                      'Includes Markdown, hashes and inline artifacts. External attachments are not downloaded.'
+                      'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.'
                     )}
                   </p>
                   <Toggle
