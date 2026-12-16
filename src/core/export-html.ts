@@ -22,6 +22,15 @@ import {
 } from './inline-media'
 import { isTranscriptVerified } from './conversation-integrity'
 import { splitFencedCode } from './markdown-fence'
+import {
+  diagramFenceKey,
+  diagramFenceMatcher,
+  fenceBareSvgBlocks,
+  isDiagramFence,
+  isSvgDocument,
+  svgDiagramDataUrl,
+  type RenderedDiagrams
+} from './svg-diagram'
 import { localeTag, t, type Locale } from './i18n'
 import { sanitizePreviewHtml } from './preview-sanitize'
 import { partialExportNotice } from './export-scope'
@@ -119,7 +128,11 @@ export function formatMessageTimestamp(value: number | Date, locale: Locale = 'e
  * @param options - Export options
  * @returns HTML string
  */
-export function conversationToHtml(conversation: Conversation, options: ExportOptions): string {
+export function conversationToHtml(
+  conversation: Conversation,
+  options: ExportOptions,
+  diagrams: HtmlDiagramOptions = {}
+): string {
   if (options.safeShare) {
     conversation = prepareShareCopy(conversation, options.referenceExportMode)
     if (options.assistantDisplayName)
@@ -152,7 +165,7 @@ export function conversationToHtml(conversation: Conversation, options: ExportOp
     ${partialExportNotice(conversation, locale) ? `<aside class="export-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale)!)}</aside>` : ''}
 
     <div class="messages">
-      ${conversation.messages.map(msg => generateMessageHtml(msg, conversation, options)).join('\n')}
+      ${conversation.messages.map(msg => generateMessageHtml(msg, conversation, options, diagrams)).join('\n')}
     </div>
 
     ${options.exportArtifacts ? generateArtifactsHtml(conversation, options) : ''}
@@ -230,7 +243,8 @@ function generateMetadataSection(
 function generateMessageHtml(
   message: ChatMessage,
   conversation: Conversation,
-  options: ExportOptions
+  options: ExportOptions,
+  diagrams: HtmlDiagramOptions = {}
 ): string {
   const locale = options.locale ?? 'en'
   const roleClass = message.role
@@ -271,20 +285,25 @@ function generateMessageHtml(
     renderCitationContent(message, options.referenceExportMode),
     attachments
   )
+  // Bare SVG becomes a ```svg fence first, so the code/image toggles below see
+  // one diagram representation. Diagrams follow includeImages, not code blocks.
+  const diagramContent = fenceBareSvgBlocks(inlineImages.content)
+  const includeDiagrams = options.includeImages !== false
   const contentWithImageSetting =
     options.includeCodeBlocks === false
       ? removeInlineMarkdownCodeBlocks(
           options.includeImages === false
-            ? removeInlineMarkdownImages(inlineImages.content)
-            : inlineImages.content
+            ? removeInlineMarkdownImages(diagramContent)
+            : diagramContent,
+          includeDiagrams ? diagramFenceMatcher(diagrams.renderedDiagrams) : undefined
         )
       : options.includeImages === false
-        ? removeInlineMarkdownImages(inlineImages.content)
-        : inlineImages.content
+        ? removeInlineMarkdownImages(diagramContent)
+        : diagramContent
 
   // Add content
   if (contentWithImageSetting) {
-    content += `<div class="content">${formatHtmlContent(stripProviderArtifacts(contentWithImageSetting), conversation.platform === 'chatgpt' && message.role === 'assistant')}</div>\n`
+    content += `<div class="content">${formatHtmlContent(stripProviderArtifacts(contentWithImageSetting), conversation.platform === 'chatgpt' && message.role === 'assistant', { ...diagrams, includeDiagrams })}</div>\n`
   }
 
   const references = renderableMessageReferences(message.references, options.referenceExportMode)
@@ -395,6 +414,7 @@ export function generateArtifactsHtml(conversation: Conversation, options: Expor
             ? `<p><strong>${escapeHtml(t('Open', locale))}:</strong> <a href="${escapeHtml(openLink.url.trim())}">${escapeHtml(openLink.url.trim())}</a></p>`
             : ''
         })(),
+        options.includeImages !== false ? svgArtifactFigure(artifact) : '',
         artifact.content ? `<pre${language}><code>${escapeHtml(artifact.content)}</code></pre>` : ''
       ]
         .filter(Boolean)
@@ -409,6 +429,25 @@ export function generateArtifactsHtml(conversation: Conversation, options: Expor
   return sanitizePreviewHtml(
     `\n    <div class="artifacts">\n      <h2>${escapeHtml(t('Artifacts', locale))}</h2>\n      <p><em>${escapeHtml(t('AI-generated artifacts and research documents referenced in this conversation:', locale))}</em></p>\n      ${referenceList}\n      ${inline}\n    </div>`
   )
+}
+
+/** Picture of an SVG artifact, shown above its source listing. */
+function svgArtifactFigure(artifact: {
+  content?: string
+  mimeType?: string
+  language?: string
+}): string {
+  const isSvg =
+    /^image\/svg\+xml\b/i.test(artifact.mimeType || '') || /^svg$/i.test(artifact.language || '')
+  if (!isSvg || !artifact.content || !isSvgDocument(artifact.content)) return ''
+  return diagramFigure(svgDiagramDataUrl(artifact.content))
+}
+
+/** The figure markup shared by message diagrams and SVG artifacts. */
+function diagramFigure(dataUrl: string | null): string {
+  return dataUrl
+    ? `<figure class="image diagram" data-pdf-block="image"><img src="${escapeHtml(dataUrl)}" alt="Diagram" /></figure>\n`
+    : ''
 }
 
 /**
@@ -744,11 +783,44 @@ function markdownTextToHtml(text: string): string {
 }
 
 /**
+ * How diagrams render in `formatHtmlContent` / `conversationToHtml`.
+ *
+ * - `includeDiagrams` (default true): SVG diagram fences (and bare SVG, which
+ *   is fenced first) render as `<figure class="image diagram">` pictures.
+ *   False keeps them as code listings; callers pass `includeImages` here.
+ * - `renderedDiagrams`: SVG produced ahead of time for other fences (the seam
+ *   for asynchronously rendered Mermaid), keyed by `diagramFenceKey(lang,
+ *   code)`. It is sanitized like any SVG; if that fails the fence stays code.
+ */
+export interface HtmlDiagramOptions {
+  includeDiagrams?: boolean
+  renderedDiagrams?: RenderedDiagrams
+}
+
+/** Figure for a fence that renders as a diagram, or null to keep it as code. */
+function renderDiagramFence(
+  lang: string,
+  code: string,
+  diagrams: HtmlDiagramOptions
+): string | null {
+  if (diagrams.includeDiagrams === false) return null
+  const source =
+    diagrams.renderedDiagrams?.get(diagramFenceKey(lang, code)) ??
+    (isDiagramFence(lang, code) ? code : null)
+  if (source === null) return null
+  return diagramFigure(svgDiagramDataUrl(source)) || null
+}
+
+/**
  * Format content with HTML, preserving LaTeX notation and converting markdown
  * @param content - Markdown content
  * @returns HTML formatted content
  */
-export function formatHtmlContent(content: string, staticChatGptUi = false): string {
+export function formatHtmlContent(
+  content: string,
+  staticChatGptUi = false,
+  diagrams: HtmlDiagramOptions = {}
+): string {
   if (staticChatGptUi) {
     return sanitizePreviewHtml(
       splitStaticChatGptUi(content)
@@ -757,14 +829,15 @@ export function formatHtmlContent(content: string, staticChatGptUi = false): str
             ? segment.content
             : segment.type === 'source'
               ? `<pre class="ace-static-ui-source"><code>${escapeHtml(segment.content)}</code></pre>`
-              : formatHtmlContent(segment.content)
+              : formatHtmlContent(segment.content, false, diagrams)
         )
         .join('\n')
     )
   }
   // The preview path calls this function directly (without the PDF message
   // wrapper), so provider-only citation markup must be removed here as well.
-  content = stripProviderArtifacts(content)
+  // Bare SVG markup is fenced so it never reaches the prose renderer.
+  content = fenceBareSvgBlocks(stripProviderArtifacts(content))
 
   // Split into segments: code blocks, display LaTeX, and regular text. Inline
   // formulas stay in their sentence as placeholders and are rendered after the
@@ -775,6 +848,11 @@ export function formatHtmlContent(content: string, staticChatGptUi = false): str
 
   for (const segment of segments) {
     if (segment.type === 'code') {
+      const diagram = renderDiagramFence(segment.lang, segment.content, diagrams)
+      if (diagram) {
+        html += diagram
+        continue
+      }
       // Preserve code blocks
       const langAttr = segment.lang ? ` data-language="${escapeHtml(segment.lang)}"` : ''
       html += `<pre${langAttr}><code>${escapeHtml(segment.content)}</code></pre>\n`
