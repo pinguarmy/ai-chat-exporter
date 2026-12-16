@@ -37,6 +37,15 @@ extension-operated servers. Disable "Include images" to prevent the extension
 from rendering these remote images. Markdown files can retain remote image URLs;
 opening them in another application may cause that application to fetch the images.
 
+For ChatGPT, PDF and ZIP exports also download your own images (uploads,
+generated images and charts) from ChatGPT at export time, through an open
+ChatGPT tab and your existing session. The bytes go straight into the PDF or the
+ZIP's `assets/` folder on your device; nothing is sent to extension-operated
+servers. ChatGPT's private file references and signed download links are never
+written into exported files, logs or share copies, and downloaded images are not
+kept in extension storage. Standalone Markdown and share copies do not download
+images.
+
 ## Data Transmission
 
 The extension accesses the following AI platforms using your existing signed-in session for exports and schedules you enable. Remote image rendering is described above:
