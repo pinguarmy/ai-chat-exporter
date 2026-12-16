@@ -73,6 +73,28 @@ ChatGPT references are normalized before marker cleanup, including nested web
 sources and entity labels. Unresolved references remain visible diagnostics rather
 than invented citations. Structural verification does not prove authenticity.
 
+## SVG diagrams
+
+Assistants often answer with a diagram written as SVG code, either in a
+```` ```svg ```` block or as bare `<svg …>…</svg>` markup. PDF and preview show
+such a diagram as a picture, like the provider's own page does, instead of the
+markup. Fenced `xml`, `html` or unlabeled blocks that hold nothing but one SVG
+drawing count as diagrams too, as do SVG artifacts (shown above their source).
+
+- Diagrams are images: they follow **Include images**, not **Include code
+  blocks**. With images off, the SVG source is shown as a code block.
+- Every diagram is sanitized first and drawn as an image, so it cannot run
+  scripts or load anything from the network. Scripts, event handlers, embedded
+  HTML and external links or images are removed; a diagram that has nothing
+  drawable left, is malformed, or is larger than 512 KB stays as source code.
+- Markdown keeps fenced SVG unchanged and wraps bare SVG in an
+  ```` ```svg ```` block so the file stays readable and editable.
+- An **Archive bundle** ZIP also stores each sanitized diagram as
+  `assets/diagram-N.svg`, linked just above its code block and hashed in
+  `manifest.json`. Bulk exports that run in the background cannot sanitize
+  SVG, so their archives keep the code blocks without diagram files. Archived artifacts use
+  their real file type (`.svg`, `.html`, `.md`, `.py`, …) instead of `.txt`.
+
 ## Custom filenames
 
 Configure filename patterns in Settings:
