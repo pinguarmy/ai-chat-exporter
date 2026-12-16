@@ -110,6 +110,25 @@ ChatGPT references are normalized before marker cleanup, including nested web
 sources and entity labels. Unresolved references remain visible diagnostics rather
 than invented citations. Structural verification does not prove authenticity.
 
+Some ChatGPT replies contain parts that only ChatGPT's own page can draw. Exports
+show them as text instead:
+
+- **Interactive charts** become the chart description followed by a table of
+  its data (one column per series). Very large charts show the first 100 rows
+  and 10 series; a final `… (+N)` row or column says how many were left out.
+- **Writing blocks** (for example an email draft) become a bold subject line
+  followed by the text of the draft.
+- **Intelligent UI replies** (cards, carousels and other components) are
+  exported from the plain Markdown version ChatGPT keeps of the same reply when
+  the components cannot be shown. Simple card grids that the PDF and preview can
+  draw keep their layout.
+- **Web image carousels** become references to the pages the images came from,
+  following your citation setting; the images themselves are not downloaded.
+  Other display-only markers are removed or replaced by their short
+  description.
+
+These ChatGPT formats are undocumented and may change.
+
 ## SVG diagrams
 
 Assistants often answer with a diagram written as SVG code, either in a
