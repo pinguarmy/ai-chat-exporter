@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'wxt'
 import pkg from './package.json'
 
@@ -17,12 +18,36 @@ import pkg from './package.json'
 
 const CATALOG_DIR = path.resolve(__dirname, 'src/core/i18n/generated')
 
+/**
+ * Mermaid (loaded lazily by src/core/mermaid-render.ts) bundles the ELK layout
+ * engine, about 1.5 MB of JavaScript that only diagrams explicitly asking for
+ * `layout: elk` / `flowchart-elk` use. Resolve that lazy chunk to Mermaid's
+ * default dagre layout instead, as Mermaid's own tiny build does, so the
+ * package stays small; such diagrams still render, with dagre's layout.
+ */
+function mermaidWithoutElk(): Plugin {
+  const chunkPattern = /^\.\/elk-[\w-]+\.mjs$/
+  return {
+    name: 'mermaid-without-elk',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!importer || !chunkPattern.test(source)) return null
+      const dir = path.dirname(importer)
+      if (!dir.replaceAll('\\', '/').includes('/node_modules/mermaid/dist/')) return null
+      const dagre = readdirSync(dir).find(file => /^dagre-[\w-]+\.mjs$/.test(file))
+      if (!dagre) throw new Error('mermaid-without-elk: dagre layout chunk not found')
+      return path.join(dir, dagre)
+    }
+  }
+}
+
 const { browser_specific_settings: browserSpecificSettings, ...shared } = pkg.manifest
 
 export default defineConfig({
   srcDir: 'src',
   outDir: 'build',
   modules: ['@wxt-dev/module-react'],
+  vite: () => ({ plugins: [mermaidWithoutElk()] }),
   // Imports stay explicit (see src/README.md); no auto-import globals.
   imports: false,
   // WXT defaults Firefox to MV2; this extension ships MV3 everywhere.

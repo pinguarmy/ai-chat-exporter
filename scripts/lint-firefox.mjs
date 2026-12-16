@@ -33,6 +33,18 @@ export const KNOWN_WARNINGS = [
       'Bundled core-js global-object fallback (`Function("return this")()`) used by the PDF stack. Not first-party code and takes no dynamic input.'
   },
   {
+    code: 'DANGEROUS_EVAL',
+    files: [/^chunks\/(graphlib|cytoscape\.esm|mermaid-parser\.core)-[\w-]+\.js$/],
+    reason:
+      'Lazily loaded Mermaid dependencies bundle lodash\'s global-object fallback (`global || self || Function("return this")()`). Extension pages always have `self`, so the constant constructor call is never reached and takes no dynamic input.'
+  },
+  {
+    code: 'UNSAFE_VAR_ASSIGNMENT',
+    files: [/^chunks\/mermaid\.core-[\w-]+\.js$/],
+    reason:
+      'innerHTML assignments inside the lazily loaded Mermaid library (securityLevel strict, labels sanitized by its DOMPurify). Its SVG output is sanitized again by src/core/svg-diagram.ts and shown only as a data: image.'
+  },
+  {
     code: 'UNSAFE_VAR_ASSIGNMENT',
     files: [
       // React DOM's SVG innerHTML shim lives in the shared React chunk (named after
