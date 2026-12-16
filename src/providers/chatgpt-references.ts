@@ -5,6 +5,7 @@ import {
   normalizeReferenceTitle,
   sanitizeReferenceUrl
 } from '../core/message-references'
+import { renderClientWidget, rewriteWritingDirectives } from './chatgpt-widgets'
 
 type RecordValue = Record<string, unknown>
 const record = (value: unknown): value is RecordValue =>
@@ -18,12 +19,17 @@ export function normalizeChatGptReferences(
   const references: MessageReference[] = []
   const byId = new Map<string, MessageReference[]>()
   const byMarker = new Map<string, MessageReference[]>()
+  const widgets = new Map<string, RecordValue>()
   const walk = (value: unknown, parent: RecordValue = {}, depth = 0): MessageReference[] => {
     if (depth > 12) return []
     if (Array.isArray(value)) return value.flatMap(child => walk(child, parent, depth + 1))
     if (!record(value)) return []
     const raw = { ...parent, ...value }
     const typeName = String(raw.type || '').toLowerCase()
+    if (typeName === 'client_defined_widget') {
+      if (typeof value.matched_text === 'string') widgets.set(value.matched_text, value)
+      return []
+    }
     if (
       raw.invalid === true ||
       /hidden|memory/.test(typeName) ||
@@ -73,8 +79,18 @@ export function normalizeChatGptReferences(
   const citationSpans: NonNullable<ChatMessage['citationSpans']> = []
   const referenceDiagnostics: NonNullable<ChatMessage['referenceDiagnostics']> = []
   let content = ''
+  // Widgets render as their own Markdown blocks between blank lines.
+  const appendBlock = (block: string) => {
+    // Trailing blanks never belong to a citation label, so spans stay valid.
+    content = content.replace(/[ \t]+$/, '')
+    content +=
+      content === '' || content.endsWith('\n\n') ? '' : content.endsWith('\n') ? '\n' : '\n\n'
+    content += `${block}\n\n`
+  }
   // Do not rewrite code examples. Preserve fenced and inline code verbatim.
-  const chunks = text.trim().split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g)
+  const chunks = rewriteWritingDirectives(text)
+    .trim()
+    .split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g)
   for (const chunk of chunks) {
     if (/^`|^~~~/.test(chunk)) {
       content += chunk
@@ -87,6 +103,15 @@ export function normalizeChatGptReferences(
       content += cleanChunk.slice(cursor, match.index)
       cursor = match.index! + match[0].length
       const body = match[1]
+      const widget = widgets.get(match[0])
+      if (widget) {
+        const rendered = renderClientWidget(widget)
+        if (rendered.block && rendered.text) {
+          appendBlock(rendered.text)
+          cursor += cleanChunk.slice(cursor).match(/^[ \t]*/)![0].length
+        } else content += rendered.text
+        continue
+      }
       if (/^(memcite|filecite)/.test(body) && !byMarker.has(match[0])) continue
       if (body.startsWith('entity')) {
         try {
@@ -121,6 +146,14 @@ export function normalizeChatGptReferences(
       }
     }
     content += cleanChunk.slice(cursor)
+  }
+  // Removed or block-level markers can leave edge whitespace; callers trim the
+  // content, so trim here and keep citation offsets pointing at the same text.
+  const lead = content.length - content.trimStart().length
+  content = content.trim()
+  for (const span of citationSpans) {
+    span.start -= lead
+    span.end -= lead
   }
   return {
     content,
