@@ -1,4 +1,5 @@
 import type { Attachment, ChatMessage } from '../core/types'
+import { isGrokAssetUrl } from './grok-asset-download'
 
 type JsonRecord = Record<string, unknown>
 
@@ -96,7 +97,17 @@ export function extractGrokResponseMedia(
     if (!url) return null
     const existing = images.find(image => image.url === url)
     if (existing) return existing
-    const image: Attachment = { type: 'image', url, name, ...(uploaded ? { uploaded } : {}) }
+    // On assets.grok.com the bytes can be embedded in PDF/ZIP exports; the
+    // remote URL also keys the image's inline Markdown position.
+    const image: Attachment = {
+      type: 'image',
+      url,
+      name,
+      ...(uploaded ? { uploaded } : {}),
+      ...(isGrokAssetUrl(url)
+        ? { assetRef: { provider: 'grok' as const, url }, inlineKey: url }
+        : {})
+    }
     images.push(image)
     return image
   }

@@ -72,6 +72,13 @@ export interface Attachment {
    * PDF or ZIP: `embedded` (url now holds the bytes) or `failed`.
    */
   assetStatus?: 'embedded' | 'failed'
+  /**
+   * The URL of the Markdown image in the message content that marks where
+   * this image appears (Grok: its remote URL; Gemini: an internal
+   * `provider-image:` marker). Exporters swap it for the image's current
+   * `url`, or drop it when the image has none. Share copies drop it.
+   */
+  inlineKey?: string
 }
 
 /** ChatGPT file reference (the id after `sediment://` or `file-service://`). */
@@ -81,8 +88,27 @@ export interface ChatGptAssetRef {
   conversationId?: string
 }
 
+/**
+ * Grok image on https://assets.grok.com. The URL is already public in the
+ * transcript; the bytes are fetched through the grok.com page at export time.
+ */
+export interface GrokAssetRef {
+  provider: 'grok'
+  url: string
+}
+
+/**
+ * Gemini generated image on lh3.googleusercontent.com / lh3.google.com. The
+ * URL needs the user's Google cookies and is never written into an export;
+ * the extension background downloads it at export time.
+ */
+export interface GeminiAssetRef {
+  provider: 'gemini'
+  url: string
+}
+
 /** Provider asset references; other providers add their own variant here. */
-export type AttachmentAssetRef = ChatGptAssetRef
+export type AttachmentAssetRef = ChatGptAssetRef | GrokAssetRef | GeminiAssetRef
 
 /**
  * Represents a code block in a message

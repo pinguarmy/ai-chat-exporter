@@ -1,5 +1,5 @@
 /**
- * Export-time image download through an open provider tab.
+ * Export-time image download through an open provider tab (ChatGPT, Grok).
  *
  * The provider page's content script holds the user's session (cookies and
  * the parser's in-memory token), so the exporter (popup, preview tab or
@@ -19,8 +19,12 @@ import {
 } from '../core/asset-resolution'
 import { isExportCancelledError } from '../core/export-cancel'
 
-const PROVIDER_TAB_URLS: Record<AttachmentAssetRef['provider'], string[]> = {
-  chatgpt: ['https://chatgpt.com/*', 'https://chat.openai.com/*']
+/** Providers whose images are downloaded by their own page (content script). */
+type TabAssetProvider = Exclude<AttachmentAssetRef['provider'], 'gemini'>
+
+const PROVIDER_TAB_URLS: Record<TabAssetProvider, string[]> = {
+  chatgpt: ['https://chatgpt.com/*', 'https://chat.openai.com/*'],
+  grok: ['https://grok.com/*', 'https://www.grok.com/*']
 }
 
 /** Upper bound for one tab round trip (the page applies its own request timeouts). */
@@ -32,7 +36,7 @@ function isOutcome(value: unknown): value is AssetFetchOutcome {
 }
 
 async function candidateTabs(
-  provider: AttachmentAssetRef['provider'],
+  provider: TabAssetProvider,
   conversationId: string | undefined,
   preferTabId: number | undefined
 ): Promise<number[]> {
@@ -80,10 +84,16 @@ export function createProviderTabAssetFetcher(
   conversationId: string | undefined,
   preferTabId?: number
 ): AssetFetcher {
-  let tabs: Promise<number[]> | undefined
+  const tabs = new Map<TabAssetProvider, Promise<number[]>>()
   return async ref => {
-    tabs ??= candidateTabs(ref.provider, ref.conversationId ?? conversationId, preferTabId)
-    const ids = await tabs
+    if (ref.provider === 'gemini') return { status: 'failed', reason: 'unavailable' }
+    let candidates = tabs.get(ref.provider)
+    if (!candidates) {
+      const refConversationId = ref.provider === 'chatgpt' ? ref.conversationId : undefined
+      candidates = candidateTabs(ref.provider, refConversationId ?? conversationId, preferTabId)
+      tabs.set(ref.provider, candidates)
+    }
+    const ids = await candidates
     while (ids.length) {
       const outcome = await askTab(ids[0], ref)
       if (outcome) return outcome

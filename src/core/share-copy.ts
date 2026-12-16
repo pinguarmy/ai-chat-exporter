@@ -15,9 +15,10 @@ export function prepareShareCopy(
     citationSpans: undefined,
     authorName: message.authorName ? redact(message.authorName) : undefined,
     modelName: message.modelName ? redact(message.modelName) : undefined,
-    // Share copies never carry provider asset references or downloaded bytes.
+    // Share copies never carry provider asset references, position keys or
+    // downloaded bytes.
     attachments: message.attachments?.map(
-      ({ assetRef: _ref, assetStatus: _status, ...attachment }) => ({
+      ({ assetRef: _ref, assetStatus: _status, inlineKey: _key, ...attachment }) => ({
         ...attachment,
         name: attachment.name ? redact(attachment.name) : undefined,
         url: ''

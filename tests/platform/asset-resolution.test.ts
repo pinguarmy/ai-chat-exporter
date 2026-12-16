@@ -97,6 +97,35 @@ describe('export-time image download through a provider tab', () => {
     expect(sendMessage.mock.calls.map(call => call[0])).toEqual([2, 1, 1])
   })
 
+  it('asks a grok.com tab for Grok images and keeps the remote link when none answers', async () => {
+    const { createProviderTabAssetFetcher, prepareExportAssets } =
+      await import('../../src/platform/asset-resolution')
+    const url = 'https://assets.grok.com/users/u/generated/x.jpg'
+    const ref = { provider: 'grok' as const, url }
+    tabs = [{ id: 7, url: 'https://grok.com/c/g1' }]
+    sendMessage.mockResolvedValue({ data: { status: 'resolved', dataUrl: PNG_URL } })
+    expect(await createProviderTabAssetFetcher('g1')(ref)).toEqual({
+      status: 'resolved',
+      dataUrl: PNG_URL
+    })
+    expect(vi.mocked(chrome.tabs.query)).toHaveBeenCalledWith({
+      url: ['https://grok.com/*', 'https://www.grok.com/*']
+    })
+    expect(sendMessage).toHaveBeenCalledWith(7, { type: 'RESOLVE_ASSET', data: { ref } })
+
+    tabs = []
+    const image = { type: 'image' as const, url, name: 'Fox', assetRef: ref, inlineKey: url }
+    const prepared = await prepareExportAssets(
+      {
+        ...conversation(),
+        platform: 'grok',
+        messages: [{ id: 'a', role: 'assistant', content: 'x', attachments: [image] }]
+      },
+      options({ format: 'pdf' })
+    )
+    expect(prepared.messages[0].attachments?.[0]).toEqual(image)
+  })
+
   it('degrades to placeholders when no provider tab is open', async () => {
     const { prepareExportAssets } = await import('../../src/platform/asset-resolution')
     const prepared = await prepareExportAssets(conversation(), options({ format: 'pdf' }))

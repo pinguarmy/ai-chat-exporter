@@ -4,7 +4,13 @@
  * - Uses data-message-author-role attribute (similar to ChatGPT)
  * - Cookie-based auth for API calls
  */
-import type { Conversation, ChatMessage, ConversationListItem } from '../core/types'
+import type {
+  AttachmentAssetRef,
+  Conversation,
+  ChatMessage,
+  ConversationListItem
+} from '../core/types'
+import type { AssetFetchOutcome } from '../core/asset-resolution'
 import type { ProviderParser } from '../providers/provider-parser'
 import { createVerificationEvidence, syncSourceCompleteness } from '../core/verification'
 import { generateId } from '../core/dom-utils'
@@ -30,6 +36,7 @@ import {
 import { isProviderRateLimitError } from '../core/provider-rate-limit'
 import { throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
+import { GrokAssetDownloader } from '../providers/grok-asset-download'
 
 const log = createLogger('Grok Parser')
 
@@ -45,6 +52,12 @@ export class GrokParser implements ProviderParser {
   platform = 'grok' as const
   private authenticationRequired = false
   private conversationListMeta: GrokConversationListMeta = { source: 'sidebar', complete: false }
+  private readonly assetDownloader = new GrokAssetDownloader()
+
+  /** Download one assets.grok.com image for a PDF/ZIP export (best effort). */
+  resolveAsset(ref: AttachmentAssetRef): Promise<AssetFetchOutcome> {
+    return this.assetDownloader.download(ref)
+  }
 
   /** Safe aggregate signal for the scheduled-export status surface. */
   isAuthenticationRequired(): boolean {

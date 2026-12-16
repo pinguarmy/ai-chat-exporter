@@ -149,13 +149,13 @@ describe('current export on a provider homepage', () => {
 
 describe('parser runtime RESOLVE_ASSET', () => {
   type Handler = (message: unknown, sender: unknown, response: (value: unknown) => void) => unknown
-  function register(resolveAsset?: () => Promise<unknown>) {
+  function register(resolveAsset?: () => Promise<unknown>, platform = 'chatgpt') {
     let listener: Handler | undefined
     vi.stubGlobal('chrome', {
       runtime: { onMessage: { addListener: (next: Handler) => (listener = next) } }
     })
     registerParserMessageHandler({
-      platform: 'chatgpt',
+      platform,
       parser: {
         isConversationPage: () => false,
         parseCurrentConversation: async () => null,
@@ -205,5 +205,26 @@ describe('parser runtime RESOLVE_ASSET', () => {
     expect(await ask(register(), { type: 'RESOLVE_ASSET', data: { ref } })).toEqual({
       data: { status: 'failed', reason: 'unavailable' }
     })
+  })
+
+  it('routes Grok references by URL to the Grok parser only', async () => {
+    const outcome = { status: 'resolved', dataUrl: 'data:image/png;base64,AA==' }
+    const resolveAsset = vi.fn(async () => outcome)
+    const grokRef = { provider: 'grok', url: 'https://assets.grok.com/users/u/x.png' }
+    const grok = register(resolveAsset, 'grok')
+    expect(await ask(grok, { type: 'RESOLVE_ASSET', data: { ref: grokRef } })).toEqual({
+      data: outcome
+    })
+    expect(resolveAsset).toHaveBeenCalledWith(grokRef)
+    expect(
+      await ask(grok, { type: 'RESOLVE_ASSET', data: { ref: { provider: 'grok', url: 1 } } })
+    ).toEqual({ error: 'Invalid provider request' })
+    // A Gemini reference is never resolved by a provider page.
+    expect(
+      await ask(grok, {
+        type: 'RESOLVE_ASSET',
+        data: { ref: { provider: 'gemini', url: 'https://lh3.google.com/rd-gg/x' } }
+      })
+    ).toEqual({ error: 'Invalid provider request' })
   })
 })

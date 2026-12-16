@@ -16,6 +16,19 @@ interface InlineImageContent {
 
 const PROVIDER_IMAGE_HANDLE = /\b(?:i?turn\d+image\d+)\b/gi
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\(([^)]+)\)/g
+const MARKDOWN_IMAGE_PARTS = /!\[([^\]]*)\]\(([^)]+)\)/g
+
+/**
+ * Scheme of the internal position markers parsers put in message content for
+ * images whose URL must never be exported (see `Attachment.inlineKey`). A
+ * marker without a matching image is removed, never printed.
+ */
+export const PROVIDER_IMAGE_MARKER_SCHEME = 'provider-image:'
+
+/** An internal position marker for one image of a message (`id` is message-local). */
+export function providerImageMarker(id: string): string {
+  return `${PROVIDER_IMAGE_MARKER_SCHEME}${id.replace(/[^A-Za-z0-9_-]/g, '_')}`
+}
 
 function imageUrlKey(value: string): string {
   return String(value || '')
@@ -51,7 +64,25 @@ export function embedInlineImageAttachments(
   )
   const usedImageUrls = new Set<string>()
   const referenced = new Set<string>()
-  for (const match of String(content || '').matchAll(MARKDOWN_IMAGE)) {
+
+  // Images whose position is a Markdown image keyed by `inlineKey`: show the
+  // image's current URL there (remote, downloaded bytes or archive path), or
+  // nothing when it has none (the exporter notes it after the message).
+  const keyed = new Map<string, Attachment>()
+  for (const attachment of attachments || []) {
+    if (attachment.type !== 'image' || !attachment.inlineKey) continue
+    const key = imageUrlKey(attachment.inlineKey)
+    if (!keyed.has(key)) keyed.set(key, attachment)
+  }
+  content = String(content || '').replace(MARKDOWN_IMAGE_PARTS, (markdown, alt: string, url) => {
+    const key = imageUrlKey(url)
+    const image = keyed.get(key)
+    if (!image) return key.startsWith(PROVIDER_IMAGE_MARKER_SCHEME) ? '' : markdown
+    if (!image.url?.trim()) return ''
+    return `![${alt}](${imageUrlKey(image.url)})`
+  })
+
+  for (const match of content.matchAll(MARKDOWN_IMAGE)) {
     referenced.add(imageUrlKey(match[1]))
   }
 
