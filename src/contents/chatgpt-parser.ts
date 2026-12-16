@@ -32,6 +32,9 @@ import {
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
 import { createLogger, errorName } from '../core/logger'
 import { chatGptAssetRef, ChatGptToolImageQueue } from '../providers/chatgpt-images'
+import { ChatGptAssetDownloader } from '../providers/chatgpt-asset-download'
+import type { AssetFetchOutcome } from '../core/asset-resolution'
+import type { AttachmentAssetRef } from '../core/types'
 import type {
   ChatGptContentPart,
   ChatGptConversationPayload,
@@ -165,12 +168,23 @@ export class ChatGPTParser implements ProviderParser {
   private conversationListMeta: ChatGptConversationListMeta = { source: 'sidebar', complete: false }
   private readonly apiOrigin: string
   private readonly legacyTokenCleanup: Promise<void>
+  private readonly assetDownloader: ChatGptAssetDownloader
 
   constructor(
     currentOrigin: unknown = typeof window !== 'undefined' ? window.location.origin : undefined
   ) {
     this.apiOrigin = resolveChatGptOrigin(currentOrigin)
     this.legacyTokenCleanup = this.removeLegacyStoredToken()
+    this.assetDownloader = new ChatGptAssetDownloader({
+      origin: this.apiOrigin,
+      getAccessToken: () => this.getAccessToken(),
+      resetAccessToken: () => this.resetAccessToken()
+    })
+  }
+
+  /** Download one of the user's own images for a PDF/ZIP export (best effort). */
+  resolveAsset(ref: AttachmentAssetRef): Promise<AssetFetchOutcome> {
+    return this.assetDownloader.download(ref)
   }
 
   /** Safe aggregate signal for the scheduled-export status surface. */

@@ -14,7 +14,8 @@
  *   so in its verification evidence;
  * - failures never log private conversation content.
  */
-import type { Conversation, ConversationListItem } from '../core/types'
+import type { AttachmentAssetRef, Conversation, ConversationListItem } from '../core/types'
+import type { AssetFetchOutcome } from '../core/asset-resolution'
 
 export interface ProviderParser {
   /** True when the current page looks like a conversation of this provider. */
@@ -47,4 +48,11 @@ export interface ProviderParser {
 
   /** Optional source/completeness metadata for the latest list fetch. */
   getConversationListMeta?: () => Record<string, unknown>
+
+  /**
+   * Download one image referenced by an `assetRef` this parser produced, for
+   * a PDF/ZIP export. Best effort: answers a failure instead of throwing, and
+   * never logs the reference.
+   */
+  resolveAsset?: (ref: AttachmentAssetRef) => Promise<AssetFetchOutcome>
 }

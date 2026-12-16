@@ -23,6 +23,7 @@ import {
 } from '../core/adaptive-throttle'
 import { delay } from '../core/scheduled-export'
 import { isExportCancelledError, throwIfExportCancelled } from '../core/export-cancel'
+import { prepareExportAssets } from './asset-resolution'
 import {
   MANUAL_JOB_KEY,
   MANUAL_RESUME_ALARM,
@@ -391,7 +392,12 @@ async function run(
         options,
         settings,
         index,
-        () => chrome.runtime.getManifest().version
+        () => chrome.runtime.getManifest().version,
+        rendered =>
+          prepareExportAssets(rendered, options, {
+            signal: abort.signal,
+            preferTabId: job.activeTabId
+          })
       )
       const downloadId = await downloadBackgroundPayload(
         content,

@@ -9,7 +9,8 @@
  * extractor, and — where its flow genuinely differs (e.g. Gemini) — branch
  * handler overrides.
  */
-import type { Conversation, ConversationListItem } from '../core/types'
+import type { AttachmentAssetRef, Conversation, ConversationListItem } from '../core/types'
+import type { AssetFetchOutcome } from '../core/asset-resolution'
 import type { ProviderParser } from './provider-parser'
 import {
   analyzeConversationIntegrity,
@@ -31,10 +32,12 @@ export type ParserRuntimeParser = ProviderParser
 type ParseRequest = { type: 'PARSE_CONVERSATION'; data?: { forceVerify?: boolean } }
 type DetailRequest = { type: 'FETCH_CONVERSATION_DETAIL'; data: { id: string; title?: string } }
 type ListRequest = { type: 'FETCH_ALL_CONVERSATIONS' }
+type ResolveAssetRequest = { type: 'RESOLVE_ASSET'; data: { ref: AttachmentAssetRef } }
 export type ParserRequest =
   | ParseRequest
   | DetailRequest
   | ListRequest
+  | ResolveAssetRequest
   | { type: 'DETECT_PLATFORM' }
   | { type: 'PARSE_PAGE' }
   | { type: 'FETCH_CONVERSATION_LIST' }
@@ -45,6 +48,7 @@ export interface ParserResponse {
     | ConversationListItem[]
     | null
     | { platform: string; isConversationPage: boolean; title: string | null }
+    | AssetFetchOutcome
   error?: string
   meta?: Record<string, unknown>
 }
@@ -61,7 +65,8 @@ const REQUEST_TYPES = new Set([
   'FETCH_ALL_CONVERSATIONS',
   'DETECT_PLATFORM',
   'PARSE_PAGE',
-  'FETCH_CONVERSATION_LIST'
+  'FETCH_CONVERSATION_LIST',
+  'RESOLVE_ASSET'
 ])
 
 function isParserRequest(message: { type: unknown; data?: unknown }): message is ParserRequest {
@@ -73,6 +78,17 @@ function isParserRequest(message: { type: unknown; data?: unknown }): message is
       typeof detail.id === 'string' &&
       Boolean(detail.id.trim()) &&
       (detail.title === undefined || typeof detail.title === 'string')
+    )
+  }
+  if (message.type === 'RESOLVE_ASSET') {
+    const ref = (data as { ref?: unknown } | undefined)?.ref as
+      { provider?: unknown; fileId?: unknown; conversationId?: unknown } | undefined
+    return (
+      !!ref &&
+      typeof ref === 'object' &&
+      typeof ref.provider === 'string' &&
+      typeof ref.fileId === 'string' &&
+      (ref.conversationId === undefined || typeof ref.conversationId === 'string')
     )
   }
   if (message.type === 'PARSE_CONVERSATION' && data !== undefined) {
@@ -256,6 +272,21 @@ export function registerParserMessageHandler(config: ParserRuntimeConfig): void 
           config.logParseError?.(error)
           sendResponse({ error: error instanceof Error ? error.message : String(error) })
         })
+      return true
+    }
+
+    // One image for a PDF/ZIP export. Always answers an outcome, never the
+    // reference back, and never throws the export away.
+    if (message.type === 'RESOLVE_ASSET') {
+      const resolve = parser.resolveAsset
+      if (!resolve || message.data.ref.provider !== platform) {
+        sendResponse({ data: { status: 'failed', reason: 'unavailable' } })
+        return
+      }
+      resolve
+        .call(parser, message.data.ref)
+        .then(outcome => sendResponse({ data: outcome }))
+        .catch(() => sendResponse({ data: { status: 'failed', reason: 'network' } }))
       return true
     }
 

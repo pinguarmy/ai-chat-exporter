@@ -16,6 +16,7 @@ import { prepareShareCopy } from '../core/share-copy'
 import { conversationToMarkdown } from '../core/export-markdown'
 import { generateFilename, sanitizeFilename } from '../core/filename'
 import { buildDownloadFilename } from '../core/download-path'
+import { prepareExportAssets } from './asset-resolution'
 import type { ExtensionSettings } from '../core/types'
 
 export interface MarkdownDownloadOptions {
@@ -153,10 +154,14 @@ export async function exportConversationFile(
   let actualFilename: string
   if (options.format === 'pdf') {
     const { exportToPdf } = await import('./export-pdf-download')
+    // Image bytes live only in this render copy, never in history or hand-offs.
+    const rendered = await prepareExportAssets(conversation, options, { signal: control.signal })
     throwIfExportCancelled(control.signal)
-    actualFilename = await exportToPdf(conversation, options, filename, download)
+    actualFilename = await exportToPdf(rendered, options, filename, download)
   } else if (options.archiveBundle) {
-    actualFilename = await downloadArchiveFile(conversation, options, download)
+    const rendered = await prepareExportAssets(conversation, options, { signal: control.signal })
+    throwIfExportCancelled(control.signal)
+    actualFilename = await downloadArchiveFile(rendered, options, download)
   } else {
     // Re-render partial copies and share copies rather than trusting cached
     // Markdown that may predate the current scope or redaction settings.

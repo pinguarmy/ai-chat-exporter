@@ -55,7 +55,9 @@ export async function buildManualExportPayload(
   options: ExportOptions,
   settings: ExtensionSettings,
   index: number,
-  extensionVersion: () => string
+  extensionVersion: () => string,
+  /** Downloads provider images for the archive copy (injected: needs a provider tab). */
+  prepareAssets?: (conversation: Conversation) => Promise<Conversation>
 ): Promise<{ filename: string; content: string | Uint8Array<ArrayBuffer>; mimeType: string }> {
   const filenameConversation = settings.safeShare ? prepareShareCopy(conversation) : conversation
   const filename = buildDownloadFilename(
@@ -66,7 +68,8 @@ export async function buildManualExportPayload(
     settings.customFolderName
   )
   if (settings.archiveBundle) {
-    const archive = await buildArchive(conversation, options, extensionVersion())
+    const rendered = prepareAssets ? await prepareAssets(conversation) : conversation
+    const archive = await buildArchive(rendered, options, extensionVersion())
     return { filename, content: archive.bytes, mimeType: 'application/zip' }
   }
   return {
