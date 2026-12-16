@@ -79,8 +79,14 @@ export const popup = {
   'Could not read this conversation.': '无法读取此对话。',
   'No conversation to export': '没有可导出的对话',
   'Advanced Export Options': '高级导出选项',
-  'Include Metadata': '包含元数据',
-  'Add date, title, and platform at the top of exports': '在导出文件顶部添加日期、标题和平台信息',
+  'Conversation Details': '对话详情',
+  'Show platform, model, date, and a link to the original chat under the title':
+    '在标题下显示平台、模型、日期和原始对话链接',
+  'Add the number of messages to the details line': '在详情行中添加消息数量',
+  'Technical Details': '技术详情',
+  'Add transcript source, verification, and timestamp coverage for archiving':
+    '添加对话来源、验证状态和时间戳覆盖率，便于存档',
+  'Open original chat': '打开原始对话',
   'Include Code Blocks': '包含代码块',
   'Export code blocks in messages': '导出消息中的代码块',
   'Include Images': '包含图片',
@@ -95,7 +101,6 @@ export const popup = {
   'Public links': '公开链接也保留',
   'All sanitized links': '全部链接（已做脱敏）',
   Sources: '来源',
-  'Visible messages': '可见消息数',
   'Transcript source': '对话来源',
   'Source verification': '来源验证',
   'Provider API': '服务商 API',
@@ -348,10 +353,8 @@ export const preview = {
 /** Generated Markdown/PDF documents */
 export const exportedDocument = {
   'Untitled Conversation': '未命名对话',
-  Metadata: '元数据',
   Platform: '平台',
   Model: '模型',
-  URL: 'URL',
   Messages: '消息数',
   Created: '创建时间',
   Attachments: '附件',

@@ -79,8 +79,14 @@ export const popup = {
   Unknown: '알 수 없음',
   'Quick Export': '빠른 내보내기',
   'Advanced Export Options': '고급 내보내기 옵션',
-  'Include Metadata': '메타데이터 포함',
-  'Add date, title, and platform at the top of exports': '내보내기 상단에 날짜, 제목, 플랫폼 추가',
+  'Conversation Details': '대화 세부 정보',
+  'Show platform, model, date, and a link to the original chat under the title':
+    '제목 아래에 플랫폼, 모델, 날짜, 원본 채팅 링크 표시',
+  'Add the number of messages to the details line': '세부 정보 줄에 메시지 수 추가',
+  'Technical Details': '기술 세부 정보',
+  'Add transcript source, verification, and timestamp coverage for archiving':
+    '보관용으로 대화 출처, 검증 상태, 타임스탬프 범위 추가',
+  'Open original chat': '원본 채팅 열기',
   'Include Code Blocks': '코드 블록 포함',
   'Export code blocks in messages': '메시지의 코드 블록 내보내기',
   'Include Images': '이미지 포함',

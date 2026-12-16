@@ -58,8 +58,12 @@ describe('Platform label', () => {
     expect(labels.get('ko')).toBe('플랫폼')
     for (const locale of LOCALES.filter(locale => locale !== 'en'))
       expect(labels.get(locale)).not.toBe('Platform')
-    const markdown = conversationToMarkdown(imageConversation, { ...baseOptions, locale: 'ko' })
-    expect(markdown).toContain('- **플랫폼:**')
+    const linked = { ...imageConversation, url: 'https://claude.ai/chat/c' }
+    const markdown = conversationToMarkdown(linked, { ...baseOptions, locale: 'ko' })
+    expect(t('Open original chat', 'ko')).not.toBe('Open original chat')
+    expect(markdown).toContain(
+      `Claude · [${t('Open original chat', 'ko')}](https://claude.ai/chat/c)`
+    )
   })
 })
 

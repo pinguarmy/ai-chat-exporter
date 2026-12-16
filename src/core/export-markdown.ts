@@ -4,7 +4,15 @@ import {
   shouldIncludeAttachment
 } from './export-assets'
 import { toolSummary } from './execution-trace'
-import { transcriptMetadata, isoTimestamp } from './transcript-metadata'
+import { isoTimestamp } from './transcript-metadata'
+import {
+  conversationDetails,
+  formatExportDate,
+  formatMessageTimestamp,
+  formatModelDisplayName,
+  messageModelChange,
+  technicalDetails
+} from './export-header'
 import { renderCitationContent } from './message-references'
 /**
  * Markdown export functionality for conversations
@@ -24,8 +32,7 @@ import {
   removeInlineMarkdownCodeBlocks,
   removeInlineMarkdownImages
 } from './inline-media'
-import { isTranscriptVerified } from './conversation-integrity'
-import { t, type Locale } from './i18n'
+import { t } from './i18n'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
 import { redactShareText } from './share-redaction'
@@ -63,11 +70,8 @@ export function conversationToMarkdown(conversation: Conversation, options: Expo
     ? collapseProgressUpdates(conversation.messages)
     : { messages: conversation.messages, collapsedCount: 0 }
 
-  // Add header with metadata if enabled
-  if (options.includeMetadata) {
-    lines.push(...generateMetadataHeader(conversation, locale, exportedAt, collapsedCount))
-    lines.push('')
-  }
+  // The title is always rendered; the details line follows includeMetadata.
+  lines.push(...generateHeader(conversation, options, exportedAt, collapsedCount))
 
   if (options.safeShare)
     lines.push(
@@ -156,7 +160,7 @@ export function conversationToMarkdown(conversation: Conversation, options: Expo
       'Exported from {0} on {1}',
       locale,
       platformLabels[conversation.platform] || conversation.platform,
-      new Date(exportedAt).toISOString()
+      formatExportDate(exportedAt, locale)
     )}*`
   )
   lines.push('')
@@ -165,67 +169,46 @@ export function conversationToMarkdown(conversation: Conversation, options: Expo
 }
 
 /**
- * Generate the metadata header
- * @param conversation - The conversation
- * @returns Array of header lines
+ * Title, then (with includeMetadata) one compact details line and the opt-in
+ * technical details. Scope and redaction notices are added by the caller.
  */
-function generateMetadataHeader(
+function generateHeader(
   conversation: Conversation,
-  locale: Locale,
+  options: ExportOptions,
   exportedAt: number,
-  collapsedDraftsCount?: number
+  collapsedDraftsCount: number
 ): string[] {
-  const lines: string[] = []
+  const locale = options.locale ?? 'en'
+  const lines = [
+    `# ${stripProviderArtifacts(conversation.title || t('Untitled Conversation', locale))}`,
+    ''
+  ]
+  if (!options.includeMetadata) return lines
 
-  lines.push(
-    `# ${stripProviderArtifacts(conversation.title || t('Untitled Conversation', locale))}`
-  )
-  lines.push('')
+  const details = conversationDetails(conversation, {
+    locale,
+    includeMessageCount: options.includeMessageCount
+  })
+  const url = details.url ? sanitizeUrl(details.url) : ''
+  const parts = [
+    details.platform,
+    details.model,
+    details.date,
+    details.messageCount,
+    url && `[${t('Open original chat', locale)}](${url})`
+  ].filter(Boolean)
+  lines.push(parts.join(' · ').replace(/[\r\n]+/g, ' '), '')
 
-  // Add metadata section
-  lines.push(`## ${t('Metadata', locale)}`)
-  lines.push('')
-  lines.push(
-    `- **${t('Platform', locale)}:** ${platformLabels[conversation.platform] || conversation.platform}`
-  )
-  if (conversation.modelName) {
-    lines.push(`- **${t('Model', locale)}:** ${conversation.modelName}`)
+  if (options.includeTechnicalDetails) {
+    lines.push(`**${t('Technical Details', locale)}**`, '')
+    for (const [label, value] of technicalDetails(conversation, {
+      locale,
+      exportedAt,
+      collapsedDraftsCount
+    }))
+      lines.push(`- **${label}:** ${value.replace(/[\r\n]+/g, ' ')}`)
+    lines.push('')
   }
-  lines.push(`- **${t('URL', locale)}:** ${conversation.url}`)
-  lines.push(`- **${t('Visible messages', locale)}:** ${conversation.messages.length}`)
-  if (collapsedDraftsCount && collapsedDraftsCount > 0) {
-    // Note: 'Progress drafts merged' falls back to key when missing in dictionary, pending i18n
-    lines.push(`- **${t('Progress drafts merged', locale)}:** ${collapsedDraftsCount}`)
-  }
-  if (conversation.source) {
-    const sourceLabel =
-      conversation.source === 'api'
-        ? t('Provider API', locale)
-        : conversation.source === 'dom'
-          ? t('Rendered page', locale)
-          : t('Provider API + rendered media', locale)
-    lines.push(`- **${t('Transcript source', locale)}:** ${sourceLabel}`)
-  }
-  if (conversation.sourceCompleteness || conversation.verification) {
-    lines.push(
-      `- **${t('Source verification', locale)}:** ${t(
-        isTranscriptVerified(conversation) === true
-          ? 'Verified by provider structure'
-          : 'Not verified',
-        locale
-      )}`
-    )
-  }
-
-  const metadata = transcriptMetadata(conversation, exportedAt)
-  for (const [key, value] of Object.entries(metadata)) {
-    if (value && (!Array.isArray(value) || value.length))
-      lines.push(`- **${key}:** ${Array.isArray(value) ? value.join(', ') : value}`)
-  }
-  lines.push(
-    `- **validation_scope:** visible transcript structure; not authenticity or complete execution history`
-  )
-  lines.push('')
   return lines
 }
 
@@ -246,8 +229,11 @@ function formatMessage(
   const roleLabel = formatRoleLabel(message.role, conversation, options)
   const authorInfo = message.authorName ? ` (${message.authorName})` : ''
   lines.push(`### ${roleLabel}${authorInfo}`)
-  if (options.includeMetadata && message.modelName)
-    lines.push(`*Model: ${message.modelName.replace(/[\r\n]/g, ' ')}*`)
+  const modelChange = options.includeMetadata ? messageModelChange(message, conversation) : ''
+  if (modelChange)
+    lines.push(
+      `*${t('Model', options.locale ?? 'en')}: ${formatModelDisplayName(modelChange).replace(/[\r\n]/g, ' ')}*`
+    )
   lines.push('')
 
   // Add timestamp if available
@@ -256,9 +242,9 @@ function formatMessage(
     options.includeMetadata &&
     options.showMessageTimestamps !== false
   ) {
-    const date = new Date(message.timestamp!)
-    if (!Number.isNaN(date.getTime())) {
-      lines.push(`*${date.toISOString()}*`)
+    const time = formatMessageTimestamp(message.timestamp!, options.locale ?? 'en')
+    if (time) {
+      lines.push(`*${time}*`)
       lines.push('')
     }
   }

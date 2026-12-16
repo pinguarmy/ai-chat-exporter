@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createElement } from 'react'
 import { buildExportOptions } from '../../../src/core/export-options'
 import { conversationToMarkdown } from '../../../src/core/export-markdown'
+import { formatMessageTimestamp } from '../../../src/core/export-header'
 import { t } from '../../../src/core/i18n'
 import type { Conversation, ExtensionSettings } from '../../../src/core/types'
 
@@ -142,12 +143,12 @@ describe('Preview export-option consistency', () => {
     expect(bubble('Answer').classList.contains('system')).toBe(false)
     expect(bubble('System note').querySelector('.role-label')!.textContent).toBe(t('System', 'ja'))
 
-    // Message times are rendered as ISO-8601 instants, never as an
-    // en-US-formatted local date, whatever the interface language.
+    // Message times are readable local times in the interface language (never
+    // an en-US date); the machine-readable instant stays in `datetime`.
     const stamps = Array.from(document.querySelectorAll('time.timestamp'))
     expect(stamps.length).toBeGreaterThan(0)
     for (const stamp of stamps) {
-      expect(stamp.textContent).toBe(new Date(TIMESTAMP).toISOString())
+      expect(stamp.textContent).toBe(formatMessageTimestamp(TIMESTAMP, 'ja'))
       expect(stamp.getAttribute('datetime')).toBe(new Date(TIMESTAMP).toISOString())
     }
     expect(document.body.textContent).not.toContain(new Date(TIMESTAMP).toLocaleDateString('en-US'))

@@ -1316,6 +1316,11 @@ textarea {
   min-width: 0;
 }
 
+/* Sub-option of the toggle above it (e.g. details-line extras). */
+.options-row.toggle-nested {
+  padding-left: 16px;
+}
+
 /* Fixed width for row controls prevents flex blowout of left-hand labels (e.g.
  * Chinese assistant name label wrapping single characters). 160px accommodates
  * 9-character CJK options like "只保留标题（推荐）" alongside select chevron

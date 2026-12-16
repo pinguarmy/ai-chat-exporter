@@ -98,7 +98,9 @@ describe('Claude uploaded text attachments (issue #25)', () => {
       ])
     )
     const markdown = conversationToMarkdown(conversation!, options)
-    expect(markdown).toContain('**Visible messages:** 4')
+    expect(markdown).toContain(
+      '\nClaude · [Open original chat](https://claude.ai/chat/attachment-conversation)\n'
+    )
     expect(markdown.indexOf('notes.md')).toBeLessThan(markdown.indexOf('First reply'))
     expect(markdown.indexOf('README-213.txt')).toBeGreaterThan(markdown.indexOf('First reply'))
     expect(markdown.indexOf('README-213.txt')).toBeLessThan(markdown.indexOf('Second reply'))

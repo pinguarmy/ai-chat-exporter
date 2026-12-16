@@ -148,14 +148,13 @@ print(f"健康风险等级: {result}")
       expect(md).toContain('# 父亲体检报告分析与病情评估')
     })
 
-    it('should have metadata section', () => {
+    it('should have a compact details line', () => {
       const conv = createRichConversation()
       const md = conversationToMarkdown(conv, defaultOptions)
 
-      expect(md).toContain('## Metadata')
-      expect(md).toContain('**Platform:** Claude')
-      expect(md).toContain('**Visible messages:** 2')
-      expect(md).toContain('**URL:** https://claude.ai/chat/abc123-def456')
+      expect(md).not.toContain('## Metadata')
+      expect(md).toContain('\nClaude · ')
+      expect(md).toContain('[Open original chat](https://claude.ai/chat/abc123-def456)')
     })
 
     it('should format user messages with emoji', () => {

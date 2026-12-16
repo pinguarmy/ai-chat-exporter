@@ -81,9 +81,15 @@ export const popup = {
   Unknown: 'Unbekannt',
   'Quick Export': 'Schnellexport',
   'Advanced Export Options': 'Erweiterte Exportoptionen',
-  'Include Metadata': 'Metadaten einbeziehen',
-  'Add date, title, and platform at the top of exports':
-    'Datum, Titel und Plattform am Anfang des Exports hinzufügen',
+  'Conversation Details': 'Gesprächsdetails',
+  'Show platform, model, date, and a link to the original chat under the title':
+    'Plattform, Modell, Datum und einen Link zum ursprünglichen Chat unter dem Titel anzeigen',
+  'Add the number of messages to the details line':
+    'Anzahl der Nachrichten in der Detailzeile anzeigen',
+  'Technical Details': 'Technische Details',
+  'Add transcript source, verification, and timestamp coverage for archiving':
+    'Quelle, Verifizierung und Zeitstempelabdeckung für die Archivierung hinzufügen',
+  'Open original chat': 'Ursprünglichen Chat öffnen',
   'Include Code Blocks': 'Codeblöcke einbeziehen',
   'Export code blocks in messages': 'Codeblöcke aus Nachrichten exportieren',
   'Include Images': 'Bilder einbeziehen',

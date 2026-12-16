@@ -227,8 +227,13 @@ export interface ExportOptions {
   includeRawPayload?: boolean
   /** Export format (PDF or Markdown) */
   format: ExportFormat
-  /** Whether to include metadata (title, timestamp, etc.) */
+  /** Whether to add the compact details line (platform, model, date, link)
+   *  under the title and per-message times. The title is always rendered. */
   includeMetadata: boolean
+  /** Add the visible message count to the details line. */
+  includeMessageCount?: boolean
+  /** Add the archival field list (source, verification, timestamp coverage). */
+  includeTechnicalDetails?: boolean
   /** Whether to preserve code blocks */
   includeCodeBlocks: boolean
   /** Whether to include images */
@@ -360,8 +365,12 @@ export interface ExtensionSettings {
   safeShare?: boolean
   /** Default export format */
   defaultFormat: ExportFormat
-  /** Whether to include metadata by default */
+  /** Whether to add the details line under the title by default */
   includeMetadata: boolean
+  /** Add the visible message count to the details line. */
+  includeMessageCount: boolean
+  /** Add the archival technical details below the details line. */
+  includeTechnicalDetails: boolean
   /** Whether to include code blocks by default */
   includeCodeBlocks: boolean
   /** Whether to include images by default */
@@ -414,6 +423,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   safeShare: false,
   defaultFormat: 'markdown',
   includeMetadata: true,
+  includeMessageCount: false,
+  includeTechnicalDetails: false,
   includeCodeBlocks: true,
   includeImages: true,
   theme: 'light',

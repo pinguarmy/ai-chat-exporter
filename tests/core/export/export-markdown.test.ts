@@ -42,8 +42,11 @@ describe('Export Markdown', () => {
       const markdown = conversationToMarkdown(conv, defaultOptions)
 
       expect(markdown).toContain('# Test Conversation')
-      expect(markdown).toContain('**Platform:** ChatGPT')
-      expect(markdown).toContain('**Visible messages:** 2')
+      expect(markdown).toContain(
+        '# Test Conversation\n\nChatGPT · [Open original chat](https://chatgpt.com/c/test)\n'
+      )
+      expect(markdown).not.toContain('## Metadata')
+      expect(markdown).not.toContain('2 messages')
     })
 
     it('renders structured references according to the privacy mode', () => {
@@ -82,8 +85,13 @@ describe('Export Markdown', () => {
       expect(titles).toContain('- Private mail thread')
       expect(titles).not.toContain('https://example.com/source')
       expect(titles).not.toContain('mail.google.com')
-      expect(titles).toContain('**Transcript source:** Provider API')
-      expect(titles).toContain('**Source verification:** Verified by provider structure')
+      expect(titles).not.toContain('Transcript source')
+      const technical = conversationToMarkdown(conv, {
+        ...defaultOptions,
+        includeTechnicalDetails: true
+      })
+      expect(technical).toContain('**Transcript source:** Provider API')
+      expect(technical).toContain('**Source verification:** Verified by provider structure')
 
       const staleCompleteness = conversationToMarkdown(
         createConversation({
@@ -100,7 +108,7 @@ describe('Export Markdown', () => {
             capturedAt: 1
           }
         }),
-        defaultOptions
+        { ...defaultOptions, includeTechnicalDetails: true }
       )
       expect(staleCompleteness).toContain('**Source verification:** Not verified')
 
@@ -127,8 +135,9 @@ describe('Export Markdown', () => {
       const options = { ...defaultOptions, includeMetadata: false }
       const markdown = conversationToMarkdown(conv, options)
 
-      expect(markdown).not.toContain('# Test Conversation')
-      expect(markdown).not.toContain('**Platform:**')
+      // The title is content, not metadata: it stays when the details line is off.
+      expect(markdown.startsWith('# Test Conversation\n\n### 👤 User')).toBe(true)
+      expect(markdown).not.toContain('Open original chat')
     })
 
     it('should format user messages correctly', () => {
@@ -225,7 +234,9 @@ describe('Export Markdown', () => {
       const markdown = conversationToMarkdown(conv, defaultOptions)
 
       expect(markdown).toContain('# Test Conversation')
-      expect(markdown).toContain('**Visible messages:** 0')
+      expect(
+        conversationToMarkdown(conv, { ...defaultOptions, includeMessageCount: true })
+      ).toContain('ChatGPT · 0 messages · [Open original chat]')
     })
 
     it('should handle special characters', () => {
@@ -304,7 +315,7 @@ describe('Export Markdown', () => {
       const conv = createConversation({ platform: 'gemini' })
       const markdown = conversationToMarkdown(conv, defaultOptions)
 
-      expect(markdown).toContain('**Platform:** Google Gemini')
+      expect(markdown).toContain('\nGoogle Gemini · [Open original chat]')
       expect(markdown).toContain('Exported from Google Gemini')
     })
 
@@ -325,8 +336,7 @@ describe('Export Markdown', () => {
       const markdown = conversationToMarkdown(conv, { ...defaultOptions, locale: 'zh-CN' })
 
       expect(markdown).toContain('# 未命名对话')
-      expect(markdown).toContain('## 元数据')
-      expect(markdown).toContain('**平台:** ChatGPT')
+      expect(markdown).toContain('ChatGPT · [打开原始对话](https://chatgpt.com/c/test)')
       expect(markdown).toContain('### 👤 用户')
       expect(markdown).toContain('### ⚙️ 系统')
       expect(markdown).toContain('**附件:**')
@@ -548,6 +558,8 @@ describe('Export Markdown', () => {
       })
       expect(md).toBe(
         [
+          '# Test Conversation',
+          '',
           '### 🤖 Assistant',
           '',
           content,
@@ -557,7 +569,7 @@ describe('Export Markdown', () => {
           'Next ordinary message.',
           '',
           '---',
-          '*Exported from ChatGPT on 1970-01-01T00:00:00.000Z*',
+          '*Exported from ChatGPT on January 1, 1970 at 12:00 AM*',
           ''
         ].join('\n')
       )

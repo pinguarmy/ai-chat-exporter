@@ -340,7 +340,7 @@ describe('Additional edge cases', () => {
 
     const md = conversationToMarkdown(conv, defaultOptions)
 
-    expect(md).toContain('**Platform:** Claude')
+    expect(md).toContain('\nClaude · ')
     expect(md).toContain('Exported from Claude')
   })
 
@@ -350,7 +350,7 @@ describe('Additional edge cases', () => {
 
     const md = conversationToMarkdown(conv, defaultOptions)
 
-    expect(md).toContain('**Platform:** DeepSeek')
+    expect(md).toContain('\nDeepSeek · ')
     expect(md).toContain('Exported from DeepSeek')
   })
 
@@ -360,7 +360,7 @@ describe('Additional edge cases', () => {
 
     const md = conversationToMarkdown(conv, defaultOptions)
 
-    expect(md).toContain('**Platform:** Grok')
+    expect(md).toContain('\nGrok · ')
     expect(md).toContain('Exported from Grok')
   })
 })

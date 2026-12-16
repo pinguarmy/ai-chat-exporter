@@ -160,7 +160,7 @@ describe('Export PDF', () => {
 
       expect(html).toContain('<html lang="zh-TW">')
       expect(html).toContain('未命名對話')
-      expect(html).toContain('平台:</strong> ChatGPT')
+      expect(html).toContain('開啟原始對話</a>')
       expect(html).toContain('使用者')
       expect(html).toContain('系統')
       expect(html).toContain('由 ChatGPT 匯出於')
@@ -172,8 +172,10 @@ describe('Export PDF', () => {
         defaultOptions
       )
 
-      expect(html).toContain('javascript:alert(1)')
+      // An unsafe URL is not offered as "Open original chat" at all.
+      expect(html).not.toContain('javascript:alert(1)')
       expect(html).not.toContain('href="javascript:')
+      expect(html).not.toContain('Open original chat')
     })
 
     it('renders rich Markdown structure for the shared preview/PDF path', () => {
@@ -277,10 +279,10 @@ describe('Export PDF', () => {
       const html = conversationToHtml(conv, defaultOptions)
 
       expect(html).toContain('<h1>Test Conversation</h1>')
-      expect(html).toContain('Platform:')
-      expect(html).toContain('ChatGPT')
-      expect(html).toContain('Visible messages:')
-      expect(html).toContain('2')
+      expect(html).toContain('<p class="details-line">ChatGPT')
+      expect(html).toContain('<a href="https://chatgpt.com/c/test">Open original chat</a>')
+      expect(html).not.toContain('Platform:')
+      expect(html).not.toContain('validation_scope')
     })
 
     it('should exclude metadata when disabled', () => {
@@ -288,8 +290,10 @@ describe('Export PDF', () => {
       const options = { ...defaultOptions, includeMetadata: false }
       const html = conversationToHtml(conv, options)
 
-      expect(html).not.toContain('<h1>Test Conversation</h1>')
-      expect(html).not.toContain('**Platform:**')
+      // The title is always rendered; only the details line goes away.
+      expect(html).toContain('<h1>Test Conversation</h1>')
+      expect(html).not.toContain('details-line')
+      expect(html).not.toContain('Open original chat')
     })
 
     it('should format user messages', () => {
@@ -441,7 +445,7 @@ describe('Export PDF', () => {
       const timestampNode = new DOMParser()
         .parseFromString(html, 'text/html')
         .querySelector('time.timestamp')
-      expect(timestampNode?.textContent).toBe(new Date(timestamp).toISOString())
+      expect(timestampNode?.textContent).toBe('2026-07-30 · 21:17')
       expect(timestampNode?.getAttribute('datetime')).toBe(new Date(timestamp).toISOString())
     })
 

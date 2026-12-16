@@ -289,6 +289,11 @@ describe('collapseProgressUpdates and markdown streaming grouping', () => {
   })
 
   describe('conversationToMarkdown integration tests', () => {
+    const archivalOptions: ExportOptions = {
+      ...defaultOptions,
+      includeMessageCount: true,
+      includeTechnicalDetails: true
+    }
     it('defaults mergeProgressUpdates to true, collapsing streaming drafts and emitting header counter', () => {
       const conv = createConversation(
         confirmedDrafts([
@@ -303,11 +308,11 @@ describe('collapseProgressUpdates and markdown streaming grouping', () => {
         ])
       )
 
-      const md = conversationToMarkdown(conv, defaultOptions)
+      const md = conversationToMarkdown(conv, archivalOptions)
 
-      // Visible messages count remains the provider count (4)
-      expect(md).toContain('**Visible messages:** 4')
-      // Metadata includes merged counter
+      // The message count remains the provider count (4)
+      expect(md).toContain('· 4 messages ·')
+      // Technical details include the merged counter
       expect(md).toContain('**Progress drafts merged:** 2')
       // Body only contains the final answer, not the intermediate chunks
       expect(md).toContain('Quantum computing is a multidisciplinary field.')
@@ -329,11 +334,11 @@ describe('collapseProgressUpdates and markdown streaming grouping', () => {
       )
 
       const md = conversationToMarkdown(conv, {
-        ...defaultOptions,
+        ...archivalOptions,
         mergeProgressUpdates: false
       })
 
-      expect(md).toContain('**Visible messages:** 4')
+      expect(md).toContain('· 4 messages ·')
       expect(md).not.toContain('Progress drafts merged')
       // When false, all 3 assistant turns are formatted
       expect(md.split('### 🤖 Assistant').length - 1).toBe(3)
@@ -347,8 +352,8 @@ describe('collapseProgressUpdates and markdown streaming grouping', () => {
         ])
       )
 
-      const md = conversationToMarkdown(conv, defaultOptions)
-      expect(md).toContain('**Visible messages:** 2')
+      const md = conversationToMarkdown(conv, archivalOptions)
+      expect(md).toContain('· 2 messages ·')
       expect(md).not.toContain('Progress drafts merged')
     })
 
