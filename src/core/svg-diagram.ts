@@ -135,12 +135,18 @@ function fenceBareSvgInText(text: string): string {
   const starts = /^([ \t]*)((?:<\?xml[^>\n]*\?>\s*)?(?:<!DOCTYPE[^>\n]*>\s*)?)<svg(?=[\s/>])/gim
   let output = ''
   let cursor = 0
+  // Each unclosed `<svg` scans to the end of the text; bound that work so a
+  // message full of stray tags stays linear-ish.
+  let unclosed = 0
   let match: RegExpExecArray | null
   while ((match = starts.exec(masked)) !== null) {
     if (match.index < cursor) continue
     const svgStart = match.index + match[0].length - 4
     const end = findSvgElementEnd(masked, svgStart)
-    if (end < 0) continue
+    if (end < 0) {
+      if (++unclosed >= 16) break
+      continue
+    }
     const lineEnd = masked.indexOf('\n', end)
     const stop = lineEnd < 0 ? masked.length : lineEnd
     // Only block-level markup: nothing but whitespace may follow `</svg>`.

@@ -69,6 +69,13 @@ describe('svg diagram detection', () => {
     expect(fenceBareSvgBlocks(multiline)).toBe(multiline)
   })
 
+  it('bounds the work spent on many unclosed svg tags', () => {
+    const text = '<svg>\n'.repeat(20000)
+    const started = Date.now()
+    expect(fenceBareSvgBlocks(text)).toBe(text)
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
   it('is idempotent and keeps unrelated text byte for byte', () => {
     const content = `A  \n\n${BOX}\n\n~~~js\nconst a = '<svg>'\n~~~\n\tB`
     const once = fenceBareSvgBlocks(content)
