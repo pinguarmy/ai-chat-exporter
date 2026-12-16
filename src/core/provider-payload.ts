@@ -70,6 +70,8 @@ export interface ChatGptPayloadMessage {
     content_references?: unknown
     citations?: unknown
     aggregate_result?: { messages?: ChatGptAggregateResultMessage[] }
+    /** Intelligent UI data; `fallbackMarkdown` is read defensively. Reverse-engineered. */
+    model_dil_v2?: unknown
   }
   content?: {
     content_type?: string

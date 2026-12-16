@@ -194,3 +194,60 @@ export function splitStaticChatGptUi(content: string): StaticUiSegment[] {
   if (pending.length) result.push({ type: 'text', content: pending.join('\n') })
   return result
 }
+
+// HTML elements that ordinary Markdown answers use inline or as simple blocks.
+// A line starting with one of these is prose, not provider component markup.
+const MARKDOWN_HTML_TAGS = new Set([
+  'a',
+  'b',
+  'br',
+  'code',
+  'del',
+  'details',
+  'em',
+  'hr',
+  'i',
+  'img',
+  'ins',
+  'kbd',
+  'mark',
+  'p',
+  's',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'summary',
+  'sup',
+  'u'
+])
+
+/**
+ * True when `content` contains provider component markup that
+ * `splitStaticChatGptUi` cannot render: a `<grid>`/`<box>` root it rejects, or
+ * any other line (outside fenced code) that starts with a tag which is not a
+ * common Markdown HTML element, such as `<carousel …>` or `<Chart …/>`.
+ * Fully renderable layout markup and ordinary Markdown return false.
+ */
+export function hasUnrenderableChatGptUi(content: string): boolean {
+  const segments =
+    content.length > 256_000 ? [{ type: 'text' as const, content }] : splitStaticChatGptUi(content)
+  let fence = ''
+  for (const segment of segments) {
+    if (segment.type === 'source') return true
+    if (segment.type !== 'text') continue
+    for (const line of segment.content.split('\n')) {
+      const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
+      if (marker) {
+        if (!fence) fence = marker[1]
+        else if (marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim())
+          fence = ''
+        continue
+      }
+      if (fence) continue
+      const tag = line.match(/^ {0,3}<\/?([A-Za-z][\w.-]*)(?=[\s/>]|$)/)
+      if (tag && !MARKDOWN_HTML_TAGS.has(tag[1].toLowerCase())) return true
+    }
+  }
+  return false
+}
