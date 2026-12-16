@@ -96,13 +96,23 @@ export function removeInlineMarkdownImages(content: string): string {
     .trim()
 }
 
-/** Drop fenced code blocks while keeping inline `code` spans. */
-export function removeInlineMarkdownCodeBlocks(content: string): string {
+/**
+ * Drop fenced code blocks while keeping inline `code` spans. Fences for which
+ * `keep(info, code)` is true stay verbatim (diagrams follow the image toggle,
+ * not the code toggle).
+ */
+export function removeInlineMarkdownCodeBlocks(
+  content: string,
+  keep?: (info: string, code: string) => boolean
+): string {
   const kept: string[] = []
   let opening = ''
+  let info = ''
+  let block: string[] = []
   for (const line of content.split('\n')) {
     const fence = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?$/.exec(line)
     if (opening) {
+      block.push(line)
       if (
         fence &&
         fence[1][0] === opening[0] &&
@@ -110,9 +120,13 @@ export function removeInlineMarkdownCodeBlocks(content: string): string {
         /^[ \t]*$/.test(fence[2])
       ) {
         opening = ''
+        if (keep?.(info, block.slice(1, -1).join('\n'))) kept.push(...block)
+        block = []
       }
     } else if (fence && (fence[1][0] === '~' || !fence[2].includes('`'))) {
       opening = fence[1]
+      info = fence[2].trim()
+      block = [line]
     } else {
       kept.push(line)
     }
