@@ -366,6 +366,9 @@ try {
     // Markdown syntax (code-fence info strings, backticks, math delimiters) is not content.
     const source = (entry.title + entry.user + entry.assistant)
       .replace(/^```.*$/gm, '')
+      // TeX control words (\frac, \pi) are typeset, not text; their letters
+      // used to pass only because the old metadata header happened to contain them.
+      .replace(/\\[a-zA-Z]+/g, '')
       .replace(/[`$]/g, '')
       .normalize('NFC')
     const lostCharacters = [

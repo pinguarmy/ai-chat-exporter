@@ -163,7 +163,7 @@ function generateHeaderSection(conversation: Conversation, options: ExportOption
     details.messageCount && escapeHtml(details.messageCount),
     safeUrl && `<a href="${escapeHtml(safeUrl)}">${escapeHtml(t('Open original chat', locale))}</a>`
   ].filter(Boolean)
-  const detailsLine = `<p class="details-line">${parts.join(' <span class="meta-separator" aria-hidden="true">·</span> ')}</p>`
+  const detailsLine = `<p class="details-line">${parts.join(' · ')}</p>`
   const technical = options.includeTechnicalDetails
     ? `<div class="technical-details"><p><strong>${escapeHtml(t('Technical Details', locale))}</strong></p>${technicalDetails(
         conversation,
