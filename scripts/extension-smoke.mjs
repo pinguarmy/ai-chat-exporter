@@ -24,6 +24,10 @@ const PROVIDER_HOST_RE =
 // A bare SVG diagram, as ChatGPT emits it, must render as a picture.
 const DIAGRAM = '<svg viewBox="0 0 160 80">\n  <rect width="160" height="80" fill="#f00"/>\n</svg>'
 
+// A Mermaid fence renders with the bundled, lazily loaded library under the
+// extension's CSP; Markdown keeps the fence as it is.
+const MERMAID = 'flowchart LR\n  A[Smoke start] --> B[Smoke end]'
+
 const conversation = {
   id: 'smoke',
   title: 'Synthetic smoke chat',
@@ -36,7 +40,7 @@ const conversation = {
     {
       id: 'a',
       role: 'assistant',
-      content: `Synthetic answer\n\n\`\`\`js\nconst smoke = 1\n\`\`\`\n\n${DIAGRAM}`
+      content: `Synthetic answer\n\n\`\`\`js\nconst smoke = 1\n\`\`\`\n\n${DIAGRAM}\n\n\`\`\`mermaid\n${MERMAID}\n\`\`\``
     }
   ]
 }
@@ -129,6 +133,23 @@ async function main() {
     if (await preview.getByText('<svg viewBox', { exact: false }).count())
       fail('Preview shows raw SVG markup')
     console.log('Preview diagram rendered')
+    await preview.locator('figure.image.diagram img').nth(1).waitFor({ timeout: 20_000 })
+    const mermaidLabels = await preview
+      .locator('figure.image.diagram img')
+      .nth(1)
+      .evaluate(image => {
+        const bytes = Uint8Array.from(atob(image.src.split(',')[1]), c => c.charCodeAt(0))
+        const svg = new DOMParser().parseFromString(
+          new TextDecoder().decode(bytes),
+          'image/svg+xml'
+        )
+        return Array.from(svg.querySelectorAll('text'), text => text.textContent.trim())
+      })
+    if (!mermaidLabels.includes('Smoke start') || !mermaidLabels.includes('Smoke end'))
+      fail(`Preview Mermaid diagram lost its labels: ${JSON.stringify(mermaidLabels)}`)
+    if (await preview.locator('pre[data-language="mermaid"]').count())
+      fail('Preview still shows the Mermaid source after rendering')
+    console.log('Preview Mermaid diagram rendered')
     const markdown = await download(preview, 'Download Markdown')
     const text = markdown.bytes.toString('utf8')
     if (
@@ -138,6 +159,8 @@ async function main() {
       fail(`Markdown download is wrong: ${markdown.name}`)
     if (!text.includes('```js\nconst smoke = 1\n```')) fail('Markdown lost the code block')
     if (!text.includes(`\`\`\`svg\n${DIAGRAM}\n\`\`\``)) fail('Markdown did not fence the bare SVG')
+    if (!text.includes(`\`\`\`mermaid\n${MERMAID}\n\`\`\``))
+      fail('Markdown changed the Mermaid fence')
     console.log('Markdown download ok')
 
     const pdf = await download(preview, 'Download PDF')
