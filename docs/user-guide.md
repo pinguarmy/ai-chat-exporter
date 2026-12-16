@@ -119,6 +119,29 @@ drawing count as diagrams too, as do SVG artifacts (shown above their source).
   SVG, so their archives keep the code blocks without diagram files. Archived artifacts use
   their real file type (`.svg`, `.html`, `.md`, `.py`, …) instead of `.txt`.
 
+### Mermaid diagrams
+
+Assistants deliver Mermaid diagrams as text. ```` ```mermaid ```` blocks and
+Claude Mermaid artifacts are drawn as pictures in PDF and preview, like SVG
+diagrams. Flowcharts, sequence, class, state, ER,
+Gantt, pie and the other Mermaid diagram types render with their labels.
+
+- They follow **Include images**; with images off they stay code blocks. An
+  artifact shows the picture above its source.
+- Rendering happens locally with the Mermaid library shipped in the extension.
+  It is loaded only when the conversation being previewed or exported to PDF
+  contains a Mermaid block. Diagrams use a fixed neutral theme and Mermaid's
+  strict security level, and the result is sanitized like any SVG diagram.
+- A diagram with invalid syntax, an unsupported type, more than 20 000
+  characters of source, or that takes longer than 8 seconds stays a readable
+  code block; the export is never dropped. At most 24 diagrams per conversation
+  are drawn; later ones stay code. In the preview, diagrams appear a moment
+  after the text.
+- Diagrams that ask for the ELK layout (`flowchart-elk`, `layout: elk`) are laid
+  out with Mermaid's default layout, which keeps the extension package small.
+- Markdown and ZIP archives keep ```` ```mermaid ```` blocks unchanged: Obsidian,
+  GitHub and VS Code draw them themselves.
+
 ## Custom filenames
 
 Configure filename patterns in Settings:

@@ -37,6 +37,10 @@ extension-operated servers. Disable "Include images" to prevent the extension
 from rendering these remote images. Markdown files can retain remote image URLs;
 opening them in another application may cause that application to fetch the images.
 
+Diagrams are drawn locally. SVG diagrams are sanitized and shown as images, and
+Mermaid diagrams are rendered by the Mermaid library bundled with the extension
+(MIT licensed, no remote code); their source never leaves your browser.
+
 ## Data Transmission
 
 The extension accesses the following AI platforms using your existing signed-in session for exports and schedules you enable. Remote image rendering is described above:
