@@ -5,10 +5,38 @@ import {
   normalizeReferenceTitle,
   sanitizeReferenceUrl
 } from '../core/message-references'
+import { renderClientWidget, rewriteWritingDirectives, widgetAltText } from './chatgpt-widgets'
 
 type RecordValue = Record<string, unknown>
 const record = (value: unknown): value is RecordValue =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value))
+
+// Reference types that only decorate the provider UI. When one resolves to no
+// source, its marker is replaced by its alt text (or nothing), not reported.
+const DISPLAY_ONLY_TYPES = new Set([
+  'image_group',
+  'image_v2',
+  'sources_footnote',
+  'nav_list',
+  'alt_text'
+])
+const IMAGE_GROUP_MAX = 10
+// Private-use delimiters ChatGPT wraps around UI markers.
+const STRAY_MARKER_CHARACTERS = /[\uE200-\uE2FF]/g
+
+/** Source pages of a web image carousel as link references; image files are never fetched. */
+function imageGroupReferences(images: unknown): MessageReference[] {
+  if (!Array.isArray(images)) return []
+  return images
+    .filter(record)
+    .slice(0, IMAGE_GROUP_MAX)
+    .flatMap(image => {
+      const url = sanitizeReferenceUrl(image.url)
+      if (!url || !url.startsWith('https:')) return []
+      const title = normalizeReferenceTitle(image.title, '') || new URL(url).hostname
+      return [{ type: 'web' as const, title, url, private: isPrivateReferenceUrl(url) }]
+    })
+}
 
 /** Normalize nested provider sources before touching the private-use delimiters. */
 export function normalizeChatGptReferences(
@@ -18,12 +46,18 @@ export function normalizeChatGptReferences(
   const references: MessageReference[] = []
   const byId = new Map<string, MessageReference[]>()
   const byMarker = new Map<string, MessageReference[]>()
+  const widgets = new Map<string, RecordValue>()
+  const displayOnly = new Map<string, RecordValue>()
   const walk = (value: unknown, parent: RecordValue = {}, depth = 0): MessageReference[] => {
     if (depth > 12) return []
     if (Array.isArray(value)) return value.flatMap(child => walk(child, parent, depth + 1))
     if (!record(value)) return []
     const raw = { ...parent, ...value }
     const typeName = String(raw.type || '').toLowerCase()
+    if (typeName === 'client_defined_widget') {
+      if (typeof value.matched_text === 'string') widgets.set(value.matched_text, value)
+      return []
+    }
     if (
       raw.invalid === true ||
       /hidden|memory/.test(typeName) ||
@@ -39,7 +73,10 @@ export function normalizeChatGptReferences(
     )
     const url = sanitizeReferenceUrl(raw.cloud_doc_url ?? raw.url)
     const title = normalizeReferenceTitle(raw.title ?? raw.name ?? raw.display_label, '')
-    const found = [...children]
+    const found = [
+      ...children,
+      ...(/image/.test(typeName) ? imageGroupReferences(value.images) : [])
+    ]
     if (title || url) {
       const type = /file/.test(typeName)
         ? 'file'
@@ -66,15 +103,29 @@ export function normalizeChatGptReferences(
       if (ref.turn_index !== undefined && ref.ref_index !== undefined)
         byId.set(`turn${ref.turn_index}${ref.ref_type || 'search'}${ref.ref_index}`, found)
     }
-    if (typeof raw.matched_text === 'string') byMarker.set(raw.matched_text, found)
+    if (typeof raw.matched_text === 'string') {
+      byMarker.set(raw.matched_text, found)
+      if (DISPLAY_ONLY_TYPES.has(typeName) || typeof raw.alt === 'string')
+        displayOnly.set(raw.matched_text, raw)
+    }
     return found
   }
   references.push(...dedupeMessageReferences(walk(values)))
   const citationSpans: NonNullable<ChatMessage['citationSpans']> = []
   const referenceDiagnostics: NonNullable<ChatMessage['referenceDiagnostics']> = []
   let content = ''
+  // Widgets render as their own Markdown blocks between blank lines.
+  const appendBlock = (block: string) => {
+    // Trailing blanks never belong to a citation label, so spans stay valid.
+    content = content.replace(/[ \t]+$/, '')
+    content +=
+      content === '' || content.endsWith('\n\n') ? '' : content.endsWith('\n') ? '\n' : '\n\n'
+    content += `${block}\n\n`
+  }
   // Do not rewrite code examples. Preserve fenced and inline code verbatim.
-  const chunks = text.trim().split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g)
+  const chunks = rewriteWritingDirectives(text)
+    .trim()
+    .split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g)
   for (const chunk of chunks) {
     if (/^`|^~~~/.test(chunk)) {
       content += chunk
@@ -84,9 +135,18 @@ export function normalizeChatGptReferences(
     let cursor = 0
     const markers = /\uE200([\s\S]*?)\uE201/g
     for (const match of cleanChunk.matchAll(markers)) {
-      content += cleanChunk.slice(cursor, match.index)
+      content += cleanChunk.slice(cursor, match.index).replace(STRAY_MARKER_CHARACTERS, '')
       cursor = match.index! + match[0].length
       const body = match[1]
+      const widget = widgets.get(match[0])
+      if (widget) {
+        const rendered = renderClientWidget(widget)
+        if (rendered.block && rendered.text) {
+          appendBlock(rendered.text)
+          cursor += cleanChunk.slice(cursor).match(/^[ \t]*/)![0].length
+        } else content += rendered.text
+        continue
+      }
       if (/^(memcite|filecite)/.test(body) && !byMarker.has(match[0])) continue
       if (body.startsWith('entity')) {
         try {
@@ -115,12 +175,22 @@ export function normalizeChatGptReferences(
         const start = content.length
         content += label
         citationSpans.push({ start, end: content.length, referenceIndexes: indices })
+      } else if (displayOnly.has(match[0])) {
+        content += widgetAltText(displayOnly.get(match[0])!)
       } else {
         referenceDiagnostics.push({ code: 'unresolved_provider_reference', marker: match[0] })
         content += '[Unresolved reference]'
       }
     }
-    content += cleanChunk.slice(cursor)
+    content += cleanChunk.slice(cursor).replace(STRAY_MARKER_CHARACTERS, '')
+  }
+  // Removed or block-level markers can leave edge whitespace; callers trim the
+  // content, so trim here and keep citation offsets pointing at the same text.
+  const lead = content.length - content.trimStart().length
+  content = content.trim()
+  for (const span of citationSpans) {
+    span.start -= lead
+    span.end -= lead
   }
   return {
     content,

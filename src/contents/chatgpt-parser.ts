@@ -1,4 +1,5 @@
 import { normalizeChatGptReferences } from '../providers/chatgpt-references'
+import { selectChatGptMessageText } from '../providers/chatgpt-rich-content'
 import { extractChatGptEvents } from '../core/execution-trace'
 /**
  * ChatGPT DOM Parser Content Script
@@ -586,7 +587,7 @@ export class ChatGPTParser implements ProviderParser {
               )
               const { content, references, citationSpans, referenceDiagnostics } =
                 this.extractChatGptContentReferences(
-                  rawContent,
+                  selectChatGptMessageText(rawContent, msg.metadata, role),
                   msg.metadata?.content_references ?? msg.metadata?.citations
                 )
               const partAttachments =
@@ -659,7 +660,7 @@ export class ChatGPTParser implements ProviderParser {
             )
             const { content, references, citationSpans, referenceDiagnostics } =
               this.extractChatGptContentReferences(
-                rawContent,
+                selectChatGptMessageText(rawContent, msg.metadata, role),
                 msg.metadata?.content_references ?? msg.metadata?.citations
               )
             const partAttachments =
