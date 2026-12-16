@@ -5,6 +5,8 @@ import { conversationToMarkdown } from './export-markdown'
 import { transcriptMetadata } from './transcript-metadata'
 import { sanitizeFilename } from './filename'
 import { redactShareText } from './share-redaction'
+import { sanitizeSvg } from './svg-diagram'
+import { artifactFileExtension } from './artifact-files'
 export { redactShareText } from './share-redaction'
 
 export type ExportDiagnosticCode =
@@ -73,17 +75,32 @@ export async function buildArchive(
     redactions += processed.replacements
     files[name] = strToU8(processed.text)
   }
+  // Diagrams are written only after sanitization. In the background service
+  // worker there is no DOM, sanitizeSvg returns null, and the Markdown keeps
+  // the ```svg fences without a file or link.
+  let diagramCount = 0
+  const writeDiagramAsset = (source: string): string | null => {
+    const svg = sanitizeSvg(source)
+    if (!svg) return null
+    const path = `assets/diagram-${++diagramCount}.svg`
+    put(path, svg)
+    return path
+  }
   put(
     'conversation.md',
-    conversationToMarkdown(conversation, {
-      ...options,
-      archiveBundle: true,
-      exportedAt,
-      referenceExportMode:
-        options.safeShare && options.referenceExportMode !== 'off'
-          ? 'titles'
-          : options.referenceExportMode
-    })
+    conversationToMarkdown(
+      conversation,
+      {
+        ...options,
+        archiveBundle: true,
+        exportedAt,
+        referenceExportMode:
+          options.safeShare && options.referenceExportMode !== 'off'
+            ? 'titles'
+            : options.referenceExportMode
+      },
+      writeDiagramAsset
+    )
   )
   // Tool payloads can contain private arguments/results. Opt in separately from bundling.
   const events = options.includeToolTrace ? conversation.events || [] : []
@@ -139,7 +156,15 @@ export async function buildArchive(
         ? redactShareText(artifact.title || 'artifact')
         : { text: artifact.title || 'artifact', replacements: 0 }
       redactions += title.replacements
-      put(`assets/${i + 1}-${sanitizeFilename(title.text) || 'artifact'}.txt`, artifact.content)
+      let extension = artifactFileExtension(artifact)
+      let content = artifact.content
+      if (extension === 'svg') {
+        // Never write unsanitized SVG as an .svg file; keep the source as text.
+        const svg = sanitizeSvg(artifact.content)
+        if (svg) content = svg
+        else extension = 'txt'
+      }
+      put(`assets/${i + 1}-${sanitizeFilename(title.text) || 'artifact'}.${extension}`, content)
     }
   let rawProviderPayloadStatus: 'included' | 'not-collected' | 'excluded-from-share-copy' =
     'not-collected'

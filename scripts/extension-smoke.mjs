@@ -21,6 +21,9 @@ const extDir = path.join(repoRoot, 'build', 'chrome-mv3')
 const PROVIDER_HOST_RE =
   /chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|deepseek\.com|grok\.com/i
 
+// A bare SVG diagram, as ChatGPT emits it, must render as a picture.
+const DIAGRAM = '<svg viewBox="0 0 160 80">\n  <rect width="160" height="80" fill="#f00"/>\n</svg>'
+
 const conversation = {
   id: 'smoke',
   title: 'Synthetic smoke chat',
@@ -30,7 +33,11 @@ const conversation = {
   sourceCompleteness: 'verified',
   messages: [
     { id: 'u', role: 'user', content: 'Synthetic question with 中文 and émoji 🙂' },
-    { id: 'a', role: 'assistant', content: 'Synthetic answer\n\n```js\nconst smoke = 1\n```' }
+    {
+      id: 'a',
+      role: 'assistant',
+      content: `Synthetic answer\n\n\`\`\`js\nconst smoke = 1\n\`\`\`\n\n${DIAGRAM}`
+    }
   ]
 }
 
@@ -111,6 +118,17 @@ async function main() {
     await setSettings({ archiveBundle: false })
     const preview = await open('tabs/preview.html?id=smoke')
     await preview.getByText('Synthetic answer').first().waitFor({ timeout: 15_000 })
+    const diagram = preview.locator('figure.image.diagram img').first()
+    await diagram.waitFor({ timeout: 15_000 })
+    const diagramSize = await diagram.evaluate(async image => {
+      await image.decode().catch(() => undefined)
+      return { src: image.src.slice(0, 26), width: image.naturalWidth, height: image.naturalHeight }
+    })
+    if (diagramSize.src !== 'data:image/svg+xml;base64,' || diagramSize.width !== 160)
+      fail(`Preview diagram did not render: ${JSON.stringify(diagramSize)}`)
+    if (await preview.getByText('<svg viewBox', { exact: false }).count())
+      fail('Preview shows raw SVG markup')
+    console.log('Preview diagram rendered')
     const markdown = await download(preview, 'Download Markdown')
     const text = markdown.bytes.toString('utf8')
     if (
@@ -119,6 +137,7 @@ async function main() {
     )
       fail(`Markdown download is wrong: ${markdown.name}`)
     if (!text.includes('```js\nconst smoke = 1\n```')) fail('Markdown lost the code block')
+    if (!text.includes(`\`\`\`svg\n${DIAGRAM}\n\`\`\``)) fail('Markdown did not fence the bare SVG')
     console.log('Markdown download ok')
 
     const pdf = await download(preview, 'Download PDF')
@@ -133,6 +152,12 @@ async function main() {
     const entries = unzipSync(new Uint8Array(zip.bytes))
     const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? fail('ZIP has no manifest')))
     if (!entries['conversation.md'] || !manifest) fail('ZIP is missing conversation.md')
+    // The preview page has a DOM, so the sanitized diagram is bundled and hashed.
+    if (!entries['assets/diagram-1.svg']) fail('ZIP is missing assets/diagram-1.svg')
+    if (!manifest.files.some(file => file.path === 'assets/diagram-1.svg'))
+      fail('ZIP manifest does not hash assets/diagram-1.svg')
+    if (!strFromU8(entries['conversation.md']).includes('![Diagram](assets/diagram-1.svg)'))
+      fail('conversation.md does not link the diagram file')
     console.log('ZIP download ok')
 
     if (errors.length) fail(`Errors during smoke:\n  ${errors.join('\n  ')}`)

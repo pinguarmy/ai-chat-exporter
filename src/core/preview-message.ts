@@ -25,6 +25,7 @@ import {
   renderableMessageReferences
 } from './message-references'
 import { formatHtmlContent } from './export-html'
+import { diagramFenceMatcher, fenceBareSvgBlocks, type RenderedDiagrams } from './svg-diagram'
 import { t, type Locale } from './i18n'
 
 export { removeInlineMarkdownCodeBlocks } from './inline-media'
@@ -110,6 +111,8 @@ export interface PreviewMessageOptions {
   includeMetadata?: boolean
   referenceExportMode?: ExtensionSettings['referenceExportMode']
   locale?: Locale
+  /** Pre-rendered diagram SVG keyed by `diagramFenceKey` (see svg-diagram.ts). */
+  renderedDiagrams?: RenderedDiagrams
 }
 
 export interface PreparedPreviewMessage {
@@ -146,23 +149,27 @@ export function preparePreviewMessage(
     filteredAttachments
   )
 
-  // 3. Handle includeImages on content
-  let content = includeImages
-    ? inlineImages.content
-    : removeInlineMarkdownImages(inlineImages.content)
+  // 3. Handle includeImages on content. Bare SVG is fenced first so diagrams
+  // follow the image toggle below rather than the code-block toggle.
+  const diagramContent = fenceBareSvgBlocks(inlineImages.content)
+  let content = includeImages ? diagramContent : removeInlineMarkdownImages(diagramContent)
 
   // 4. Track whether original message content had embedded code fences
   const hasEmbeddedCodeBlocks = /```[\s\S]*?```/.test(content)
 
   // 5. Handle includeCodeBlocks on content
   if (!includeCodeBlocks) {
-    content = removeInlineMarkdownCodeBlocks(content)
+    content = removeInlineMarkdownCodeBlocks(
+      content,
+      includeImages ? diagramFenceMatcher(options.renderedDiagrams) : undefined
+    )
   }
 
   // 6. Format HTML content using existing safe formatter
   const contentHtml = formatHtmlContent(
     content,
-    options.platform === 'chatgpt' && msg.role === 'assistant'
+    options.platform === 'chatgpt' && msg.role === 'assistant',
+    { includeDiagrams: includeImages, renderedDiagrams: options.renderedDiagrams }
   )
 
   // 7. Message timestamp

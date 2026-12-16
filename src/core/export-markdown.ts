@@ -33,6 +33,12 @@ import {
   removeInlineMarkdownImages
 } from './inline-media'
 import { t } from './i18n'
+import {
+  diagramFenceMatcher,
+  fenceBareSvgBlocks,
+  linkDiagramAssets,
+  type DiagramAssetWriter
+} from './svg-diagram'
 import { partialExportNotice } from './export-scope'
 import { prepareShareCopy } from './share-copy'
 import { redactShareText } from './share-redaction'
@@ -50,9 +56,15 @@ const platformLabels: Record<string, string> = {
  * Convert a conversation to Markdown format
  * @param conversation - The conversation to convert
  * @param options - Export options
+ * @param writeDiagramAsset - Archive mode: stores a sanitized diagram file and
+ *   returns its relative path; a link to it is placed before the SVG fence.
  * @returns Markdown string
  */
-export function conversationToMarkdown(conversation: Conversation, options: ExportOptions): string {
+export function conversationToMarkdown(
+  conversation: Conversation,
+  options: ExportOptions,
+  writeDiagramAsset?: DiagramAssetWriter
+): string {
   if (options.safeShare) {
     if (!options.archiveBundle)
       conversation = prepareShareCopy(conversation, options.referenceExportMode)
@@ -83,7 +95,7 @@ export function conversationToMarkdown(conversation: Conversation, options: Expo
 
   // Process each message
   messages.forEach(message => {
-    lines.push(...formatMessage(message, conversation, options))
+    lines.push(...formatMessage(message, conversation, options, writeDiagramAsset))
     lines.push('')
   })
 
@@ -221,7 +233,8 @@ function generateHeader(
 function formatMessage(
   message: ChatMessage,
   conversation: Conversation,
-  options: ExportOptions
+  options: ExportOptions,
+  writeDiagramAsset?: DiagramAssetWriter
 ): string[] {
   const lines: string[] = []
 
@@ -259,17 +272,25 @@ function formatMessage(
 
   // Add main content. Provider image handles are converted before generic
   // artifact stripping, so the Markdown transcript keeps images in turn order.
-  const exportContent = stripProviderArtifacts(
+  // Bare SVG markup is wrapped in a ```svg fence; diagram fences are images,
+  // so they survive includeCodeBlocks=false while includeImages is on.
+  const diagramContent = fenceBareSvgBlocks(inlineImages.content)
+  const strippedContent = stripProviderArtifacts(
     options.includeCodeBlocks === false
       ? removeInlineMarkdownCodeBlocks(
           options.includeImages === false
-            ? removeInlineMarkdownImages(inlineImages.content)
-            : inlineImages.content
+            ? removeInlineMarkdownImages(diagramContent)
+            : diagramContent,
+          options.includeImages === false ? undefined : diagramFenceMatcher()
         )
       : options.includeImages === false
-        ? removeInlineMarkdownImages(inlineImages.content)
-        : inlineImages.content
+        ? removeInlineMarkdownImages(diagramContent)
+        : diagramContent
   )
+  const exportContent =
+    writeDiagramAsset && options.includeImages !== false
+      ? linkDiagramAssets(strippedContent, writeDiagramAsset)
+      : strippedContent
   if (exportContent) {
     // The transcript is already Markdown. Re-segmenting it changes fence
     // lengths, inline backtick spans and whitespace (issue #30).
