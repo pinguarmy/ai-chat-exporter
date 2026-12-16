@@ -5,6 +5,10 @@
  */
 
 import { exportConversationFile } from '../../../platform/export-download'
+import {
+  exportNeedsGeminiImageAccess,
+  requestGeminiImageAccess
+} from '../../../platform/gemini-image-access'
 import { buildExportOptions } from '../../../core/export-options'
 import { isExportCancelledError } from '../../../core/export-cancel'
 import { asUnverifiedCopy } from '../../../core/export-scope'
@@ -82,7 +86,18 @@ export function useCurrentExport({ T, conversation, format, settings, run, statu
       setError(T('No conversation to export'))
       return
     }
-    void runExport(async () => conversation)
+    // Asked here, inside the click, because browsers grant optional host
+    // access only from a user gesture. Declining exports placeholders.
+    const imageAccess = exportNeedsGeminiImageAccess(
+      conversation,
+      buildExportOptions(format, settings ?? undefined)
+    )
+      ? requestGeminiImageAccess()
+      : undefined
+    void runExport(async () => {
+      await imageAccess
+      return conversation
+    })
   }
 
   /** The provider read failed outright: save what the page shows, labelled unverified. */

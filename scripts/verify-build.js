@@ -21,6 +21,17 @@ function assert(condition, message) {
 assert(manifest.version === pkg.version, 'manifest version does not match package.json')
 assert(!manifest.permissions?.includes('tabs'), 'the broad tabs permission must not return')
 
+// Gemini's image hosts are optional (requested at export time). Adding a
+// required host would disable the extension for existing users until they
+// approve it, so required hosts must stay exactly the package.json list.
+assert(
+  JSON.stringify(manifest.host_permissions) === JSON.stringify(pkg.manifest.host_permissions),
+  'required host_permissions differ from package.json'
+)
+for (const origin of ['https://lh3.googleusercontent.com/*', 'https://lh3.google.com/*']) {
+  assert(manifest.optional_host_permissions?.includes(origin), `missing optional host ${origin}`)
+}
+
 for (const size of [16, 32, 48, 64, 128]) {
   const icon = manifest.icons?.[String(size)]
   assert(icon && fs.existsSync(path.join(buildDir, icon)), `missing ${size}px icon`)

@@ -24,6 +24,7 @@ import {
 import { delay } from '../core/scheduled-export'
 import { isExportCancelledError, throwIfExportCancelled } from '../core/export-cancel'
 import { prepareExportAssets } from './asset-resolution'
+import { resolveGeminiAssetHere } from './gemini-image-access'
 import {
   MANUAL_JOB_KEY,
   MANUAL_RESUME_ALARM,
@@ -396,7 +397,9 @@ async function run(
         rendered =>
           prepareExportAssets(rendered, options, {
             signal: abort.signal,
-            preferTabId: job.activeTabId
+            preferTabId: job.activeTabId,
+            // This job runs in the background worker itself.
+            resolveGeminiAsset: resolveGeminiAssetHere
           })
       )
       const downloadId = await downloadBackgroundPayload(

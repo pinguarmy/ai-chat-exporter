@@ -1,5 +1,6 @@
 /**
- * Export-time image download through an open provider tab (ChatGPT, Grok).
+ * Export-time image download through an open provider tab (ChatGPT, Grok)
+ * or the extension background (Gemini, see platform/gemini-image-access.ts).
  *
  * The provider page's content script holds the user's session (cookies and
  * the parser's in-memory token), so the exporter (popup, preview tab or
@@ -18,6 +19,7 @@ import {
   type AssetFetchOutcome
 } from '../core/asset-resolution'
 import { isExportCancelledError } from '../core/export-cancel'
+import { sendBackgroundMessage } from './background-messages'
 
 /** Providers whose images are downloaded by their own page (content script). */
 type TabAssetProvider = Exclude<AttachmentAssetRef['provider'], 'gemini'>
@@ -103,6 +105,31 @@ export function createProviderTabAssetFetcher(
   }
 }
 
+/** Gemini images through the background worker (from popup and preview pages). */
+export const resolveGeminiAssetThroughBackground: AssetFetcher = async ref => {
+  if (ref.provider !== 'gemini') return { status: 'failed', reason: 'invalid_reference' }
+  try {
+    const response = await sendBackgroundMessage({ type: 'RESOLVE_GEMINI_ASSET', data: { ref } })
+    return isOutcome(response?.data) ? response.data : { status: 'failed', reason: 'unavailable' }
+  } catch {
+    return { status: 'failed', reason: 'unavailable' }
+  }
+}
+
+/**
+ * Route each image to where its bytes can be read: ChatGPT and Grok through
+ * their provider tab, Gemini through the extension background (`gemini`
+ * replaces that route inside the background worker itself).
+ */
+export function createExportAssetFetcher(
+  conversationId: string | undefined,
+  preferTabId?: number,
+  gemini: AssetFetcher = resolveGeminiAssetThroughBackground
+): AssetFetcher {
+  const tab = createProviderTabAssetFetcher(conversationId, preferTabId)
+  return (ref, signal) => (ref.provider === 'gemini' ? gemini(ref, signal) : tab(ref, signal))
+}
+
 /**
  * The conversation to render into a PDF or ZIP: provider images downloaded
  * where possible, the rest marked as not downloaded. Returns the input
@@ -113,13 +140,13 @@ export function createProviderTabAssetFetcher(
 export async function prepareExportAssets(
   conversation: Conversation,
   options: ExportOptions,
-  control: { signal?: AbortSignal; preferTabId?: number } = {}
+  control: { signal?: AbortSignal; preferTabId?: number; resolveGeminiAsset?: AssetFetcher } = {}
 ): Promise<Conversation> {
   if (!shouldResolveExportAssets(options) || !hasPendingAssets(conversation)) return conversation
   try {
     const { conversation: resolved } = await resolveConversationAssets(
       conversation,
-      createProviderTabAssetFetcher(conversation.id, control.preferTabId),
+      createExportAssetFetcher(conversation.id, control.preferTabId, control.resolveGeminiAsset),
       { signal: control.signal }
     )
     return resolved
