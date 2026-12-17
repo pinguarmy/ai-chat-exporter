@@ -172,6 +172,36 @@ function collapseBlankLines(text: string): string {
   return out.join('\n').trim()
 }
 
+const IMAGE_LINE = /^!\[[^\]]*\]\([^)\s]+\)$/
+
+/**
+ * One layout-table cell from rendered blocks, or null when a block cannot sit
+ * in a Markdown table cell (a fence, display math, a list, a nested table…).
+ */
+function tableCell(text: string): string | null {
+  const parts = text.split(/\n{2,}/).filter(part => part.trim())
+  for (const part of parts) {
+    if (
+      part.includes('\n') ||
+      /^\s*(?:```|~~~|\\\[|#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|-{3,}\s*$)/.test(part)
+    )
+      return null
+  }
+  return parts.map(part => part.trim().replace(/\|/g, '\\|')).join('<br>')
+}
+
+/**
+ * A header-less Markdown table. The exporters draw a table whose header cells
+ * are all empty as a borderless layout grid, so cards sit side by side as
+ * they do in ChatGPT; a plain Markdown viewer shows an ordinary table.
+ */
+function layoutTable(rows: string[][]): string {
+  const columns = Math.max(...rows.map(row => row.length))
+  const line = (cells: string[]) =>
+    `| ${Array.from({ length: columns }, (_, i) => cells[i] ?? '').join(' | ')} |`
+  return [line([]), `|${' --- |'.repeat(columns)}`, ...rows.map(line)].join('\n')
+}
+
 class Renderer {
   readonly ev = new Evaluator()
   readonly globals: Env
@@ -333,7 +363,14 @@ class Renderer {
     for (const atom of this.expand(children, env)) {
       if (atom.t === 'raw') buffer += atom.s
       else if (atom.t === 'val') placeholder(atom.s, false)
-      else {
+      else if (atom.node.name === 'slider' && /\S[ \t]*\n?[ \t]*$/.test(buffer)) {
+        // A slider directly under its label row reads as one line.
+        const line = buffer.slice(buffer.trimEnd().lastIndexOf('\n') + 1)
+        const label = line.replace(PLACEHOLDER, (_m, i: string) => subs[Number(i)].text)
+        buffer = buffer.trimEnd()
+        placeholder(this.count(` · ${this.slider(atom.node, atom.env, label)}`), false)
+        buffer += '\n'
+      } else {
         const out = this.element(atom.node, atom.env, false)
         if (!out.length) continue
         if (out.length === 1 && out[0].inline) placeholder(out[0].text, true)
@@ -377,6 +414,12 @@ class Renderer {
     }
     if (groups.length === 1 && groups[0].inline) return [{ ...groups[0], group: true }]
     if (groups.length <= 1) return groups
+    // A picture beside its caption: one layout-table row.
+    if (groups.length <= 4 && groups.some(group => IMAGE_LINE.test(group.text))) {
+      const cells = groups.map(group => tableCell(group.text))
+      if (cells.every((cell): cell is string => cell !== null))
+        return [{ inline: false, text: layoutTable([cells]) }]
+    }
     return [{ inline: false, text: groups.map(group => group.text).join('\n\n') }]
   }
 
@@ -471,10 +514,38 @@ class Renderer {
     const columns = Number(this.attrText(node, 'columns', env))
     this.gridColumns = Number.isInteger(columns) && columns >= 1 && columns <= 6 ? columns : 1
     try {
-      return block(this.blocks(node.children, env).join('\n\n'))
+      return block(this.grid(node, env))
     } finally {
       this.gridColumns = outer
     }
+  }
+
+  /**
+   * A multi-column grid of short cells becomes a layout table (cells side by
+   * side, as ChatGPT draws them). Anything else is stacked as before.
+   */
+  private grid(node: ElementNode, env: Env): string {
+    const atoms = this.expand(node.children, env)
+    const items = atoms.filter(atom => atom.t === 'el')
+    const onlyItems = atoms.every(atom => atom.t === 'el' || !atom.s.trim())
+    if (this.gridColumns < 2 || items.length < 2 || !onlyItems)
+      return this.blocks(node.children, env).join('\n\n')
+    const texts: string[] = []
+    for (const atom of items) {
+      if (atom.t !== 'el') continue
+      const text = this.element(atom.node, atom.env, false)
+        .map(item => item.text)
+        .filter(Boolean)
+        .join('\n\n')
+      if (text) texts.push(text)
+    }
+    const cells = texts.map(tableCell)
+    if (texts.length < 2 || !cells.every((cell): cell is string => cell !== null))
+      return texts.join('\n\n')
+    const rows: string[][] = []
+    for (let i = 0; i < cells.length; i += this.gridColumns)
+      rows.push(cells.slice(i, i + this.gridColumns))
+    return layoutTable(rows)
   }
 
   /**
@@ -488,16 +559,30 @@ class Renderer {
     return this.gridColumns > 1 ? Math.round(680 / this.gridColumns) : 480
   }
 
-  private slider(node: ElementNode, env: Env): string {
-    const label = this.attrText(node, 'label', env).trim()
+  /**
+   * One descriptive line for a slider. Under a label row that already shows
+   * the current value (`label`), only the range is added.
+   */
+  private slider(node: ElementNode, env: Env, label?: string): string {
+    const name = this.attrText(node, 'label', env).trim()
     const value = this.attrText(node, 'value', env)
     const min = this.attrText(node, 'min', env)
     const max = this.attrText(node, 'max', env)
     const step = this.attrText(node, 'step', env)
+    const range = [min && max ? `${min}–${max}` : '', step ? `step ${step}` : ''].filter(Boolean)
+    if (label !== undefined) {
+      const shown =
+        value &&
+        new RegExp(`(^|[^\\d.])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.])`).test(
+          label
+        )
+      const parts = [!shown && value ? `at ${value}` : '', ...range].filter(Boolean)
+      return `*slider${parts.length ? ` ${parts.join(', ')}` : ''}*`
+    }
+    const head = `${name || 'Slider'}${value ? `: ${value}` : ''}`
     const details = [min && max ? `range ${min}–${max}` : '', step ? `step ${step}` : ''].filter(
       Boolean
     )
-    const head = `${label || 'Slider'}${value ? `: ${value}` : ''}`
     return `*${head}${details.length ? ` (${details.join(', ')})` : ''}*`
   }
 

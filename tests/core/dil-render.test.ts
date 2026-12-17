@@ -54,16 +54,18 @@ describe('renderDilMarkdown on the synthetic Intelligent UI sample', () => {
   })
 
   it('shows sliders with the saved view_state value, not the initial one', () => {
-    expect(markdown).toContain('*Slider: 20 (range 10–50, step 5)*')
+    expect(markdown).toContain('Stiffness **20 N/m** · *slider 10–50, step 5*')
     // `d` is declared with 4 and saved as 5.
-    expect(markdown).toContain('*Slider: 5 (range 1–10)*')
+    expect(markdown).toContain(
+      '| Stretch **5 cm** · *slider 1–10* | Mass **2 kg** · *slider 1–10* |'
+    )
     expect(markdown).toContain('Stretch **5 cm**')
     expect(markdown).toContain('Stiffness **20 N/m**')
   })
 
   it('evaluates derived values, conditional text and the chosen {#if} branch', () => {
-    expect(markdown).toContain('Force\n\n**100 N**')
-    expect(markdown).toContain('Over the limit by\n\n**20 N**')
+    expect(markdown).toContain('| Force<br>**100 N** | Over the limit by<br>**20 N** |')
+    expect(markdown).toContain('Over the limit by<br>**20 N**')
     expect(markdown).toContain('**Too much**\n\nThis spring would be over-stretched.')
     expect(markdown).not.toContain('Exactly at the rated force.')
     expect(markdown).toContain('\\[\n20\\times5=100>80\n\\]')
@@ -85,13 +87,13 @@ describe('renderDilMarkdown on the synthetic Intelligent UI sample', () => {
 
   it('resolves AsyncImage tags to the thumbnail images by query', () => {
     expect(markdown).toContain(
-      '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline#ace-max-width=340)\n\n**Soft spring (A)**\n\n**20 N/m**\n\nper metre'
+      '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline#ace-max-width=340)<br>**Soft spring (A)**<br>**20 N/m**<br>per metre | '
     )
     expect(markdown).toContain(
       '![Industrial spring](https://images.openai.com/static-rsc-4/SYNTHETIC-stiff-thumb?purpose=inline#ace-max-width=340)'
     )
     expect(markdown).toContain(
-      '![Single spring](https://images.openai.com/static-rsc-4/SYNTHETIC-single-thumb?purpose=inline#ace-max-width=152)\n\n**+1 cm** more stretch'
+      '![Single spring](https://images.openai.com/static-rsc-4/SYNTHETIC-single-thumb?purpose=inline#ace-max-width=152) | **+1 cm** more stretch |'
     )
   })
 

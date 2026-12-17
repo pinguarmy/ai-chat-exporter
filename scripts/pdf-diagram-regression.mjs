@@ -88,7 +88,30 @@ const LABEL_ONLY = {
   pie: ['pie title Pets adopted\n  "Dogs" : 386\n  "Cats" : 85', ['Pets adopted', 'Dogs', 'Cats']]
 }
 
+/** A large flat-colour picture; `#ace-max-width` is the display-width hint. */
+const swatch = (fill, width) =>
+  `![swatch](data:image/svg+xml;base64,${Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="${fill}"/></svg>`
+  ).toString('base64')}#ace-max-width=${width})`
+/** Two cards side by side, as a ChatGPT Intelligent UI grid is rendered. */
+const LAYOUT_GRID = [
+  'Two cards:',
+  '',
+  '|  |  |',
+  '| --- | --- |',
+  `| ${swatch('#ff0000', 200)}<br>**Left card**<br>first | ${swatch('#0000ff', 200)}<br>**Right card**<br>second |`,
+  '',
+  'After the grid.'
+].join('\n')
+
 const CASES = [
+  {
+    id: 'layout-grid',
+    content: LAYOUT_GRID,
+    painted: true,
+    // 200 CSS px wide at 3:2 is about 150 x 100 pt; unbounded it would fill a column.
+    sideBySide: { minPixels: 8000, maxPixels: 22000 }
+  },
   { id: 'bare', content: `Here is the flow:\n${DIAGRAM}\nThat is all.`, painted: true },
   { id: 'fenced', content: `Diagram:\n\n\`\`\`svg\n${DIAGRAM}\n\`\`\`\n`, painted: true },
   {
@@ -171,14 +194,31 @@ function markerPixels(buffer) {
     .match(/^P6\s+(\d+)\s+(\d+)\s+255\s/)
   if (!header) throw new Error('Unexpected pdftoppm colour output')
   const data = buffer.subarray(header[0].length)
+  const width = Number(header[1])
   let red = 0
   let blue = 0
+  /** Bounding box [left, top, right, bottom] of each marker colour. */
+  const boxes = { red: [Infinity, Infinity, -1, -1], blue: [Infinity, Infinity, -1, -1] }
+  const grow = (box, pixel) => {
+    const x = pixel % width
+    const y = Math.floor(pixel / width)
+    box[0] = Math.min(box[0], x)
+    box[1] = Math.min(box[1], y)
+    box[2] = Math.max(box[2], x)
+    box[3] = Math.max(box[3], y)
+  }
   for (let i = 0; i + 2 < data.length; i += 3) {
     const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
-    if (r > 200 && g < 60 && b < 60) red++
-    if (b > 200 && r < 60 && g < 60) blue++
+    if (r > 200 && g < 60 && b < 60) {
+      red++
+      grow(boxes.red, i / 3)
+    }
+    if (b > 200 && r < 60 && g < 60) {
+      blue++
+      grow(boxes.blue, i / 3)
+    }
   }
-  return { red, blue }
+  return { red, blue, boxes }
 }
 
 const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ai-chat-exporter-pdf-diagram-'))
@@ -335,6 +375,21 @@ try {
         failures.push(`diagram not painted (red ${pixels.red}, blue ${pixels.blue} px)`)
       if (testCase.painted === false && (pixels.red > 0 || pixels.blue > 0))
         failures.push(`diagram painted with images off (red ${pixels.red}, blue ${pixels.blue})`)
+      if (testCase.sideBySide && painted) {
+        const { minPixels, maxPixels } = testCase.sideBySide
+        const [redBox, blueBox] = [pixels.boxes.red, pixels.boxes.blue]
+        for (const [name, count] of [
+          ['red', pixels.red],
+          ['blue', pixels.blue]
+        ])
+          if (count < minPixels || count > maxPixels)
+            failures.push(`${name} picture is ${count} px, outside ${minPixels}-${maxPixels}`)
+        if (redBox[2] >= blueBox[0]) failures.push('the two cards are not side by side')
+        if (Math.abs(redBox[1] - blueBox[1]) > 2) failures.push('the two cards are not aligned')
+        for (const label of ['Left card', 'Right card', 'After the grid.'])
+          if (!layer.includes(label)) failures.push(`"${label}" missing from the text layer`)
+        if (/<br|ace-max-width/.test(layer)) failures.push('layout markup leaked into the text')
+      }
       if (testCase.painted && !testCase.artifacts && /<svg/.test(layer))
         failures.push('SVG markup leaked into the text layer')
       if (testCase.mermaid) {

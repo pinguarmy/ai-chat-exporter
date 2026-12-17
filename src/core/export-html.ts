@@ -514,7 +514,7 @@ function unescapeHtmlAttribute(value: string): string {
 
 /** Inline style for an image that carries a display-width hint (see inline-media.ts). */
 function imageWidthStyle(maxWidth: number | undefined): string {
-  return maxWidth ? ` style="max-width:${maxWidth}px"` : ''
+  return maxWidth ? ` style="max-width:min(100%,${maxWidth}px)"` : ''
 }
 
 function isUsefulMarkdownImageUrl(url: string): boolean {
@@ -584,22 +584,31 @@ function renderMarkdownTable(lines: string[], start: number): { html: string; ne
     index++
   }
 
+  // `<br>` is the Markdown-table convention for a line break inside a cell.
+  const cellHtml = (value: string) =>
+    inlineMarkdownToHtml(escapeHtml(value))
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+      // An image is its own block; a break after it would add an empty line.
+      .replace(/(<img\b[^>]*>)\s*<br>/g, '$1')
   const renderCell = (value: string, cellIndex: number) => {
     const alignment = alignments[cellIndex]
     const style = alignment ? ` style="text-align:${alignment}"` : ''
-    return `<td${style}>${inlineMarkdownToHtml(escapeHtml(value))}</td>`
+    return `<td${style}>${cellHtml(value)}</td>`
   }
   const renderHeader = (value: string, cellIndex: number) => {
     const alignment = alignments[cellIndex]
     const style = alignment ? ` style="text-align:${alignment}"` : ''
-    return `<th${style}>${inlineMarkdownToHtml(escapeHtml(value))}</th>`
+    return `<th${style}>${cellHtml(value)}</th>`
   }
 
+  // A table without any header text is a layout grid (side-by-side cards from
+  // ChatGPT Intelligent UI): no header row and no cell borders.
+  const layoutGrid = rows.length > 0 && headers.every(header => !header)
   const html = [
-    '<table>',
-    '<thead>',
-    `<tr>${headers.map(renderHeader).join('')}</tr>`,
-    '</thead>',
+    layoutGrid ? '<table class="layout-grid">' : '<table>',
+    layoutGrid ? '' : '<thead>',
+    layoutGrid ? '' : `<tr>${headers.map(renderHeader).join('')}</tr>`,
+    layoutGrid ? '' : '</thead>',
     rows.length > 0 ? '<tbody>' : '',
     ...rows.map(
       row =>
@@ -1302,6 +1311,24 @@ function getPrintStyles(_pdfStyle: PdfStyle = 'minimal'): string {
     tr {
       break-inside: avoid;
       page-break-inside: avoid;
+    }
+
+    table.layout-grid td {
+      border: 0;
+      padding: 6px 12px 6px 0;
+    }
+
+    table.layout-grid .markdown-image {
+      margin: 0 0 8px;
+    }
+
+    table.layout-grid td:has(> .markdown-image:only-child) {
+      width: 172px;
+      vertical-align: middle;
+    }
+
+    table.layout-grid td:has(> .markdown-image:only-child) + td {
+      vertical-align: middle;
     }
 
     footer {

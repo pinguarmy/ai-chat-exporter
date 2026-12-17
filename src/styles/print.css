@@ -340,6 +340,25 @@ body {
   table-layout: fixed;
 }
 
+/* Side-by-side cards (a Markdown table without header text). */
+.chat-bubble .message-content table.layout-grid td {
+  border: 0;
+  padding: 6px 12px 6px 0;
+}
+
+.chat-bubble .message-content table.layout-grid .markdown-image {
+  margin: 0 0 8px;
+}
+
+.chat-bubble .message-content table.layout-grid td:has(> .markdown-image:only-child) {
+  width: 172px;
+  vertical-align: middle;
+}
+
+.chat-bubble .message-content table.layout-grid td:has(> .markdown-image:only-child) + td {
+  vertical-align: middle;
+}
+
 .chat-bubble .latex {
   max-width: 680px;
   margin: 14px auto;

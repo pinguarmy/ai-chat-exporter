@@ -54,11 +54,11 @@ describe('rendered Intelligent UI replies downstream', () => {
     const spring = decodeSvg(diagrams[0].getAttribute('src')!)
     expect(spring).toContain('stroke-dasharray="4 4"')
     expect(spring).toContain('>4.8<')
-    const images = Array.from(doc.querySelectorAll('figure.image:not(.diagram) img'))
+    const images = Array.from(doc.querySelectorAll('table.layout-grid img.markdown-image'))
     expect(images.map(image => image.getAttribute('src'))).toContain(THUMB)
     // The width hint becomes a max-width and never reaches the image URL.
     const thumb = images.find(image => image.getAttribute('src') === THUMB)!
-    expect(thumb.getAttribute('style')).toBe('max-width:340px')
+    expect(thumb.getAttribute('style')).toBe('max-width:min(100%,340px)')
     expect(html).not.toContain('ace-max-width')
     expect(html).not.toContain('Slider</')
   })
@@ -99,6 +99,6 @@ describe('rendered Intelligent UI replies downstream', () => {
   it('keeps the rendered text and image links in share copies', () => {
     const shared = prepareShareCopy(conversation)
     expect(shared.messages[0].content).toContain(`![Soft coil spring](${THUMB}#ace-max-width=340)`)
-    expect(shared.messages[0].content).toContain('*Slider: 5 (range 1–10)*')
+    expect(shared.messages[0].content).toContain('Stretch **5 cm** · *slider 1–10*')
   })
 })
