@@ -196,7 +196,7 @@ describe('Intelligent UI markup rendered statically (synthetic payload)', () => 
     expect(reply.content).toBe(renderDilMarkdown(dilParts, dilMetadata))
     expect(reply.content.match(/^```svg$/gm)).toHaveLength(4)
     expect(reply.content).toContain(
-      '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline)'
+      '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline#ace-max-width=340)'
     )
     expect(reply.referenceDiagnostics).toBeUndefined()
     expect(parsed.verification?.transcript.verified).toBe(true)

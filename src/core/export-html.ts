@@ -26,7 +26,8 @@ import {
   embedInlineImageAttachments,
   isInlineImageAttachment,
   removeInlineMarkdownCodeBlocks,
-  removeInlineMarkdownImages
+  removeInlineMarkdownImages,
+  splitImageWidthHint
 } from './inline-media'
 import { splitFencedCode } from './markdown-fence'
 import { t } from './i18n'
@@ -465,8 +466,9 @@ function inlineMarkdownToHtml(line: string): string {
   // arbitrary protocols must never become live image requests.
   result = result.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, url) => {
     const rawUrl = unescapeHtmlAttribute(String(url || '').trim())
-    if (!isUsefulMarkdownImageUrl(rawUrl)) return ''
-    return `<img class="markdown-image" data-pdf-block="image" src="${escapeHtml(rawUrl)}" alt="${escapeHtml(unescapeHtmlAttribute(String(alt || '')))}" />`
+    const hinted = splitImageWidthHint(rawUrl)
+    if (!isUsefulMarkdownImageUrl(hinted.url)) return ''
+    return `<img class="markdown-image" data-pdf-block="image"${imageWidthStyle(hinted.maxWidth)} src="${escapeHtml(hinted.url)}" alt="${escapeHtml(unescapeHtmlAttribute(String(alt || '')))}" />`
   })
   // Bold **text** or __text__
   result = result.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
@@ -508,6 +510,11 @@ function unescapeHtmlAttribute(value: string): string {
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&amp;/gi, '&')
+}
+
+/** Inline style for an image that carries a display-width hint (see inline-media.ts). */
+function imageWidthStyle(maxWidth: number | undefined): string {
+  return maxWidth ? ` style="max-width:${maxWidth}px"` : ''
 }
 
 function isUsefulMarkdownImageUrl(url: string): boolean {
@@ -681,11 +688,12 @@ function markdownTextToHtml(text: string): string {
     // kept together during pagination rather than showing the literal `![]`.
     const imageMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/)
     if (imageMatch) {
-      const safeUrl = imageMatch[2].trim()
+      const hinted = splitImageWidthHint(imageMatch[2].trim())
+      const safeUrl = hinted.url
       if (isUsefulMarkdownImageUrl(safeUrl)) {
         closeBlockquote()
         closeList()
-        html += `<figure class="image" data-pdf-block="image"><img class="markdown-image" src="${escapeHtml(safeUrl)}" alt="${escapeHtml(imageMatch[1])}" /></figure>\n`
+        html += `<figure class="image" data-pdf-block="image"><img class="markdown-image"${imageWidthStyle(hinted.maxWidth)} src="${escapeHtml(safeUrl)}" alt="${escapeHtml(imageMatch[1])}" /></figure>\n`
       }
       // Decorative or unsafe image references are omitted rather than
       // rendered as literal alt text or an empty paragraph.

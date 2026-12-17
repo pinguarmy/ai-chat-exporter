@@ -15,6 +15,7 @@
  * preferred: it is what ChatGPT shows inline and is smaller to load.
  */
 import { readPath } from './provider-payload'
+import { withImageWidthHint } from './inline-media'
 
 type JsonRecord = Record<string, unknown>
 const isRecord = (value: unknown): value is JsonRecord =>
@@ -104,7 +105,7 @@ export function createDilImageResolver(metadata: unknown): DilImageResolver {
 }
 
 /** One image as a Markdown image, with the URL escaped like other inline images. */
-export function markdownImage(image: DilImage): string {
+export function markdownImage(image: DilImage, maxWidth?: number): string {
   const url = image.url.replace(/\)/g, '%29').replace(/\s/g, '%20')
-  return `![${image.title}](${url})`
+  return `![${image.title}](${maxWidth ? withImageWidthHint(url, maxWidth) : url})`
 }

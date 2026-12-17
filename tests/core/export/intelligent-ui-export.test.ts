@@ -56,12 +56,17 @@ describe('rendered Intelligent UI replies downstream', () => {
     expect(spring).toContain('>4.8<')
     const images = Array.from(doc.querySelectorAll('figure.image:not(.diagram) img'))
     expect(images.map(image => image.getAttribute('src'))).toContain(THUMB)
+    // The width hint becomes a max-width and never reaches the image URL.
+    const thumb = images.find(image => image.getAttribute('src') === THUMB)!
+    expect(thumb.getAttribute('style')).toBe('max-width:340px')
+    expect(html).not.toContain('ace-max-width')
     expect(html).not.toContain('Slider</')
   })
 
   it('keeps the fences and remote image links in Markdown', () => {
     const md = conversationToMarkdown(conversation, { ...options, format: 'markdown' })
     expect(md).toContain(`![Soft coil spring](${THUMB})`)
+    expect(md).not.toContain('ace-max-width')
     expect(md.match(/^```svg$/gm)).toHaveLength(4)
     const noImages = conversationToMarkdown(conversation, {
       ...options,
@@ -83,6 +88,7 @@ describe('rendered Intelligent UI replies downstream', () => {
     const files = unzipSync(archive.bytes)
     const md = strFromU8(files['conversation.md'])
     expect(md).toContain(`![Soft coil spring](${THUMB})`)
+    expect(md).not.toContain('ace-max-width')
     expect(md).toContain('![Diagram](assets/diagram-1.svg)')
     expect(Object.keys(files).filter(name => /^assets\/diagram-\d\.svg$/.test(name))).toHaveLength(
       4
@@ -92,7 +98,7 @@ describe('rendered Intelligent UI replies downstream', () => {
 
   it('keeps the rendered text and image links in share copies', () => {
     const shared = prepareShareCopy(conversation)
-    expect(shared.messages[0].content).toContain(`![Soft coil spring](${THUMB})`)
+    expect(shared.messages[0].content).toContain(`![Soft coil spring](${THUMB}#ace-max-width=340)`)
     expect(shared.messages[0].content).toContain('*Slider: 5 (range 1–10)*')
   })
 })

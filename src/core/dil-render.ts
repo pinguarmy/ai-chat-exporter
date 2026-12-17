@@ -178,6 +178,8 @@ class Renderer {
   /** Names declared by the reply (state and constants). */
   readonly userNames = new Set<string>()
   private outputSize = 0
+  /** Columns of the innermost enclosing grid (1 outside a grid). */
+  private gridColumns = 1
 
   constructor(
     private readonly images: DilImageResolver,
@@ -446,7 +448,7 @@ class Renderer {
       }
       case 'AsyncImage': {
         const image = this.images.forComponent(this.attrText(node, 'query', env), node.imageIndex)
-        return block(image ? markdownImage(image) : '')
+        return block(image ? markdownImage(image, this.imageWidth(node, env)) : '')
       }
       case 'svg': {
         const svg = renderDilSvg(node, env, {
@@ -464,7 +466,26 @@ class Renderer {
     }
     // Containers (card, box, grid, grid-item) and unknown lowercase tags.
     if (inRow) return this.inline(node.children, env)
-    return block(this.blocks(node.children, env).join('\n\n'))
+    if (node.name !== 'grid') return block(this.blocks(node.children, env).join('\n\n'))
+    const outer = this.gridColumns
+    const columns = Number(this.attrText(node, 'columns', env))
+    this.gridColumns = Number.isInteger(columns) && columns >= 1 && columns <= 6 ? columns : 1
+    try {
+      return block(this.blocks(node.children, env).join('\n\n'))
+    } finally {
+      this.gridColumns = outer
+    }
+  }
+
+  /**
+   * Width to show an image at in HTML/PDF. ChatGPT draws these inside a frame:
+   * an explicit `maxWidth="76px"` is a small thumbnail, and an image in an
+   * N-column grid takes one column. Without a hint it would fill the page.
+   */
+  private imageWidth(node: ElementNode, env: Env): number | undefined {
+    const explicit = /^(\d{1,4})(?:px)?$/.exec(this.attrText(node, 'maxWidth', env).trim())
+    if (explicit) return Math.min(680, Math.max(Number(explicit[1]) * 2, 120))
+    return this.gridColumns > 1 ? Math.round(680 / this.gridColumns) : 480
   }
 
   private slider(node: ElementNode, env: Env): string {

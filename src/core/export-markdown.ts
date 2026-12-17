@@ -30,7 +30,8 @@ import {
   embedInlineImageAttachments,
   isInlineImageAttachment,
   removeInlineMarkdownCodeBlocks,
-  removeInlineMarkdownImages
+  removeInlineMarkdownImages,
+  stripImageWidthHints
 } from './inline-media'
 import { t } from './i18n'
 import {
@@ -276,7 +277,8 @@ function formatMessage(
   // artifact stripping, so the Markdown transcript keeps images in turn order.
   // Bare SVG markup is wrapped in a ```svg fence; diagram fences are images,
   // so they survive includeCodeBlocks=false while includeImages is on.
-  const diagramContent = fenceBareSvgBlocks(inlineImages.content)
+  // Width hints are for the HTML/PDF renderer only.
+  const diagramContent = fenceBareSvgBlocks(stripImageWidthHints(inlineImages.content))
   const strippedContent = stripProviderArtifacts(
     options.includeCodeBlocks === false
       ? removeInlineMarkdownCodeBlocks(

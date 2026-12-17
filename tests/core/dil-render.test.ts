@@ -85,13 +85,13 @@ describe('renderDilMarkdown on the synthetic Intelligent UI sample', () => {
 
   it('resolves AsyncImage tags to the thumbnail images by query', () => {
     expect(markdown).toContain(
-      '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline)\n\n**Soft spring (A)**\n\n**20 N/m**\n\nper metre'
+      '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline#ace-max-width=340)\n\n**Soft spring (A)**\n\n**20 N/m**\n\nper metre'
     )
     expect(markdown).toContain(
-      '![Industrial spring](https://images.openai.com/static-rsc-4/SYNTHETIC-stiff-thumb?purpose=inline)'
+      '![Industrial spring](https://images.openai.com/static-rsc-4/SYNTHETIC-stiff-thumb?purpose=inline#ace-max-width=340)'
     )
     expect(markdown).toContain(
-      '![Single spring](https://images.openai.com/static-rsc-4/SYNTHETIC-single-thumb?purpose=inline)\n\n**+1 cm** more stretch'
+      '![Single spring](https://images.openai.com/static-rsc-4/SYNTHETIC-single-thumb?purpose=inline#ace-max-width=152)\n\n**+1 cm** more stretch'
     )
   })
 

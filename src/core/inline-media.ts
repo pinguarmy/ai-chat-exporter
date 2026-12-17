@@ -118,6 +118,33 @@ export function isInlineImageAttachment(
   return attachment.type === 'image' && usedImageUrls.has(imageUrlKey(attachment.url))
 }
 
+/**
+ * Display-width hint for a Markdown image: `![alt](https://host/a.jpg#ace-max-width=160)`.
+ * A URL fragment is never sent to the server, so the hint cannot change what
+ * is fetched. The HTML/PDF renderer turns it into a `max-width` and Markdown
+ * exports strip it. Used for small illustrative images (ChatGPT Intelligent UI).
+ */
+const IMAGE_WIDTH_HINT = /#ace-max-width=(\d{2,3})$/
+
+/** Add the hint, unless the URL already has a fragment or the width is out of range. */
+export function withImageWidthHint(url: string, maxWidth: number): string {
+  const width = Math.round(maxWidth)
+  if (!Number.isFinite(width) || width < 48 || width > 680 || url.includes('#')) return url
+  return `${url}#ace-max-width=${width}`
+}
+
+/** Split a hinted image URL into the real URL and the width in CSS pixels. */
+export function splitImageWidthHint(url: string): { url: string; maxWidth?: number } {
+  const match = IMAGE_WIDTH_HINT.exec(url)
+  if (!match) return { url }
+  return { url: url.slice(0, match.index), maxWidth: Number(match[1]) }
+}
+
+/** Remove width hints from every Markdown image in a text. */
+export function stripImageWidthHints(content: string): string {
+  return String(content || '').replace(/(!\[[^\]]*\]\([^)\s]*?)#ace-max-width=\d{2,3}(?=\))/g, '$1')
+}
+
 /** Respect the image toggle for provider Markdown that already contains media. */
 export function removeInlineMarkdownImages(content: string): string {
   return String(content || '')
