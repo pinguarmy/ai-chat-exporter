@@ -237,6 +237,60 @@ async function waitForPdfImages(
   )
 }
 
+/**
+ * Whether the page renderer can read this image's pixels. A remote image that
+ * displays fine but is served without CORS headers paints as an empty frame.
+ */
+function canRasterizeImage(url: string, timeoutMs: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise<boolean>(resolve => {
+    const probe = new Image()
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeoutId)
+      signal?.removeEventListener('abort', onAbort)
+      resolve(ok)
+    }
+    const onAbort = () => finish(false)
+    const timeoutId = setTimeout(() => finish(false), timeoutMs)
+    signal?.addEventListener('abort', onAbort, { once: true })
+    probe.crossOrigin = 'anonymous'
+    probe.onload = () => finish(probe.naturalWidth > 0)
+    probe.onerror = () => finish(false)
+    probe.src = url
+  })
+}
+
+/**
+ * Replace remote images the renderer cannot read with a link to the image, so
+ * the PDF shows where a picture was instead of a blank frame.
+ */
+async function replaceUnreadablePdfImages(
+  container: HTMLElement,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<void> {
+  const images = Array.from(container.querySelectorAll<HTMLImageElement>('img')).filter(
+    image => /^https?:\/\//i.test(image.getAttribute('src') || '') && image.naturalWidth > 0
+  )
+  await Promise.all(
+    images.map(async image => {
+      const url = image.getAttribute('src') || ''
+      if (await canRasterizeImage(url, timeoutMs, signal)) return
+      const link = document.createElement('a')
+      link.href = url
+      link.textContent = image.alt.trim() || 'Image'
+      const note = document.createElement('p')
+      note.className = 'image-unavailable'
+      note.append('[', link, ']')
+      const figure = image.closest('figure.image')
+      if (figure) figure.replaceWith(note)
+      else image.replaceWith(link)
+    })
+  )
+}
+
 /** Size figures from the actual page budget instead of a fixed pixel cap. */
 export function fitPdfImages(container: HTMLElement, maxPageHeightPx: number): number {
   // A media block should read as media, not as a tiny thumbnail in a mostly
@@ -249,7 +303,8 @@ export function fitPdfImages(container: HTMLElement, maxPageHeightPx: number): n
     )
   )
   images.forEach(image => {
-    image.style.maxWidth = '100%'
+    // Keep a width the document asked for (small illustrative images).
+    if (!image.style.maxWidth) image.style.maxWidth = '100%'
     image.style.maxHeight = `${maxHeight}px`
     image.style.width = 'auto'
     image.style.height = 'auto'
@@ -1646,6 +1701,7 @@ export async function exportToPdfBlob(
 
   try {
     await waitForPdfImages(container, 6000, signal)
+    await replaceUnreadablePdfImages(container, 6000, signal)
     throwIfExportCancelled(signal)
 
     // Reading layout after insertion resolves current styles without adding a

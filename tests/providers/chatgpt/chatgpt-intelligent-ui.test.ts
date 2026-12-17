@@ -176,7 +176,7 @@ describe('Intelligent UI markup rendered statically (synthetic payload)', () => 
   it('prefers the static rendering over the lossy fallback', () => {
     const text = selectChatGptMessageText(dilParts, dilMetadata, 'assistant')
     expect(text).toBe(renderDilMarkdown(dilParts, dilMetadata))
-    expect(text).toContain('*Slider: 5 (range 1–10)*')
+    expect(text).toContain('Stretch **5 cm** · *slider 1–10*')
     expect(text).not.toContain('Current value unavailable')
   })
 
