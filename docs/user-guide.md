@@ -150,11 +150,13 @@ show them as text instead:
   - charts drawn by the reply become SVG diagrams (see below);
   - computed numbers and text are filled in, and only the branch of a
     conditional that applies is shown;
-  - a slider becomes one line such as *Slider: 20 (range 10–50, step 5)*, and a
-    choice of options shows the selected one as **[Selected]**;
-  - images the reply searched for become ordinary remote images (ChatGPT's
-    thumbnail), like other images in a reply; images that never loaded are
-    left out;
+  - a slider joins its label line, such as *Income **£20** · slider 10–50,
+    step 5*, and a choice of options shows the selected one as **[Selected]**;
+  - cards that sit side by side stay side by side (a table without a header
+    row in Markdown, a borderless grid in PDF and preview);
+  - images the reply searched for are shown at about the size ChatGPT framed
+    them, and are embedded in PDF and ZIP exports (see above); images that
+    never loaded are left out;
   - legend colours become coloured circles (🔵 🟢 🔴 …); buttons are left out.
 
   When a reply uses something this snapshot cannot reproduce faithfully, the
