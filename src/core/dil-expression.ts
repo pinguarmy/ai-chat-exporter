@@ -1307,10 +1307,18 @@ export class Evaluator {
         const copy = [...a]
         const cmp = args[0]
         if (cmp === undefined) {
-          const keys = copy.map(item => (item === undefined ? '\uffff' : this.toStr(item)))
+          // Like Array.prototype.sort: compare as strings, undefined last. No sentinel
+          // character: Chrome refuses a content script that contains a Unicode
+          // noncharacter, and the minifier writes escapes out as literal characters.
+          const keys = copy.map(item => (item === undefined ? undefined : this.toStr(item)))
           const order = keys
             .map((_, i) => i)
-            .sort((x, y) => (keys[x] < keys[y] ? -1 : keys[x] > keys[y] ? 1 : 0))
+            .sort((x, y) => {
+              const a = keys[x]
+              const b = keys[y]
+              if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1
+              return a < b ? -1 : a > b ? 1 : 0
+            })
           return order.map(i => copy[i])
         }
         const fn = this.callback(cmp)

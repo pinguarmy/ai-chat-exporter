@@ -11,6 +11,18 @@ if (!['chrome', 'firefox'].includes(target)) {
 
 const root = path.join(__dirname, '..')
 const buildDir = path.join(root, 'build', `${target}-mv3`)
+
+// U+FDD0..U+FDEF and the last two code points of every plane. Returns the first
+// one found in the text, or null.
+function firstNoncharacter(text) {
+  for (const char of text) {
+    const codePoint = char.codePointAt(0)
+    if ((codePoint >= 0xfdd0 && codePoint <= 0xfdef) || (codePoint & 0xfffe) === 0xfffe)
+      return codePoint
+  }
+  return null
+}
+
 const manifest = JSON.parse(fs.readFileSync(path.join(buildDir, 'manifest.json'), 'utf8'))
 const pkg = require('../package.json')
 
@@ -48,6 +60,14 @@ assert(contentScripts.length > 0, 'no content scripts')
 for (const file of contentScripts) {
   const source = fs.readFileSync(path.join(buildDir, file), 'utf8')
   assert(!source.includes('Export diagnostics'), `${file} bundles the UI message catalogue`)
+  // Chrome refuses to load the whole extension when a content script holds a
+  // Unicode noncharacter or a lone surrogate ("It isn't UTF-8 encoded"). The
+  // minifier turns '\uffff'-style escapes into the literal character.
+  const invalid = firstNoncharacter(source)
+  assert(
+    invalid === null,
+    `${file} contains U+${invalid?.toString(16).toUpperCase()}, which Chrome rejects in content scripts`
+  )
 }
 
 // Mermaid is large and only needed to render diagrams in extension pages. It
