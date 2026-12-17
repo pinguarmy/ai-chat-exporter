@@ -222,6 +222,11 @@ const MARKDOWN_HTML_TAGS = new Set([
   'u'
 ])
 
+/** Whether `name` is an HTML element ordinary Markdown answers use (not component markup). */
+export function isMarkdownHtmlTag(name: string): boolean {
+  return MARKDOWN_HTML_TAGS.has(name.toLowerCase())
+}
+
 /**
  * True when `content` contains provider component markup that
  * `splitStaticChatGptUi` cannot render: a `<grid>`/`<box>` root it rejects, or

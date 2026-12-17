@@ -1,0 +1,212 @@
+# Why does a spring have a restoring force?
+
+**A spring pulls back because stretching it stores energy.**
+
+## 1. A concrete example
+
+Two springs sit on the bench:
+
+<grid columns={2} gap={3}>
+  <grid-item>
+    <AsyncImage query="steel coil spring on white background" aspectRatio="16:9"/>
+    **Soft spring (A)**
+
+    <title size="xl">20 N/m</title>
+    per metre
+  </grid-item>
+  <grid-item>
+    <AsyncImage query="heavy industrial spring close up" aspectRatio="16:9"/>
+    **Stiff spring (B)**
+
+    <title size="xl">50 N/m</title>
+    per metre
+  </grid-item>
+</grid>
+
+Hooke's law for the pair:
+
+\[
+F=-kx,\qquad U=\frac{1}{2}kx^{2}
+\]
+
+## 2. Try it yourself
+
+Drag the sliders to change the spring.
+
+{@body const [k,sk]=DIL.useState(20)}
+{@body const [d,sd]=DIL.useState(4)}
+{@body const [mass,smass]=DIL.useState(2)}
+{@body const force=k*d}
+{@body const xmax=Math.max(6,Math.ceil(d*1.15),mass+1)}
+{@body const ymax=Math.max(100,Math.ceil(force*1.2))}
+<card gap={3}>
+  <caption>Interactive spring model</caption>
+  <row>
+    <label>Stiffness</label>
+    <spacer/>
+    **{k} N/m**
+  </row>
+  <slider min={10} max={50} step={5} value={k} onChange={sk}/>
+  <grid columns={2}>
+    <grid-item>
+      <row><label>Stretch</label><spacer/>**{d} cm**</row>
+      <slider min={1} max={10} value={d} onChange={sd}/>
+    </grid-item>
+    <grid-item>
+      <row><label>Mass</label><spacer/>**{mass} kg**</row>
+      <slider min={1} max={10} value={mass} onChange={smass}/>
+    </grid-item>
+  </grid>
+  <svg viewBox="0 0 340 284" width="100%">
+    <rect x="43" y="23" width="266" height="218" fill="#ef4444" opacity=".055"/>
+    {#each Array.from({length:6},(_,i)=>i) as i}
+      <line x1={43+i*266/5} y1="23" x2={43+i*266/5} y2="241" stroke="currentColor" opacity=".08"/>
+      <text x={43+i*266/5} y="255" textAnchor="middle" fontSize="9" fill="currentColor">{Number((i*xmax/5).toFixed(1))}</text>
+      <text x="35" y={245-i*218/5} textAnchor="end" fontSize="9" fill="currentColor">{Number((i*ymax/5).toFixed(1))}</text>
+    {/each}
+    <polygon points={`43,241 ${43+d/xmax*266},241 43,${241-force/ymax*218}`} fill="#16a34a" opacity=".15"/>
+    <path d="M43 18 V241 H319" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+    <line x1="43" y1="241" x2={43+d/xmax*266} y2={241-force/ymax*218} stroke="#2563eb" strokeWidth="2.7"/>
+    <line x1={43+d/xmax*266} y1="241" x2={43+d/xmax*266} y2={241-force/ymax*218} stroke="currentColor" strokeDasharray="4 4" opacity=".5"/>
+    <circle cx={43+d/xmax*266} cy={241-force/ymax*218} r="6" fill={force>80?"#dc2626":"#16a34a"} stroke="white" strokeWidth="1.6"/>
+    <text x="48" y="13" fontSize="11" fill="currentColor">Force (N)</text>
+    <text x="309" y="276" textAnchor="end" fontSize="11" fill="currentColor">Stretch (cm)</text>
+  </svg>
+  <row wrap="wrap">
+    <row align="center" gap={1}><box size="10px" background="#2563eb" radius="full"/><caption>Force line</caption></row>
+    <row align="center" gap={1}><box size="10px" background="#16a34a" radius="sm"/><caption>Stored energy</caption></row>
+    <row align="center" gap={1}><box size="10px" background="#ef4444" radius="sm"/><caption>Out of range</caption></row>
+  </row>
+  <divider/>
+  **Your spring**
+  <grid columns={2}>
+    <grid-item>
+      <caption>Force</caption>
+      <title size="2xl">{force} N</title>
+    </grid-item>
+    <grid-item>
+      <caption>{force>80?"Over the limit by":"Margin left"}</caption>
+      <title size="2xl" color={force>80?"danger":"success"}>{Math.abs(80-force)} N</title>
+    </grid-item>
+  </grid>
+  <box background="surface-secondary" radius="md" padding={3}>
+    {#if force>80}
+      <badge color="danger">Too much</badge>
+      This spring would be over-stretched.
+    {:else if force===80}
+      <badge color="info">At the limit</badge>
+      Exactly at the rated force.
+    {:else}
+      <badge color="success">Safe</badge>
+      The spring is within its rated range.
+    {/if}
+    <math block value={`${k}\\times${d}=${force}${force>80?">":force===80?"=":"<"}80`}/>
+  </box>
+  <button variant="outline" block onClick={()=>{sk(20);sd(4);smass(2)}}>Reset model</button>
+</card>
+
+The blue line shows force against stretch.
+
+- **Below the line:** energy already stored.
+- **On the line:** the current state.
+
+## 3. The algebra
+
+| Symbol | Meaning |
+|---|---|
+| \(k\) | stiffness |
+| \(x\) | stretch |
+
+You may recognise the straight line \(y=mx\).
+
+<card gap={3}>
+  <svg viewBox="0 0 320 235" width="100%">
+    <path d="M38 14 V205 H308" stroke="currentColor" fill="none" strokeWidth="1.4"/>
+    <polygon points="38,205 280,205 280,35" fill="#16a34a" opacity=".07"/>
+    <line x1="38" y1="205" x2="280" y2="35" stroke="#2563eb" strokeWidth="2.5"/>
+    <text x="150" y="73" textAnchor="middle" fill="#d97706" fontSize="11">slope = k</text>
+    <text x="24" y="14" fontSize="12" fill="currentColor">F</text>
+  </svg>
+  <divider/>
+  <row align="center">
+    <box flex={1}><caption>Slope</caption><math value="k"/></box>
+    <box flex={1}><caption>Area</caption><math value="\\frac{1}{2}kx^{2}"/></box>
+  </row>
+</card>
+
+<card gap={2}>
+  <row align="center">
+    <AsyncImage query="single spring isolated" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex={1}>
+      <title color="success" size="xl">+1 cm</title>
+      <caption>more stretch</caption>
+    </box>
+  </row>
+  <row justify="center"><icon name="arrow-down-up" color="secondary" size="xl"/></row>
+</card>
+
+## 4. What changes the line?
+
+{@body const [scenario,setScenario]=DIL.useState("stiffer")}
+<card gap={3}>
+  <segmented-control value={scenario} onChange={setScenario} options={[{"label":"Stiffer","value":"stiffer"},{"label":"Softer","value":"softer"},{"label":"Longer","value":"longer"}]}/>
+  <svg viewBox="0 0 320 230" width="100%">
+    <path d="M36 12 V205 H308" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+    <path d={`M36 205 L${scenario==="longer"?300:216} ${scenario==="softer"?120:40}`} fill="none" stroke="#16a34a" strokeWidth="2.8"/>
+    <path d="M36 205 L216 80" fill="none" stroke="#94a3b8" strokeDasharray="6 4" strokeWidth="2.2"/>
+    {#if scenario==="stiffer"}
+      <path d="M124 134 L151 99" stroke="#16a34a" strokeWidth="1.6"/>
+    {:else if scenario==="softer"}
+      <path d="M178 150 Q220 176 268 195" stroke="#16a34a" strokeWidth="1.5" fill="none"/>
+    {:else}
+      <path d="M36 59 Q68 43 36 21" stroke="#16a34a" strokeWidth="1.5" fill="none"/>
+    {/if}
+    <text x={scenario==="longer"?130:226} y={scenario==="longer"?91:143} fontSize="12" fill="#16a34a">new</text>
+  </svg>
+  <row>
+    <row gap={1}><box background="#94a3b8" size="10px" radius="full"/><caption>Original</caption></row>
+    <row gap={1}><box background="#16a34a" size="10px" radius="full"/><caption>New</caption></row>
+  </row>
+  {#if scenario==="stiffer"}
+    **Steeper line**
+
+    A stiffer spring needs more force for the same stretch.
+  {:else if scenario==="softer"}
+    **Flatter line**
+
+    A softer spring needs less force.
+  {:else}
+    **Longer line**
+
+    The same slope, extended further.
+  {/if}
+</card>
+
+## 5. Energy curves
+
+<card gap={2}>
+  <svg viewBox="0 0 320 255" width="100%">
+    <path d="M35 10 V225 H308" stroke="currentColor" strokeWidth="1.4" fill="none"/>
+    {#each [2700,6056.25,10500] as c,i}
+      <path d={Array.from({length:181},(_,j)=>{const x=10+j*1.4;return `${j===0?"M":"L"}${35+x},${225-c/x}`}).join(" ")} stroke={i===1?"#16a34a":"#94a3b8"} strokeWidth={i===1?2.5:1.5} fill="none" opacity={i===1?1:.6}/>
+    {/each}
+    <circle cx="162.5" cy="130" r="5" fill="#16a34a" stroke="white" strokeWidth="1.5"/>
+    <text x="195" y="87" fill="#16a34a" fontSize="11">Chosen point</text>
+  </svg>
+  <math block value="\\max_{x\\geq0} U(x)"/>
+  <caption textAlign="center">Subject to</caption>
+  <math block value="kx\\leq F_{max}"/>
+</card>
+
+At the optimum:
+
+\[
+\frac{dU}{dx}=kx
+\]
+
+---
+
+**Key points:**
+
+- Stiffness sets the slope.
+- Energy is the area under the line.

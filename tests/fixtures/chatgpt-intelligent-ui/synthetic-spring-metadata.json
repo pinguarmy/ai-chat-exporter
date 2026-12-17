@@ -1,0 +1,186 @@
+{
+  "_comment": "SYNTHETIC test fixture, not a capture. Shape copied from one real ChatGPT Intelligent UI assistant message (2026-12); every value is invented. `code` and `constants` of model_dil_v2 are omitted on purpose (compiled provider JS, never read). Pairs with synthetic-spring-parts.txt (content.parts[0]).",
+  "model_dil_v2": {
+    "fallbackMarkdown": "# Why does a spring have a restoring force?\n\n**A spring pulls back because stretching it stores energy.**\n\nimage_group{\"query\":[\"steel coil spring on white background\"],\"aspect_ratio\":\"16:9\",\"layout\":\"carousel\",\"num_per_query\":1}\n\n**Soft spring (A)**\n\n# 20 N/m\n\nStiffness\n\n**N/m**\n\n> **Slider**\n>\n> Current value unavailable.\n>\n> **Range:** 10 to 50\n>\n> **Step:** 5\n\n[Reset model]\n\n- Stiffer\n- Softer\n- Longer\nCurrent selection unavailable.\n",
+    "fallbackMarkdownVersion": 1,
+    "requiredComponents": [
+      "AsyncImage"
+    ],
+    "appData": {
+      "opGenui": {
+        "componentResults": {
+          "11111111-1111-5111-8111-111111111111": {
+            "status": "resolved",
+            "state": {
+              "frame_aspect_ratio": "16:9",
+              "is_loading": false,
+              "images": [
+                {
+                  "url": "https://example.com/springs/soft",
+                  "content_url": "https://images.openai.com/static-rsc-4/SYNTHETIC-soft-full?purpose=fullsize",
+                  "thumbnail_url": "https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline",
+                  "save_target": "image",
+                  "title": "Soft coil spring",
+                  "image_search_query": "steel coil spring on white background",
+                  "show_url": false,
+                  "content_size": {
+                    "width": 2048,
+                    "height": 1366
+                  },
+                  "thumbnail_size": {
+                    "width": 1289,
+                    "height": 860
+                  }
+                }
+              ]
+            },
+            "safe_urls": [
+              "https://example.com/springs/soft"
+            ],
+            "componentName": "AsyncImage"
+          },
+          "22222222-2222-5222-8222-222222222222": {
+            "status": "resolved",
+            "state": {
+              "frame_aspect_ratio": "16:9",
+              "is_loading": false,
+              "images": [
+                {
+                  "url": "https://example.com/springs/stiff",
+                  "content_url": "https://images.openai.com/static-rsc-4/SYNTHETIC-stiff-full?purpose=fullsize",
+                  "thumbnail_url": "https://images.openai.com/static-rsc-4/SYNTHETIC-stiff-thumb?purpose=inline",
+                  "original_content_url": "https://cdn.example.com/stiff.jpg",
+                  "save_target": "image",
+                  "title": "Industrial spring",
+                  "image_search_query": "heavy industrial spring close up",
+                  "show_url": true,
+                  "content_size": {
+                    "width": 2048,
+                    "height": 1366
+                  },
+                  "thumbnail_size": {
+                    "width": 1289,
+                    "height": 860
+                  }
+                }
+              ]
+            },
+            "safe_urls": [
+              "https://example.com/springs/stiff"
+            ],
+            "componentName": "AsyncImage"
+          },
+          "33333333-3333-5333-8333-333333333333": {
+            "status": "resolved",
+            "state": {
+              "frame_aspect_ratio": "1:1",
+              "frame_max_width": "76px",
+              "is_loading": false,
+              "images": [
+                {
+                  "url": "https://example.com/springs/single",
+                  "content_url": "https://images.openai.com/static-rsc-4/SYNTHETIC-single-full?purpose=fullsize",
+                  "thumbnail_url": "https://images.openai.com/static-rsc-4/SYNTHETIC-single-thumb?purpose=inline",
+                  "save_target": "image",
+                  "title": "Single spring",
+                  "image_search_query": "single spring isolated",
+                  "show_url": true,
+                  "content_size": {
+                    "width": 1000,
+                    "height": 1000
+                  },
+                  "thumbnail_size": {
+                    "width": 1000,
+                    "height": 1000
+                  }
+                }
+              ]
+            },
+            "safe_urls": [
+              "https://example.com/springs/single"
+            ],
+            "componentName": "AsyncImage"
+          }
+        },
+        "interactionSurface": "mainline",
+        "modelDataBindings": {}
+      }
+    }
+  },
+  "content_references": [
+    {
+      "type": "hidden",
+      "matched_text": "",
+      "start_idx": 0,
+      "end_idx": 0,
+      "safe_urls": [
+        "https://example.com/springs/soft"
+      ]
+    }
+  ],
+  "view_state": {
+    "root": {
+      "k": 20,
+      "d": 5,
+      "mass": 2,
+      "scenario": "stiffer"
+    }
+  },
+  "genui_components": [
+    {
+      "type": "async_image",
+      "tree_range": [
+        6,
+        7
+      ],
+      "start_index": 180,
+      "end_index": 262,
+      "component_resolution_id": "11111111-1111-5111-8111-111111111111",
+      "genui_attributes": {
+        "aspectRatio": "16:9"
+      },
+      "safe_urls": [
+        {
+          "url": "https://example.com/springs/soft"
+        }
+      ]
+    },
+    {
+      "type": "async_image",
+      "tree_range": [
+        12,
+        13
+      ],
+      "start_index": 360,
+      "end_index": 436,
+      "component_resolution_id": "22222222-2222-5222-8222-222222222222",
+      "genui_attributes": {
+        "aspectRatio": "16:9"
+      },
+      "safe_urls": [
+        {
+          "url": "https://example.com/springs/stiff"
+        }
+      ]
+    },
+    {
+      "type": "async_image",
+      "tree_range": [
+        182,
+        183
+      ],
+      "start_index": 5000,
+      "end_index": 5080,
+      "component_resolution_id": "33333333-3333-5333-8333-333333333333",
+      "genui_attributes": {
+        "aspectRatio": "1:1",
+        "maxWidth": "76px"
+      },
+      "safe_urls": [
+        {
+          "url": "https://example.com/springs/single"
+        }
+      ]
+    }
+  ]
+}
