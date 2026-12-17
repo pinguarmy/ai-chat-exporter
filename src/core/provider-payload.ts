@@ -70,8 +70,16 @@ export interface ChatGptPayloadMessage {
     content_references?: unknown
     citations?: unknown
     aggregate_result?: { messages?: ChatGptAggregateResultMessage[] }
-    /** Intelligent UI data; `fallbackMarkdown` is read defensively. Reverse-engineered. */
+    /**
+     * Intelligent UI data, read defensively (reverse-engineered from one reply):
+     * `fallbackMarkdown` and resolved `appData.opGenui.componentResults`. Its
+     * compiled `code` is never read. See `core/dil-render.ts`.
+     */
     model_dil_v2?: unknown
+    /** Intelligent UI state the reply was left in (`root[name]`). */
+    view_state?: unknown
+    /** Intelligent UI components in document order (`async_image` …). */
+    genui_components?: unknown
   }
   content?: {
     content_type?: string
