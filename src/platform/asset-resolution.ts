@@ -1,6 +1,6 @@
 /**
  * Export-time image download through an open provider tab (ChatGPT, Grok)
- * or the extension background (Gemini, see platform/gemini-image-access.ts).
+ * or the extension background (Gemini and ChatGPT web images, see platform/image-host-access.ts).
  *
  * The provider page's content script holds the user's session (cookies and
  * the parser's in-memory token), so the exporter (popup, preview tab or
@@ -12,6 +12,7 @@
 import type { AttachmentAssetRef, Conversation, ExportOptions } from '../core/types'
 import {
   hasPendingAssets,
+  isBackgroundAssetRef,
   markPendingAssetsFailed,
   resolveConversationAssets,
   shouldResolveExportAssets,
@@ -88,10 +89,10 @@ export function createProviderTabAssetFetcher(
 ): AssetFetcher {
   const tabs = new Map<TabAssetProvider, Promise<number[]>>()
   return async ref => {
-    if (ref.provider === 'gemini') return { status: 'failed', reason: 'unavailable' }
+    if (isBackgroundAssetRef(ref)) return { status: 'failed', reason: 'unavailable' }
     let candidates = tabs.get(ref.provider)
     if (!candidates) {
-      const refConversationId = ref.provider === 'chatgpt' ? ref.conversationId : undefined
+      const refConversationId = 'conversationId' in ref ? ref.conversationId : undefined
       candidates = candidateTabs(ref.provider, refConversationId ?? conversationId, preferTabId)
       tabs.set(ref.provider, candidates)
     }
@@ -105,11 +106,14 @@ export function createProviderTabAssetFetcher(
   }
 }
 
-/** Gemini images through the background worker (from popup and preview pages). */
-export const resolveGeminiAssetThroughBackground: AssetFetcher = async ref => {
-  if (ref.provider !== 'gemini') return { status: 'failed', reason: 'invalid_reference' }
+/** Gemini and ChatGPT web images through the background worker (from popup and preview pages). */
+export const resolveAssetThroughBackground: AssetFetcher = async ref => {
+  if (!isBackgroundAssetRef(ref)) return { status: 'failed', reason: 'invalid_reference' }
   try {
-    const response = await sendBackgroundMessage({ type: 'RESOLVE_GEMINI_ASSET', data: { ref } })
+    const response = await sendBackgroundMessage({
+      type: 'RESOLVE_BACKGROUND_ASSET',
+      data: { ref }
+    })
     return isOutcome(response?.data) ? response.data : { status: 'failed', reason: 'unavailable' }
   } catch {
     return { status: 'failed', reason: 'unavailable' }
@@ -117,17 +121,18 @@ export const resolveGeminiAssetThroughBackground: AssetFetcher = async ref => {
 }
 
 /**
- * Route each image to where its bytes can be read: ChatGPT and Grok through
- * their provider tab, Gemini through the extension background (`gemini`
- * replaces that route inside the background worker itself).
+ * Route each image to where its bytes can be read: ChatGPT files and Grok
+ * through their provider tab, Gemini and ChatGPT web images through the
+ * extension background (`background` replaces that route inside the
+ * background worker itself).
  */
 export function createExportAssetFetcher(
   conversationId: string | undefined,
   preferTabId?: number,
-  gemini: AssetFetcher = resolveGeminiAssetThroughBackground
+  background: AssetFetcher = resolveAssetThroughBackground
 ): AssetFetcher {
   const tab = createProviderTabAssetFetcher(conversationId, preferTabId)
-  return (ref, signal) => (ref.provider === 'gemini' ? gemini(ref, signal) : tab(ref, signal))
+  return (ref, signal) => (isBackgroundAssetRef(ref) ? background(ref, signal) : tab(ref, signal))
 }
 
 /**
@@ -140,13 +145,21 @@ export function createExportAssetFetcher(
 export async function prepareExportAssets(
   conversation: Conversation,
   options: ExportOptions,
-  control: { signal?: AbortSignal; preferTabId?: number; resolveGeminiAsset?: AssetFetcher } = {}
+  control: {
+    signal?: AbortSignal
+    preferTabId?: number
+    resolveBackgroundAsset?: AssetFetcher
+  } = {}
 ): Promise<Conversation> {
   if (!shouldResolveExportAssets(options) || !hasPendingAssets(conversation)) return conversation
   try {
     const { conversation: resolved } = await resolveConversationAssets(
       conversation,
-      createExportAssetFetcher(conversation.id, control.preferTabId, control.resolveGeminiAsset),
+      createExportAssetFetcher(
+        conversation.id,
+        control.preferTabId,
+        control.resolveBackgroundAsset
+      ),
       { signal: control.signal }
     )
     return resolved

@@ -104,8 +104,54 @@ export function createDilImageResolver(metadata: unknown): DilImageResolver {
   }
 }
 
+const escapeImageUrl = (url: string) => url.replace(/\)/g, '%29').replace(/\s/g, '%20')
+
 /** One image as a Markdown image, with the URL escaped like other inline images. */
 export function markdownImage(image: DilImage, maxWidth?: number): string {
-  const url = image.url.replace(/\)/g, '%29').replace(/\s/g, '%20')
+  const url = escapeImageUrl(image.url)
   return `![${image.title}](${maxWidth ? withImageWidthHint(url, maxWidth) : url})`
+}
+
+/**
+ * Host of the web-search images ChatGPT resolves for Intelligent UI replies.
+ * The images are public, but the host sends no CORS headers, so a PDF cannot
+ * draw them; the extension background downloads them for PDF/ZIP exports.
+ */
+export const CHATGPT_WEB_IMAGE_ORIGINS = ['https://images.openai.com/*']
+
+/** True for an https URL on images.openai.com (default port, no credentials). */
+export function isChatGptWebImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 4096 || /\s/.test(value)) return false
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 'images.openai.com' &&
+      !url.port &&
+      !url.username &&
+      !url.password
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Every images.openai.com image URL this reply's metadata resolved, written
+ * exactly as `markdownImage` writes it (so it matches the Markdown image).
+ */
+export function dilWebImageUrls(metadata: unknown): Set<string> {
+  const urls = new Set<string>()
+  const results = readPath(metadata, 'model_dil_v2', 'appData', 'opGenui', 'componentResults')
+  if (!isRecord(results)) return urls
+  for (const result of Object.values(results)) {
+    if (!isRecord(result) || result.componentName !== 'AsyncImage') continue
+    if (result.status !== 'resolved') continue
+    const images = readPath(result, 'state', 'images')
+    for (const image of Array.isArray(images) ? images.filter(isRecord).slice(0, 20) : []) {
+      const resolved = toImage(image, '')
+      if (resolved && isChatGptWebImageUrl(resolved.url)) urls.add(escapeImageUrl(resolved.url))
+    }
+  }
+  return urls
 }

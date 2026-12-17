@@ -43,7 +43,7 @@ export class ChatGptAssetDownloader {
   }
 
   async download(ref: AttachmentAssetRef): Promise<AssetFetchOutcome> {
-    if (ref?.provider !== 'chatgpt' || !isChatGptFileId(ref.fileId))
+    if (ref?.provider !== 'chatgpt' || !('fileId' in ref) || !isChatGptFileId(ref.fileId))
       return { status: 'failed', reason: 'invalid_reference' }
     if (this.cooldown.active) return { status: 'rate_limited' }
     try {

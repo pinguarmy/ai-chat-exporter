@@ -20,7 +20,7 @@ import type {
   ConversationListItem,
   ExportablePlatform,
   ExtensionSettings,
-  GeminiAssetRef
+  BackgroundAssetRef
 } from '../core/types'
 import type { AssetFetchOutcome } from '../core/asset-resolution'
 import type { ManualExportJob } from './manual-export-job'
@@ -70,8 +70,8 @@ export interface BackgroundMessageSpec {
   SCHEDULED_EXPORT_CLEAR_HISTORY: Spec<NoData, true>
   SCHEDULED_EXPORT_STOP: Spec<NoData, boolean>
   GET_EXPORTED_CONVERSATION_IDS: Spec<ExportablePlatform, string[]>
-  /** Download one Gemini image for a PDF/ZIP export (extension pages only). */
-  RESOLVE_GEMINI_ASSET: Spec<{ ref: GeminiAssetRef }, AssetFetchOutcome>
+  /** Download one Gemini or ChatGPT web image for a PDF/ZIP export (extension pages only). */
+  RESOLVE_BACKGROUND_ASSET: Spec<{ ref: BackgroundAssetRef }, AssetFetchOutcome>
 }
 
 export type BackgroundRequestType = keyof BackgroundMessageSpec
@@ -106,7 +106,7 @@ const REQUEST_TYPE_TABLE: Record<BackgroundRequestType, true> = {
   SCHEDULED_EXPORT_CLEAR_HISTORY: true,
   SCHEDULED_EXPORT_STOP: true,
   GET_EXPORTED_CONVERSATION_IDS: true,
-  RESOLVE_GEMINI_ASSET: true
+  RESOLVE_BACKGROUND_ASSET: true
 }
 
 export const BACKGROUND_REQUEST_TYPES = Object.freeze(

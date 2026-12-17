@@ -58,7 +58,7 @@ export const KNOWN_WARNINGS = [
       // before writing them into ZIP archives. Never bundled into the background worker
       // (scripts/verify-build.js checks that). The bundler names this shared page chunk
       // after whichever of its modules comes first, so both names are the same chunk.
-      /^chunks\/(?:export-download|gemini-image-access)-[\w-]+\.js$/,
+      /^chunks\/(?:export-download|gemini-image-access|image-host-access)-[\w-]+\.js$/,
       // DOMPurify plus the offscreen PDF render container in src/core/export-pdf.ts,
       // which receives markup that is already escaped/sanitized where it is generated.
       /^chunks\/export-pdf-download-[\w-]+\.js$/

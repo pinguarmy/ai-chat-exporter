@@ -67,7 +67,9 @@ export function embedInlineImageAttachments(
 
   // Images whose position is a Markdown image keyed by `inlineKey`: show the
   // image's current URL there (remote, downloaded bytes or archive path), or
-  // nothing when it has none (the exporter notes it after the message).
+  // nothing when it has none (the exporter notes it after the message). A
+  // display-width hint on the Markdown image is not part of the key and stays
+  // on the replacement URL.
   const keyed = new Map<string, Attachment>()
   for (const attachment of attachments || []) {
     if (attachment.type !== 'image' || !attachment.inlineKey) continue
@@ -75,15 +77,17 @@ export function embedInlineImageAttachments(
     if (!keyed.has(key)) keyed.set(key, attachment)
   }
   content = String(content || '').replace(MARKDOWN_IMAGE_PARTS, (markdown, alt: string, url) => {
-    const key = imageUrlKey(url)
+    const hinted = splitImageWidthHint(imageUrlKey(url))
+    const key = hinted.url
     const image = keyed.get(key)
     if (!image) return key.startsWith(PROVIDER_IMAGE_MARKER_SCHEME) ? '' : markdown
     if (!image.url?.trim()) return ''
-    return `![${alt}](${imageUrlKey(image.url)})`
+    const replacement = imageUrlKey(image.url)
+    return `![${alt}](${hinted.maxWidth ? withImageWidthHint(replacement, hinted.maxWidth) : replacement})`
   })
 
   for (const match of content.matchAll(MARKDOWN_IMAGE)) {
-    referenced.add(imageUrlKey(match[1]))
+    referenced.add(splitImageWidthHint(imageUrlKey(match[1])).url)
   }
 
   for (const image of images) {

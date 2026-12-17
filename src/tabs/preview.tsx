@@ -16,10 +16,7 @@ import {
 import { conversationDetails } from '../core/export-header'
 import { preparePreviewMessage, shouldShowHeaderMetadata } from '../core/preview-message'
 import { exportConversationFile } from '../platform/export-download'
-import {
-  exportNeedsGeminiImageAccess,
-  requestGeminiImageAccess
-} from '../platform/gemini-image-access'
+import { requestExportImageHostAccess } from '../platform/image-host-access'
 import { buildExportOptions } from '../core/export-options'
 import {
   analyzeConversationIntegrity,
@@ -394,9 +391,7 @@ export default function Preview() {
     }
     // Asked before any await: optional host access needs the click's gesture.
     const target = partial ? displayed : conversation!
-    const imageAccess = exportNeedsGeminiImageAccess(target, options)
-      ? requestGeminiImageAccess()
-      : undefined
+    const imageAccess = requestExportImageHostAccess(target, options)
     const controller = new AbortController()
     downloadController.current = controller
     setDownloading(true)

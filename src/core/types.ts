@@ -74,8 +74,9 @@ export interface Attachment {
   assetStatus?: 'embedded' | 'failed'
   /**
    * The URL of the Markdown image in the message content that marks where
-   * this image appears (Grok: its remote URL; Gemini: an internal
-   * `provider-image:` marker). Exporters swap it for the image's current
+   * this image appears (Grok and ChatGPT web images: their remote URL, any
+   * `#ace-max-width` hint ignored; Gemini: an internal `provider-image:`
+   * marker). Exporters swap it for the image's current
    * `url`, or drop it when the image has none. Share copies drop it.
    */
   inlineKey?: string
@@ -107,8 +108,24 @@ export interface GeminiAssetRef {
   url: string
 }
 
+/**
+ * Web-search image of a ChatGPT Intelligent UI reply on https://images.openai.com.
+ * The URL is public and already in the transcript, but the host sends no CORS
+ * headers, so the extension background downloads it (without cookies) at
+ * export time.
+ */
+export interface ChatGptWebImageRef {
+  provider: 'chatgpt'
+  kind: 'web-image'
+  url: string
+}
+
+/** References the extension background downloads (it holds the optional host permissions). */
+export type BackgroundAssetRef = GeminiAssetRef | ChatGptWebImageRef
+
 /** Provider asset references; other providers add their own variant here. */
-export type AttachmentAssetRef = ChatGptAssetRef | GrokAssetRef | GeminiAssetRef
+export type AttachmentAssetRef =
+  ChatGptAssetRef | ChatGptWebImageRef | GrokAssetRef | GeminiAssetRef
 
 /**
  * Represents a code block in a message

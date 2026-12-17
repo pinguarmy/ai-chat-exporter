@@ -2,18 +2,27 @@
  * Export-time download of provider images (PDF and ZIP only).
  *
  * Parsers keep an opaque `assetRef` next to `url: ''` for images the provider
- * only exposes as private handles (ChatGPT, Gemini), or next to a public
- * remote URL that does not load outside the provider (Grok). Right before a
- * PDF or ZIP is rendered, the exporter downloads those bytes (see
+ * only exposes as private handles (ChatGPT files, Gemini), or next to a public
+ * remote URL that does not load outside the provider (Grok) or cannot be
+ * drawn into a PDF for lack of CORS headers (ChatGPT web images). Right before
+ * a PDF or ZIP is rendered, the exporter downloads those bytes (see
  * platform/asset-resolution.ts) and this module folds the answers into a copy
  * of the conversation: `url` becomes a raster data URL with
- * `assetStatus: 'embedded'`. A failed image without a URL is marked
- * `assetStatus: 'failed'` so the export says it could not be downloaded
- * instead of silently dropping it; one with a remote URL keeps that URL.
+ * `assetStatus: 'embedded'`. A failed image is marked `assetStatus: 'failed'`
+ * with no URL so the export says it could not be downloaded instead of
+ * silently dropping it or leaving an empty frame; only a Grok image keeps its
+ * remote URL (the export links it, as before).
  *
  * Pure: the fetcher is injected. Never logs references, URLs or bytes.
  */
-import type { Attachment, AttachmentAssetRef, Conversation, ExportOptions } from './types'
+import type {
+  Attachment,
+  AttachmentAssetRef,
+  BackgroundAssetRef,
+  ChatGptWebImageRef,
+  Conversation,
+  ExportOptions
+} from './types'
 import { dataUrlByteLength, isRasterDataUrl } from './image-bytes'
 import { throwIfExportCancelled } from './export-cancel'
 
@@ -76,10 +85,25 @@ export function shouldResolveExportAssets(
 
 /**
  * The remote URL an export may still show when the bytes are not embedded:
- * Grok's public asset URL. ChatGPT and Gemini references are never shown.
+ * Grok's public asset URL, or a ChatGPT web image's public URL (Markdown
+ * keeps linking it). ChatGPT file and Gemini references are never shown.
  */
 export function assetRefPublicUrl(ref: AttachmentAssetRef | undefined): string {
-  return ref?.provider === 'grok' ? ref.url : ''
+  return ref?.provider === 'grok' || (ref && isChatGptWebImageRef(ref)) ? ref.url : ''
+}
+
+/** A ChatGPT Intelligent UI web-search image (public URL, downloaded without cookies). */
+export function isChatGptWebImageRef(ref: AttachmentAssetRef): ref is ChatGptWebImageRef {
+  return ref.provider === 'chatgpt' && 'kind' in ref && ref.kind === 'web-image'
+}
+
+/**
+ * References only the extension background can download (it holds the
+ * optional host permissions): Gemini images and ChatGPT web images. The rest
+ * are downloaded by their provider's page.
+ */
+export function isBackgroundAssetRef(ref: AttachmentAssetRef): ref is BackgroundAssetRef {
+  return ref.provider === 'gemini' || isChatGptWebImageRef(ref)
 }
 
 function needsResolution(attachment: Attachment): attachment is Attachment & {
@@ -94,17 +118,16 @@ function needsResolution(attachment: Attachment): attachment is Attachment & {
 }
 
 const refKey = (ref: AttachmentAssetRef) =>
-  `${ref.provider}\u0000${ref.provider === 'chatgpt' ? ref.fileId : ref.url}`
+  `${ref.provider}\u0000${'fileId' in ref ? ref.fileId : ref.url}`
 
-/** True when at least one image (of `provider`, when given) can still be downloaded. */
+/** True when at least one image (matching `filter`, when given) can still be downloaded. */
 export function hasPendingAssets(
   conversation: Conversation,
-  provider?: AttachmentAssetRef['provider']
+  filter?: (ref: AttachmentAssetRef) => boolean
 ): boolean {
   return conversation.messages.some(message =>
     (message.attachments || []).some(
-      attachment =>
-        needsResolution(attachment) && (!provider || attachment.assetRef.provider === provider)
+      attachment => needsResolution(attachment) && (!filter || filter(attachment.assetRef))
     )
   )
 }
@@ -124,8 +147,10 @@ function applyOutcomes(
         const outcome = outcomes.get(refKey(attachment.assetRef))
         if (outcome?.status === 'resolved')
           return { ...attachment, url: outcome.dataUrl, assetStatus: 'embedded' as const }
-        // A remote URL stays as it was (the export links it, as before).
-        return attachment.url ? attachment : { ...attachment, assetStatus: 'failed' as const }
+        // A Grok image keeps its remote URL (the export links it, as before);
+        // any other failed image becomes a "could not be downloaded" note.
+        if (attachment.url && attachment.assetRef.provider === 'grok') return attachment
+        return { ...attachment, url: '', assetStatus: 'failed' as const }
       })
     }
   })

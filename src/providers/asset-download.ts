@@ -1,11 +1,17 @@
 /**
- * Shared steps of the export-time image downloaders (ChatGPT and Grok in the
- * provider page, Gemini in the extension background): bounded reads, raster
- * sniffing, throttle cooldown and the mapping of errors to outcomes.
+ * Shared steps of the export-time image downloaders (ChatGPT files and Grok
+ * in the provider page, Gemini and ChatGPT web images in the extension
+ * background): bounded reads, raster sniffing, throttle cooldown and the
+ * mapping of errors to outcomes.
  *
  * Never logs URLs, references or bytes.
  */
-import type { AssetFailureReason, AssetFetchOutcome } from '../core/asset-resolution'
+import type { AttachmentAssetRef } from '../core/types'
+import {
+  ASSET_LIMITS,
+  type AssetFailureReason,
+  type AssetFetchOutcome
+} from '../core/asset-resolution'
 import { rasterImageDataUrl } from '../core/image-bytes'
 import {
   isProviderRateLimitError,
@@ -101,5 +107,61 @@ export class AssetDownloadCooldown {
     const dataUrl = rasterImageDataUrl(await readLimitedBytes(response, maxBytes))
     if (!dataUrl) throw assetFailed('unsupported_type')
     return dataUrl
+  }
+}
+
+export interface HostImageDownloaderDeps {
+  fetch?: typeof fetch
+  now?: () => number
+  timeoutMs?: number
+  maxImageBytes?: number
+}
+
+/** Where one kind of host image comes from (see the subclasses). */
+export interface HostImageRoute {
+  /** The URL to request for a reference, or null when the reference is not this route's. */
+  downloadUrl(ref: AttachmentAssetRef): string | null
+  /** Whether the response's final URL (after redirects) is still on an allowed host. */
+  isAllowedUrl(url: string): boolean
+  credentials: RequestCredentials
+}
+
+/**
+ * Downloads an image straight from its host in the extension background,
+ * which holds that host's optional permission. Bytes whose final URL left the
+ * allowed hosts are discarded.
+ */
+export class HostImageDownloader {
+  private readonly cooldown: AssetDownloadCooldown
+
+  constructor(
+    private readonly route: HostImageRoute,
+    private readonly deps: HostImageDownloaderDeps = {}
+  ) {
+    this.cooldown = new AssetDownloadCooldown(() => this.deps.now?.() ?? Date.now())
+  }
+
+  async download(ref: AttachmentAssetRef): Promise<AssetFetchOutcome> {
+    const url = ref ? this.route.downloadUrl(ref) : null
+    if (!url) return { status: 'failed', reason: 'invalid_reference' }
+    if (this.cooldown.active) return { status: 'rate_limited' }
+    try {
+      const fetcher = this.deps.fetch ?? globalThis.fetch.bind(globalThis)
+      const response = await fetcher(url, {
+        credentials: this.route.credentials,
+        redirect: 'follow',
+        signal: AbortSignal.timeout(this.deps.timeoutMs ?? 30_000)
+      })
+      if (!this.route.isAllowedUrl(response.url || url)) throw assetFailed('invalid_reference')
+      return {
+        status: 'resolved',
+        dataUrl: await this.cooldown.rasterDataUrl(
+          response,
+          this.deps.maxImageBytes ?? ASSET_LIMITS.maxImageBytes
+        )
+      }
+    } catch (error) {
+      return this.cooldown.outcomeFromError(error)
+    }
   }
 }

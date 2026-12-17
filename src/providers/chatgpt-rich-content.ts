@@ -1,7 +1,9 @@
-import { createDilImageResolver, markdownImage } from '../core/dil-images'
+import { createDilImageResolver, dilWebImageUrls, markdownImage } from '../core/dil-images'
 import { renderDilMarkdown } from '../core/dil-render'
+import { splitImageWidthHint } from '../core/inline-media'
 import { readPath } from '../core/provider-payload'
 import { hasUnrenderableChatGptUi } from '../core/static-chatgpt-ui'
+import type { Attachment } from '../core/types'
 
 /**
  * Choose the text of one ChatGPT message before reference normalization.
@@ -90,4 +92,32 @@ function resolveImageGroupMarkers(text: string, metadata: unknown): string {
   // A removed marker that stood alone between blank lines takes one with it.
   if (!DROPPED) return resolved
   return resolved.split(`\n\n${DROPPED}\n\n`).join('\n\n').split(DROPPED).join('')
+}
+
+const MARKDOWN_IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/g
+
+/**
+ * Image attachments for the Intelligent UI web-search images shown in a
+ * message's final text: Markdown images whose URL (width hint aside) is one of
+ * the images.openai.com images this reply's metadata resolved. Each keeps its
+ * remote URL (Markdown exports link it) and is keyed to its Markdown position
+ * so PDF/ZIP exports can swap in downloaded bytes there. One attachment per URL.
+ */
+export function chatGptWebImageAttachments(content: string, metadata: unknown): Attachment[] {
+  if (!content.includes('images.openai.com')) return []
+  const known = dilWebImageUrls(metadata)
+  if (!known.size) return []
+  const images = new Map<string, Attachment>()
+  for (const [, alt, rawUrl] of content.matchAll(MARKDOWN_IMAGE)) {
+    const url = splitImageWidthHint(rawUrl).url
+    if (!known.has(url) || images.has(url)) continue
+    images.set(url, {
+      type: 'image',
+      url,
+      name: alt.trim() || 'Image',
+      assetRef: { provider: 'chatgpt', kind: 'web-image', url },
+      inlineKey: url
+    })
+  }
+  return [...images.values()]
 }

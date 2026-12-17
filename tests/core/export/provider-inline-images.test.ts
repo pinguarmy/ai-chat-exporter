@@ -100,7 +100,7 @@ describe('Grok image bytes (synthetic)', () => {
   it('resolves the remote image once and keeps it inline in the PDF HTML', async () => {
     const source = conversation('grok')
     expect(hasPendingAssets(source)).toBe(true)
-    expect(hasPendingAssets(source, 'gemini')).toBe(false)
+    expect(hasPendingAssets(source, ref => ref.provider === 'gemini')).toBe(false)
     const { conversation: rendered, summary } = await resolveConversationAssets(source, resolveAll)
     expect(summary.embedded).toBe(1)
     expect(rendered.messages[1].attachments?.[0]).toMatchObject({

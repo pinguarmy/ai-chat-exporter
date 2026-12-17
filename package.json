@@ -97,7 +97,8 @@
     ],
     "optional_host_permissions": [
       "https://lh3.googleusercontent.com/*",
-      "https://lh3.google.com/*"
+      "https://lh3.google.com/*",
+      "https://images.openai.com/*"
     ],
     "browser_specific_settings": {
       "gecko": {

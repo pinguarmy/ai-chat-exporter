@@ -5,10 +5,7 @@
  */
 
 import { exportConversationFile } from '../../../platform/export-download'
-import {
-  exportNeedsGeminiImageAccess,
-  requestGeminiImageAccess
-} from '../../../platform/gemini-image-access'
+import { requestExportImageHostAccess } from '../../../platform/image-host-access'
 import { buildExportOptions } from '../../../core/export-options'
 import { isExportCancelledError } from '../../../core/export-cancel'
 import { asUnverifiedCopy } from '../../../core/export-scope'
@@ -88,12 +85,10 @@ export function useCurrentExport({ T, conversation, format, settings, run, statu
     }
     // Asked here, inside the click, because browsers grant optional host
     // access only from a user gesture. Declining exports placeholders.
-    const imageAccess = exportNeedsGeminiImageAccess(
+    const imageAccess = requestExportImageHostAccess(
       conversation,
       buildExportOptions(format, settings ?? undefined)
     )
-      ? requestGeminiImageAccess()
-      : undefined
     void runExport(async () => {
       await imageAccess
       return conversation

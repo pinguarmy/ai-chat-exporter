@@ -1,5 +1,8 @@
 import { normalizeChatGptReferences } from '../providers/chatgpt-references'
-import { selectChatGptMessageText } from '../providers/chatgpt-rich-content'
+import {
+  chatGptWebImageAttachments,
+  selectChatGptMessageText
+} from '../providers/chatgpt-rich-content'
 import { extractChatGptEvents } from '../core/execution-trace'
 /**
  * ChatGPT DOM Parser Content Script
@@ -590,9 +593,11 @@ export class ChatGPTParser implements ProviderParser {
                   selectChatGptMessageText(rawContent, msg.metadata, role),
                   msg.metadata?.content_references ?? msg.metadata?.citations
                 )
+              const webImages =
+                role === 'assistant' ? chatGptWebImageAttachments(content, msg.metadata) : []
               const partAttachments =
                 role === 'assistant' && (content.trim() || ownAttachments.length > 0)
-                  ? [...toolImages.take(), ...ownAttachments]
+                  ? [...toolImages.take(), ...ownAttachments, ...webImages]
                   : ownAttachments
               if (content.trim() || partAttachments.length > 0) {
                 modelName ||= chatGptModelName(
@@ -663,9 +668,11 @@ export class ChatGPTParser implements ProviderParser {
                 selectChatGptMessageText(rawContent, msg.metadata, role),
                 msg.metadata?.content_references ?? msg.metadata?.citations
               )
+            const webImages =
+              role === 'assistant' ? chatGptWebImageAttachments(content, msg.metadata) : []
             const partAttachments =
               role === 'assistant' && (content.trim() || ownAttachments.length > 0)
-                ? [...toolImages.take(), ...ownAttachments]
+                ? [...toolImages.take(), ...ownAttachments, ...webImages]
                 : ownAttachments
             if (content.trim() || partAttachments.length > 0) {
               modelName ||= chatGptModelName(
