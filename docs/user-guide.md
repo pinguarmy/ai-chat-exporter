@@ -136,10 +136,27 @@ show them as text instead:
   and 10 series; a final `… (+N)` row or column says how many were left out.
 - **Writing blocks** (for example an email draft) become a bold subject line
   followed by the text of the draft.
-- **Intelligent UI replies** (cards, carousels and other components) are
-  exported from the plain Markdown version ChatGPT keeps of the same reply when
-  the components cannot be shown. Simple card grids that the PDF and preview can
-  draw keep their layout.
+- **Intelligent UI replies** (cards, sliders, interactive charts and other
+  components) are rendered once, as a static snapshot in the state the reply
+  was left in:
+  - charts drawn by the reply become SVG diagrams (see below);
+  - computed numbers and text are filled in, and only the branch of a
+    conditional that applies is shown;
+  - a slider becomes one line such as *Slider: 20 (range 10–50, step 5)*, and a
+    choice of options shows the selected one as **[Selected]**;
+  - images the reply searched for become ordinary remote images (ChatGPT's
+    thumbnail), like other images in a reply; images that never loaded are
+    left out;
+  - legend colours become coloured circles (🔵 🟢 🔴 …); buttons are left out.
+
+  When a reply uses something this snapshot cannot reproduce faithfully, the
+  export falls back to the plain Markdown version ChatGPT keeps of the same
+  reply. That version has no charts and may say "Current value unavailable".
+  Its image carousels still show the resolved images, or are left out; they are
+  not reported as unresolved references. Simple card grids that the PDF and
+  preview can draw keep their layout. The Intelligent UI format is
+  undocumented: its support is reverse-engineered from a single real reply and
+  may miss constructs other replies use.
 - **Web image carousels** become references to the pages the images came from,
   following your citation setting; the images themselves are not downloaded.
   Other display-only markers are removed or replaced by their short
