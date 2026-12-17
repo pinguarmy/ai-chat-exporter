@@ -90,7 +90,15 @@ with "image could not be downloaded" notes. Background bulk exports use the
 access only if you granted it earlier; they never ask. Standalone Markdown notes
 that the image is included in PDF and ZIP exports and never contains the image
 link. Gemini's image data is undocumented and read defensively: if Google
-changes it, the images are simply left out. Neither route is live-tested. Enable **Include tool trace** separately to include provider-exposed
+changes it, the images are simply left out. Neither route is live-tested.
+
+ChatGPT Intelligent UI replies can show web-search pictures from
+`images.openai.com`. The first time you export such a chat to PDF or ZIP from
+the popup or the preview, the browser asks you to allow access to
+`images.openai.com`. Allow it to embed the pictures where they appeared, at
+about the size ChatGPT showed them; decline and the export continues with
+"image could not be downloaded" notes. Background bulk exports use the access
+only if you granted it earlier. Standalone Markdown keeps the image links. Enable **Include tool trace** separately to include provider-exposed
 ChatGPT tool arguments/results. Other providers report unavailable trace coverage;
 this is not a full internal execution history.
 

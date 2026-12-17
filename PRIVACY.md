@@ -62,6 +62,17 @@ or remove the access later in the browser's extension settings; the export then
 shows a placeholder where each image was. Gemini image links are never written
 into exported files, logs or share copies.
 
+For ChatGPT, the web-search pictures shown inside Intelligent UI replies are
+public images on `images.openai.com`. A PDF cannot draw them directly (the host
+does not allow other pages to read them), so when you export such a
+conversation to PDF or ZIP the extension asks for optional access to
+`images.openai.com` (only from your export click, only when such images are
+present). With access, the extension downloads each image once, without
+cookies, and writes the bytes into the PDF or the ZIP's `assets/` folder on
+your device. If you decline, the export notes that the image could not be
+downloaded. Standalone Markdown keeps the image link that ChatGPT's reply
+already contains.
+
 Diagrams are drawn locally. SVG diagrams are sanitized and shown as images, and
 Mermaid diagrams are rendered by the Mermaid library bundled with the extension
 (MIT licensed, no remote code); their source never leaves your browser.
@@ -119,6 +130,7 @@ computer; delete those files separately if you no longer want them.
 | `downloads` | Save exported files to your computer |
 | `alarms` | Check enabled export schedules and resume a paused background export |
 | `lh3.googleusercontent.com`, `lh3.google.com` (optional) | Download Gemini generated images into PDF and ZIP exports; requested from the export click only when needed |
+| `images.openai.com` (optional) | Download the public web-search images of ChatGPT Intelligent UI replies into PDF and ZIP exports, without cookies; requested from the export click only when needed |
 
 ## Contact
 

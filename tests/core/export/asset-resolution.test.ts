@@ -45,7 +45,7 @@ describe('export-time asset resolution', () => {
   it('downloads each reference once and keeps the original untouched', async () => {
     const source = conversation([[image('file_a'), image('file_b')], [image('file_a')]])
     const fetcher = vi.fn<AssetFetcher>(async ref =>
-      ref.provider === 'chatgpt' && ref.fileId === 'file_a'
+      'fileId' in ref && ref.fileId === 'file_a'
         ? { status: 'resolved', dataUrl: PNG_URL }
         : { status: 'failed', reason: 'unavailable' }
     )
@@ -79,7 +79,7 @@ describe('export-time asset resolution', () => {
   it('rejects data that is not a raster image and enforces the size budgets', async () => {
     const source = conversation([[image('file_svg'), image('file_a'), image('file_b')]])
     const fetcher: AssetFetcher = async ref =>
-      ref.provider === 'chatgpt' && ref.fileId === 'file_svg'
+      'fileId' in ref && ref.fileId === 'file_svg'
         ? { status: 'resolved', dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }
         : { status: 'resolved', dataUrl: PNG_URL }
     const { conversation: resolved, summary } = await resolveConversationAssets(source, fetcher, {

@@ -198,6 +198,14 @@ describe('Intelligent UI markup rendered statically (synthetic payload)', () => 
     expect(reply.content).toContain(
       '![Soft coil spring](https://images.openai.com/static-rsc-4/SYNTHETIC-soft-thumb?purpose=inline#ace-max-width=340)'
     )
+    // The web images are attachments, so PDF/ZIP exports can embed their bytes.
+    expect(reply.attachments?.map(attachment => attachment.assetRef)).toEqual(
+      ['soft', 'stiff', 'single'].map(name => ({
+        provider: 'chatgpt',
+        kind: 'web-image',
+        url: `https://images.openai.com/static-rsc-4/SYNTHETIC-${name}-thumb?purpose=inline`
+      }))
+    )
     expect(reply.referenceDiagnostics).toBeUndefined()
     expect(parsed.verification?.transcript.verified).toBe(true)
   })

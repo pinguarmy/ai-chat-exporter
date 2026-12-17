@@ -9,7 +9,7 @@ import {
 } from '../../../src/providers/chatgpt-images'
 
 const chatGptFileId = (ref: AttachmentAssetRef | undefined) =>
-  ref?.provider === 'chatgpt' ? ref.fileId : undefined
+  ref && 'fileId' in ref ? ref.fileId : undefined
 
 let ChatGPTParser: typeof import('../../../src/contents/chatgpt-parser').ChatGPTParser
 
