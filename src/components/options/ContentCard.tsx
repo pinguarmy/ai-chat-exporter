@@ -95,8 +95,8 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
             aria-label={T('Source References')}
           >
             <option value="off">{T('Do not export references')}</option>
-            <option value="titles">{T('Titles only (recommended)')}</option>
-            <option value="safe-links">{T('Public links')}</option>
+            <option value="titles">{T('Titles only')}</option>
+            <option value="safe-links">{T('Public links (recommended)')}</option>
             <option value="all-links">{T('All sanitized links')}</option>
           </select>
         </div>

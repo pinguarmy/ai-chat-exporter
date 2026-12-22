@@ -131,7 +131,7 @@ export const estimateSize = (conv: Conversation, settings: ExtensionSettings | n
       includeImages: settings?.includeImages ?? true,
       exportArtifacts: settings?.exportArtifacts ?? true,
       includeUploadedFiles: settings?.includeUploadedFiles ?? true,
-      referenceExportMode: settings?.referenceExportMode ?? 'titles',
+      referenceExportMode: settings?.referenceExportMode ?? 'safe-links',
       locale: settings?.locale ?? 'en'
     }
     const markdown = conversationToMarkdown(conv, exportOptions)

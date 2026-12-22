@@ -117,8 +117,8 @@ export const popup = {
   'Control citation titles and private connector links':
     'AI 回答里引用的网页和文件，控制导出多少链接信息。',
   'Do not export references': '不导出引用',
-  'Titles only (recommended)': '只保留标题（推荐）',
-  'Public links': '公开链接也保留',
+  'Titles only': '只保留标题',
+  'Public links (recommended)': '公开链接（推荐）',
   'All sanitized links': '全部链接（已做脱敏）',
   Sources: '来源',
   'Transcript source': '对话来源',

@@ -119,8 +119,8 @@ export const popup = {
   'Control citation titles and private connector links':
     'Web pages and files cited in AI answers. Controls how much link information to export.',
   'Do not export references': 'Do not export references',
-  'Titles only (recommended)': 'Titles only (recommended)',
-  'Public links': 'Public links also included',
+  'Titles only': 'Titles only',
+  'Public links (recommended)': 'Public links (recommended)',
   'All sanitized links': 'All links (sanitized)',
   Sources: 'Sources',
   'Transcript source': 'Transcript source',

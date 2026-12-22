@@ -119,8 +119,8 @@ export const popup = {
   'Control citation titles and private connector links':
     'AI の回答で引用されたウェブページやファイル。エクスポートするリンク情報の量を調整します。',
   'Do not export references': '参照をエクスポートしない',
-  'Titles only (recommended)': 'タイトルのみ（推奨）',
-  'Public links': '公開リンクも保持',
+  'Titles only': 'タイトルのみ',
+  'Public links (recommended)': '公開リンク（推奨）',
   'All sanitized links': 'すべてのリンク（墨消し済み）',
   'Verified source': '検証済みソース',
   'Export Content': 'エクスポート内容',

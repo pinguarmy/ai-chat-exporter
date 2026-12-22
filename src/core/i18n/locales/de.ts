@@ -121,8 +121,8 @@ export const popup = {
   'Control citation titles and private connector links':
     'Von der KI in Antworten zitierte Webseiten und Dateien. Steuert, wie viele Linkinformationen exportiert werden.',
   'Do not export references': 'Referenzen nicht exportieren',
-  'Titles only (recommended)': 'Nur Titel (empfohlen)',
-  'Public links': 'Öffentliche Links beibehalten',
+  'Titles only': 'Nur Titel',
+  'Public links (recommended)': 'Öffentliche Links (empfohlen)',
   'All sanitized links': 'Alle bereinigten Links',
   'Verified source': 'Geprüfte Quelle',
   'Export Content': 'Exportinhalt',

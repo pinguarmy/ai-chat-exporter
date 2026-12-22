@@ -566,9 +566,9 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   skipAlreadyExported: true,
   exportArtifacts: true,
   includeUploadedFiles: true,
-  // Keep useful source labels while avoiding account-scoped Gmail/Drive URLs
-  // in files users may later share publicly.
-  referenceExportMode: 'titles',
+  // Sources stay clickable; private, account-scoped and unknown links (Gmail,
+  // Drive, connectors) are still reduced to their titles.
+  referenceExportMode: 'safe-links',
   pdfStyle: 'minimal',
   pdfTextLayer: true,
   assistantDisplayName: '',

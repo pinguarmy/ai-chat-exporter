@@ -147,8 +147,10 @@ exports stay Markdown only.
 ## Sources, thinking and search details
 
 Citations appear as numbers that match the **Sources** list under the answer.
-**Source References** decides whether that list holds titles only (the default),
-public links, or all sanitized links.
+**Source References** decides whether that list holds public links (the default),
+titles only, or all sanitized links. With public links, a source from a private
+connector such as Gmail or Drive, or one of unknown origin, still shows its title
+only. Installations from before this default keep the setting they have.
 
 Two switches, both off by default, add what happened before an answer:
 

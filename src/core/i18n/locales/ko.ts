@@ -117,8 +117,8 @@ export const popup = {
   'Control citation titles and private connector links':
     'AI 답변에서 인용한 웹페이지 및 파일입니다. 내보낼 링크 정보 수준을 설정합니다.',
   'Do not export references': '인용 내보내지 않음',
-  'Titles only (recommended)': '제목만 (권장)',
-  'Public links': '공개 링크도 포함',
+  'Titles only': '제목만',
+  'Public links (recommended)': '공개 링크 (권장)',
   'All sanitized links': '모든 링크 (마스킹됨)',
   'Verified source': '확인된 소스',
   'Export Content': '내보낼 콘텐츠',

@@ -1,3 +1,4 @@
+import { mergeExtensionSettings, type ExtensionSettings } from '../../src/core/types'
 import { describe, expect, it } from 'vitest'
 import {
   isPrivateReferenceUrl,
@@ -105,5 +106,36 @@ describe('message reference privacy', () => {
       { title: 'Public', url: 'https://example.com/public' },
       { title: 'Private', url: 'https://mail.google.com/mail/#all/abc' }
     ])
+  })
+})
+
+describe('default source reference setting', () => {
+  const shown = (settings?: Partial<ExtensionSettings>) =>
+    renderableMessageReferences(
+      [
+        { type: 'web', title: 'Public', url: 'https://example.com/a', private: false },
+        {
+          type: 'web',
+          title: 'Mail',
+          url: 'https://mail.google.com/mail/u/0/#inbox/1',
+          private: false
+        },
+        { type: 'unknown', title: 'Unknown', url: 'https://example.com/b' }
+      ],
+      mergeExtensionSettings(settings).referenceExportMode
+    ).map(reference => [reference.title, reference.url])
+
+  it('links public sources and keeps private and unknown ones as titles', () => {
+    expect(shown()).toEqual([
+      ['Public', 'https://example.com/a'],
+      ['Mail', undefined],
+      ['Unknown', undefined]
+    ])
+  })
+
+  it('keeps a stored choice of titles only', () => {
+    expect(shown({ referenceExportMode: 'titles' }).every(([, url]) => url === undefined)).toBe(
+      true
+    )
   })
 })
