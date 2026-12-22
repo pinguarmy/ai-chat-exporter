@@ -48,7 +48,7 @@ import {
   buildGeminiBatchExecuteUrl,
   buildGeminiRpcRequest,
   extractGeminiListPageToken,
-  extractGeminiMessagesFromDetailPayload,
+  extractGeminiDetail,
   mergeGeminiConversationListItems,
   parseGeminiConversationListPayload,
   parseGeminiRpcPayload,
@@ -503,11 +503,11 @@ export class GeminiParser implements ProviderParser {
       }
 
       const payload = parseGeminiRpcPayload(text, 'hNvQHb')
-      const messages = extractGeminiMessagesFromDetailPayload(payload)
+      const { messages, artifacts } = extractGeminiDetail(payload)
       if (messages.length === 0) return null
 
       // Try to extract title from the response
-      let title = requestedTitle?.trim() || 'Untitled Conversation'
+      let title = cleanDocumentTitle(requestedTitle, 'Gemini') || 'Untitled Conversation'
       const currentUrlId = window.location.pathname.match(/\/app\/([a-zA-Z0-9_-]+)/)?.[1]
       const pageTitle = currentUrlId === normalizedId ? document.title : ''
       if (!requestedTitle && pageTitle) {
@@ -521,6 +521,8 @@ export class GeminiParser implements ProviderParser {
         messages,
         createdAt: messages[0]?.timestamp,
         platform: 'gemini',
+        modelName: messages.find(message => message.modelName)?.modelName,
+        artifacts: artifacts.length ? artifacts : undefined,
         source: 'api',
         sourceCompleteness: 'verified',
         verification: createVerificationEvidence({
@@ -531,7 +533,8 @@ export class GeminiParser implements ProviderParser {
             method: 'provider-api-complete',
             reasons: ['source_verified']
           }
-        })
+        }),
+        rawProviderPayload: JSON.stringify(payload)
       })
     } catch (error) {
       if (isProviderRateLimitError(error)) throw error

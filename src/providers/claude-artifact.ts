@@ -1,4 +1,7 @@
 import type { ConversationArtifact } from '../core/types'
+import { documentHeading } from '../core/artifact-document'
+import { looksLikeMarkdown } from '../core/markdown-detect'
+import { readClaudeCitations } from './claude-activity'
 import { isJsonRecord, type JsonRecord } from '../core/provider-payload'
 
 /** Languages whose provider display source is kept as an inert artifact. */
@@ -133,6 +136,11 @@ const EXTENSION_LANGUAGES: Record<string, string> = {
   yml: 'yaml'
 }
 
+const KNOWN_LANGUAGES = new Set([
+  ...Object.keys(EXTENSION_LANGUAGES),
+  ...Object.values(EXTENSION_LANGUAGES)
+])
+
 function fileShape(fileName: string): ArtifactShape {
   const extension = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase() || ''
   const language = EXTENSION_LANGUAGES[extension]
@@ -259,12 +267,18 @@ export class ClaudeArtifactCollector {
     const mapped = mapClaudeArtifactMimeType(input.type, input.language ?? input.lang)
     if (mapped) return mapped
     const type = inferClaudeArtifactType(block)
+    const language = optionalString(input.language) || optionalString(input.lang)
+    if (type !== 'html' && !language && looksLikeMarkdown(String(input.content || '')))
+      return mapClaudeArtifactMimeType('text/markdown')!
+    // The tool's own name ("artifacts") is not a language.
+    const name = optionalString(block.name)
+    const named = name && KNOWN_LANGUAGES.has(name.toLowerCase()) ? name : undefined
     return {
       type,
       language:
         optionalString(input.language) ||
         optionalString(input.lang) ||
-        (type === 'code' ? optionalString(block.name) : undefined),
+        (type === 'code' ? named : undefined),
       mimeType: optionalString(input.mimeType)
     }
   }
@@ -275,9 +289,10 @@ export class ClaudeArtifactCollector {
     content: string
   ): ConversationArtifact {
     return {
-      title: optionalString(input.title) || optionalString(block.name) || 'Artifact',
+      title: optionalString(input.title) || documentHeading(content) || 'Artifact',
       content,
-      ...this.shapeFor(block, input)
+      ...this.shapeFor(block, input),
+      ...readClaudeCitations(input.md_citations ?? input.citations, content)
     }
   }
 
@@ -296,6 +311,9 @@ export class ClaudeArtifactCollector {
         return
       }
       existing.artifact.content = fullContent
+      const cited = readClaudeCitations(input.md_citations ?? input.citations, fullContent)
+      existing.artifact.references = cited.references ?? existing.artifact.references
+      existing.artifact.citationSpans = cited.citationSpans
       existing.unapplied = 0
       this.refresh(existing, block, input)
       return
@@ -316,6 +334,8 @@ export class ClaudeArtifactCollector {
       existing.unapplied += 1
     } else {
       const content = existing.artifact.content
+      // Offsets belong to the text before this edit; the sources stay listed.
+      delete existing.artifact.citationSpans
       existing.artifact.content =
         content.slice(0, at) + (newStr as string) + content.slice(at + (oldStr as string).length)
     }

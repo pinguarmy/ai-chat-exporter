@@ -38,7 +38,11 @@ describe('Claude display-source artifacts', () => {
       count += conversation?.artifacts?.filter(a => a.title?.startsWith('Displayed ')).length || 0
       // The provider fixture currently has one branch; expected payloads must
       // survive extraction, not be executed or flattened into chat text.
-      for (const artifact of expected) expect(conversation?.artifacts).toContainEqual(artifact)
+      for (const artifact of expected)
+        expect(conversation?.artifacts).toContainEqual({
+          ...artifact,
+          messageId: expect.any(String)
+        })
     }
     expect(count).toBeGreaterThan(0)
   })

@@ -5,14 +5,16 @@
  * frame decoding can be regression-tested against captured payloads. The
  * networking, authentication and pagination loop stay in the content script.
  *
- * Only documented turn fields are read from the detail RPC. Recursively
- * collecting strings would also pull in citations, source pages and internal
- * reasoning, which must not enter an export.
+ * Only known turn fields are read from the detail RPC, each with its own
+ * meaning. Recursively collecting strings would mix source pages and thoughts
+ * into the answer.
  */
-import type { ChatMessage, ConversationListItem } from '../../core/types'
+import type { ChatMessage, ConversationArtifact, ConversationListItem } from '../../core/types'
 import { normalizeApiTimestamp as geminiTimestamp } from '../api-message-normalizer'
 import { generateId, stripProviderArtifacts } from '../../core/dom-utils'
 import { extractGeminiGeneratedImages } from './images'
+import { renderGeminiMarkup, replaceGeminiChips } from './markup'
+import { citeGeminiReply, extractGeminiDocuments, geminiModelName } from './sources'
 
 // The live Gemini app currently asks for both conversation-list streams. Keep
 // the same page size and envelope shape so bulk history does not depend on the
@@ -215,8 +217,17 @@ function pick(value: unknown, ...path: number[]): unknown {
 }
 
 export function extractGeminiMessagesFromDetailPayload(payload: unknown): ChatMessage[] {
+  return extractGeminiDetail(payload).messages
+}
+
+/** Messages of a detail payload, with the documents opened beside them. */
+export function extractGeminiDetail(payload: unknown): {
+  messages: ChatMessage[]
+  artifacts: ConversationArtifact[]
+} {
+  const artifacts: ConversationArtifact[] = []
   const turns = pick(payload, 0)
-  if (!Array.isArray(turns)) return []
+  if (!Array.isArray(turns)) return { messages: [], artifacts }
 
   const messages: ChatMessage[] = []
   for (const turn of [...turns].reverse()) {
@@ -240,19 +251,31 @@ export function extractGeminiMessagesFromDetailPayload(payload: unknown): ChatMe
     }
 
     if (typeof assistantMarkdown === 'string' && assistantMarkdown.trim()) {
+      const documents = extractGeminiDocuments(candidate)
+      for (const document of documents)
+        if (document) artifacts.push({ ...document, messageId: responseId })
       const { content, attachments } = extractGeminiGeneratedImages(
         candidate,
-        stripProviderArtifacts(assistantMarkdown).trim()
+        replaceGeminiChips(
+          renderGeminiMarkup(stripProviderArtifacts(assistantMarkdown).trim()),
+          documents.map(document => document?.title)
+        )
       )
+      const thoughts = pick(candidate, 37, 0, 0)
+      const modelName = geminiModelName(pick(turn, 3, 21))
       messages.push({
         id: responseId,
         role: 'assistant',
-        content,
+        ...citeGeminiReply(candidate, content),
         timestamp,
+        ...(modelName ? { modelName } : {}),
+        ...(typeof thoughts === 'string' && thoughts.trim()
+          ? { activity: [{ kind: 'thinking' as const, text: thoughts.trim() }] }
+          : {}),
         ...(attachments.length ? { attachments } : {})
       })
     }
   }
 
-  return messages
+  return { messages, artifacts }
 }

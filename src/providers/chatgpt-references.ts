@@ -38,10 +38,35 @@ function imageGroupReferences(images: unknown): MessageReference[] {
     })
 }
 
+/** Web results a reply may cite, keyed by ChatGPT's reference id (`turn3search1`). */
+export type SearchResultCatalog = ReadonlyMap<string, MessageReference>
+
+/** Add the web results of one tool message to a catalog. */
+export function collectSearchResults(metadata: unknown, catalog: Map<string, MessageReference>) {
+  if (!record(metadata) || !Array.isArray(metadata.search_result_groups)) return
+  for (const group of metadata.search_result_groups.filter(record)) {
+    if (!Array.isArray(group.entries)) continue
+    for (const entry of group.entries.filter(record)) {
+      const url = sanitizeReferenceUrl(entry.url)
+      const ref = record(entry.ref_id) ? entry.ref_id : null
+      if (!url || !ref || ref.turn_index === undefined || ref.ref_index === undefined) continue
+      const source = normalizeReferenceTitle(entry.attribution, '')
+      catalog.set(`turn${ref.turn_index}${ref.ref_type || 'search'}${ref.ref_index}`, {
+        type: 'web',
+        title: normalizeReferenceTitle(entry.title, '') || new URL(url).hostname,
+        url,
+        private: isPrivateReferenceUrl(url),
+        ...(source ? { source } : {})
+      })
+    }
+  }
+}
+
 /** Normalize nested provider sources before touching the private-use delimiters. */
 export function normalizeChatGptReferences(
   text: string,
-  values: unknown
+  values: unknown,
+  catalog?: SearchResultCatalog
 ): Pick<ChatMessage, 'content' | 'references' | 'citationSpans' | 'referenceDiagnostics'> {
   const references: MessageReference[] = []
   const byId = new Map<string, MessageReference[]>()
@@ -161,9 +186,19 @@ export function normalizeChatGptReferences(
       }
       const ids = body.match(/turn[\w-]+/g) || []
       const found = dedupeMessageReferences(
-        byMarker.get(match[0]) || ids.flatMap(id => byId.get(id) || [])
+        byMarker.get(match[0]) ||
+          ids.flatMap(id => byId.get(id) || (catalog?.has(id) ? [catalog.get(id)!] : []))
       )
       if (found.length) {
+        // A source known only from the search results joins the Sources list
+        // when the text first cites it.
+        for (const ref of found)
+          if (
+            !references.some(
+              item => item.type === ref.type && item.title === ref.title && item.url === ref.url
+            )
+          )
+            references.push(ref)
         const indices = found
           .map(ref =>
             references.findIndex(
@@ -177,6 +212,10 @@ export function normalizeChatGptReferences(
         citationSpans.push({ start, end: content.length, referenceIndexes: indices })
       } else if (displayOnly.has(match[0])) {
         content += widgetAltText(displayOnly.get(match[0])!)
+      } else if (body.startsWith('dilcite')) {
+        // Intelligent UI lists several candidate sources per citation. Unknown
+        // ones are counted, not printed between the sentences.
+        referenceDiagnostics.push({ code: 'unresolved_provider_reference', marker: match[0] })
       } else {
         referenceDiagnostics.push({ code: 'unresolved_provider_reference', marker: match[0] })
         content += '[Unresolved reference]'

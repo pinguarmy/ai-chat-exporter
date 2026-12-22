@@ -3,9 +3,11 @@
  * DeepSeek Parser Tests
  */
 
+import type { ExportOptions } from '../../../src/core/types'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { ProviderRateLimitError } from '../../../src/core/provider-rate-limit'
 import { renderableMessageReferences } from '../../../src/core/message-references'
+import { conversationToMarkdown } from '../../../src/core/export-markdown'
 import { globalWithChrome } from '../../helpers/chrome-mock'
 
 // Mock DOM utilities
@@ -19,6 +21,13 @@ vi.mock('../../../src/core/dom-utils', () => ({
   cleanText: (text: string) => text.replace(/\s+/g, ' ').trim(),
   stripProviderArtifacts: (text: string) => text
 }))
+
+const PLAIN: ExportOptions = {
+  format: 'markdown',
+  includeMetadata: true,
+  includeCodeBlocks: true,
+  includeImages: true
+}
 
 describe('DeepSeek Parser', () => {
   beforeEach(() => {
@@ -343,8 +352,8 @@ describe('DeepSeek Parser', () => {
       ['user', 'Visible question'],
       ['assistant', 'Visible answer']
     ])
-    expect(JSON.stringify(conversation)).not.toContain('hidden chain of thought')
-    expect(JSON.stringify(conversation)).not.toContain('private query')
+    expect(conversationToMarkdown(conversation!, PLAIN)).not.toContain('hidden chain of thought')
+    expect(conversationToMarkdown(conversation!, PLAIN)).not.toContain('private query')
     expect(conversation).toMatchObject({
       source: 'api',
       sourceCompleteness: 'unverified',
@@ -1007,9 +1016,9 @@ describe('DeepSeek Parser', () => {
       // User message should have no references
       const user = conversation?.messages.find(m => m.role === 'user')
       expect(user?.references).toBeUndefined()
-      // THINK content and queries must not appear anywhere
-      expect(JSON.stringify(conversation)).not.toContain('hidden reasoning')
-      expect(JSON.stringify(conversation)).not.toContain('private search query')
+      // THINK content and queries stay out of an export unless asked for
+      expect(conversationToMarkdown(conversation!, PLAIN)).not.toContain('hidden reasoning')
+      expect(conversationToMarkdown(conversation!, PLAIN)).not.toContain('private search query')
     })
 
     it('flags private connector URLs in references', async () => {

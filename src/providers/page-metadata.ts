@@ -37,8 +37,10 @@ export function cleanDocumentTitle(
 ): string | null {
   if (!pageTitle) return null
   const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const cleaned = pageTitle.replace(new RegExp(`\\s*[-–|]\\s*${escaped}.*$`, 'i'), '').trim()
-  if (cleaned && cleaned !== brand) return cleaned
+  const cleaned = pageTitle
+    .replace(new RegExp(`\\s*[-–|]\\s*(?:Google\\s+)?${escaped}.*$`, 'i'), '')
+    .trim()
+  if (cleaned && cleaned !== brand && cleaned !== `Google ${brand}`) return cleaned
   return null
 }
 

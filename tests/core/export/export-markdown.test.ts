@@ -662,9 +662,7 @@ describe('Export Markdown', () => {
       })
       expect(md).toContain('## Artifacts')
       expect(md).toContain('### Page')
-      expect(md).toContain(
-        '**Open:** [https://example.com/artifact.html](https://example.com/artifact.html)'
-      )
+      expect(md).toContain('[Open](https://example.com/artifact.html)')
       expect(md).not.toContain('- [Page](https://example.com/artifact.html)')
     })
 
@@ -683,9 +681,8 @@ describe('Export Markdown', () => {
       const md = conversationToMarkdown(conv, { ...defaultOptions, exportArtifacts: true })
 
       expect(md).toContain('### Core dashboard')
-      expect(md).toContain('- **Type:** html')
-      expect(md).toContain('- **Language:** html')
-      expect(md).toContain('- **MIME type:** text/html')
+      // The fence names the language; a list of technical fields is noise.
+      expect(md).not.toMatch(/\*\*(?:Type|Language|MIME type):/)
       expect(md).toContain('```html\n<html><body>dashboard</body></html>\n```')
     })
 

@@ -1,14 +1,22 @@
-import { normalizeChatGptReferences } from '../providers/chatgpt-references'
+import { collectSearchResults, normalizeChatGptReferences } from '../providers/chatgpt-references'
 import {
   chatGptWebImageAttachments,
-  selectChatGptMessageText
+  dilCitationIndexes,
+  selectChatGptMessage
 } from '../providers/chatgpt-rich-content'
+import { ChatGptActivityCollector } from '../providers/chatgpt-activity'
 import { extractChatGptEvents } from '../core/execution-trace'
 /**
  * ChatGPT DOM Parser Content Script
  * Parses conversations from chatgpt.com using DOM reading and API-based conversation list
  */
-import type { Conversation, ChatMessage, ConversationListItem, Attachment } from '../core/types'
+import type {
+  Conversation,
+  ChatMessage,
+  ConversationListItem,
+  Attachment,
+  MessageReference
+} from '../core/types'
 import type { ProviderParser } from '../providers/provider-parser'
 import { createVerificationEvidence, syncSourceCompleteness } from '../core/verification'
 import { normalizeApiTimestamp as chatGptTimestamp } from '../providers/api-message-normalizer'
@@ -542,6 +550,88 @@ export class ChatGPTParser implements ProviderParser {
         data.metadata?.default_model_slug
       )
 
+      // Web results by reference id, so citations that carry only an id resolve.
+      const searchCatalog = new Map<string, MessageReference>()
+      const activity = new ChatGptActivityCollector(searchCatalog)
+
+      const addMessage = (msg: ChatGptPayloadMessage) => {
+        const role = msg.author?.role || msg.role
+        if (role === 'tool' && !msg.metadata?.is_visually_hidden_from_conversation)
+          collectSearchResults(msg.metadata, searchCatalog)
+        activity.add(msg)
+        // ChatGPT stores internal progress/status updates in the mapping as
+        // assistant text, but explicitly hides them from the conversation
+        // UI. Export the user-visible transcript, not those private worker
+        // checkpoints.
+        if (
+          msg.metadata?.is_visually_hidden_from_conversation ||
+          (msg.recipient && msg.recipient !== 'all')
+        )
+          return
+        if (role === 'tool') {
+          toolImages.add(msg)
+          return
+        }
+        if (role === 'user') {
+          const orphanImages = toolImages.flush(generateId)
+          if (orphanImages) messages.push(orphanImages)
+          // Steps without an answer after them (a stopped reply) are dropped.
+          activity.take()
+        }
+        if (role !== 'user' && role !== 'assistant') return
+        const { text: rawContent, attachments: ownAttachments } = this.extractParts(
+          msg.content?.parts,
+          role,
+          assetConversationId
+        )
+        const { text: selectedText, interactive } = selectChatGptMessage(
+          rawContent,
+          msg.metadata,
+          role
+        )
+        const { content, references, citationSpans, referenceDiagnostics } =
+          normalizeChatGptReferences(
+            selectedText,
+            msg.metadata?.content_references ?? msg.metadata?.citations,
+            searchCatalog
+          )
+        const webImages =
+          role === 'assistant' ? chatGptWebImageAttachments(content, msg.metadata) : []
+        const partAttachments =
+          role === 'assistant' && (content.trim() || ownAttachments.length > 0)
+            ? [...toolImages.take(), ...ownAttachments, ...webImages]
+            : ownAttachments
+        if (!content.trim() && partAttachments.length === 0) return
+        const messageModel = chatGptModelName(
+          msg.metadata?.model_slug,
+          msg.metadata?.default_model_slug,
+          msg.model_slug,
+          msg.model
+        )
+        modelName ||= messageModel
+        messages.push({
+          id: msg.id || generateId(),
+          role,
+          content: content.trim(),
+          attachments: partAttachments.length ? partAttachments : undefined,
+          references,
+          citationSpans,
+          referenceDiagnostics,
+          modelName: messageModel,
+          channel: typeof msg.channel === 'string' ? msg.channel : undefined,
+          timestamp: chatGptTimestamp(msg.create_time),
+          ...(role === 'assistant' ? { activity: activity.take() } : {}),
+          ...(interactive
+            ? {
+                interactive: {
+                  ...interactive,
+                  citations: dilCitationIndexes(interactive.source, references, searchCatalog)
+                }
+              }
+            : {})
+        })
+      }
+
       // ChatGPT API returns a tree of messages with mapping
       if (data.mapping && typeof data.mapping === 'object') {
         const nodeMap: Record<string, ChatGptPayloadNode> = data.mapping
@@ -561,72 +651,7 @@ export class ChatGPTParser implements ProviderParser {
             ]
           }
         })
-        for (const node of branch.nodes) {
-          if (node.message) {
-            const msg = node.message
-            const role = msg.author?.role
-            // ChatGPT stores internal progress/status updates in the mapping as
-            // assistant text, but explicitly hides them from the conversation
-            // UI. Export the user-visible transcript, not those private worker
-            // checkpoints.
-            if (
-              msg.metadata?.is_visually_hidden_from_conversation ||
-              (msg.recipient && msg.recipient !== 'all')
-            )
-              continue
-            if (role === 'tool') {
-              toolImages.add(msg)
-              continue
-            }
-            if (role === 'user') {
-              const orphanImages = toolImages.flush(generateId)
-              if (orphanImages) messages.push(orphanImages)
-            }
-            if (role === 'user' || role === 'assistant') {
-              const { text: rawContent, attachments: ownAttachments } = this.extractParts(
-                msg.content?.parts,
-                role,
-                assetConversationId
-              )
-              const { content, references, citationSpans, referenceDiagnostics } =
-                this.extractChatGptContentReferences(
-                  selectChatGptMessageText(rawContent, msg.metadata, role),
-                  msg.metadata?.content_references ?? msg.metadata?.citations
-                )
-              const webImages =
-                role === 'assistant' ? chatGptWebImageAttachments(content, msg.metadata) : []
-              const partAttachments =
-                role === 'assistant' && (content.trim() || ownAttachments.length > 0)
-                  ? [...toolImages.take(), ...ownAttachments, ...webImages]
-                  : ownAttachments
-              if (content.trim() || partAttachments.length > 0) {
-                modelName ||= chatGptModelName(
-                  msg.metadata?.model_slug,
-                  msg.metadata?.default_model_slug,
-                  msg.model_slug,
-                  msg.model
-                )
-                messages.push({
-                  id: msg.id || generateId(),
-                  role: role as ChatMessage['role'],
-                  content: content.trim(),
-                  attachments: partAttachments.length ? partAttachments : undefined,
-                  references,
-                  citationSpans,
-                  referenceDiagnostics,
-                  modelName: chatGptModelName(
-                    msg.metadata?.model_slug,
-                    msg.metadata?.default_model_slug,
-                    msg.model_slug,
-                    msg.model
-                  ),
-                  channel: typeof msg.channel === 'string' ? msg.channel : undefined,
-                  timestamp: chatGptTimestamp(msg.create_time)
-                })
-              }
-            }
-          }
-        }
+        for (const node of branch.nodes) if (node.message) addMessage(node.message)
       }
 
       // Older API payloads may be a flat authoritative transcript. Never use
@@ -642,65 +667,7 @@ export class ChatGPTParser implements ProviderParser {
             reasons: ['flat_authoritative_messages']
           }
         })
-        for (const msg of data.messages) {
-          const role = msg.author?.role || msg.role
-          if (
-            msg.metadata?.is_visually_hidden_from_conversation ||
-            (msg.recipient && msg.recipient !== 'all')
-          )
-            continue
-          if (role === 'tool') {
-            toolImages.add(msg)
-            continue
-          }
-          if (role === 'user') {
-            const orphanImages = toolImages.flush(generateId)
-            if (orphanImages) messages.push(orphanImages)
-          }
-          if (role === 'user' || role === 'assistant') {
-            const { text: rawContent, attachments: ownAttachments } = this.extractParts(
-              msg.content?.parts,
-              role,
-              assetConversationId
-            )
-            const { content, references, citationSpans, referenceDiagnostics } =
-              this.extractChatGptContentReferences(
-                selectChatGptMessageText(rawContent, msg.metadata, role),
-                msg.metadata?.content_references ?? msg.metadata?.citations
-              )
-            const webImages =
-              role === 'assistant' ? chatGptWebImageAttachments(content, msg.metadata) : []
-            const partAttachments =
-              role === 'assistant' && (content.trim() || ownAttachments.length > 0)
-                ? [...toolImages.take(), ...ownAttachments, ...webImages]
-                : ownAttachments
-            if (content.trim() || partAttachments.length > 0) {
-              modelName ||= chatGptModelName(
-                msg.metadata?.model_slug,
-                msg.metadata?.default_model_slug,
-                msg.model_slug,
-                msg.model
-              )
-              messages.push({
-                id: msg.id || generateId(),
-                role: role as ChatMessage['role'],
-                content: content.trim(),
-                attachments: partAttachments.length ? partAttachments : undefined,
-                references,
-                citationSpans,
-                referenceDiagnostics,
-                modelName: chatGptModelName(
-                  msg.metadata?.model_slug,
-                  msg.metadata?.default_model_slug,
-                  msg.model_slug,
-                  msg.model
-                ),
-                channel: typeof msg.channel === 'string' ? msg.channel : undefined,
-                timestamp: chatGptTimestamp(msg.create_time)
-              })
-            }
-          }
-        }
+        for (const msg of data.messages) addMessage(msg)
       }
 
       const trailingImages = toolImages.flush(generateId)
@@ -806,14 +773,6 @@ export class ChatGPTParser implements ProviderParser {
   private extractMessageContent(element: Element): string {
     // Rendered images stay in place as Markdown (see extractCleanMessageText).
     return extractCleanMessageText(element)
-  }
-
-  /** Extract provider-neutral references while removing ChatGPT UI-only tokens. */
-  private extractChatGptContentReferences(
-    content: string,
-    values: unknown
-  ): Pick<ChatMessage, 'content' | 'references' | 'citationSpans' | 'referenceDiagnostics'> {
-    return normalizeChatGptReferences(content, values)
   }
 
   /**

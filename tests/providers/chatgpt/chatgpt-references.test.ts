@@ -18,7 +18,7 @@ describe('provider references and provenance', () => {
     expect(parsed.content).toBe('Before [Example] after')
     expect(renderCitationContent(message, 'off')).toBe('Before  after')
     expect(renderCitationContent(message, 'safe-links')).toContain(
-      '[Example](https://example.com/)'
+      'Before [\\[1\\]](https://example.com/) after'
     )
   })
   it('restores entity labels, records unresolved markers, and preserves code samples', () => {

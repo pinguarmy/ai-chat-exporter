@@ -487,8 +487,7 @@ describe('Export PDF', () => {
         const html = conversationToHtml(conv, { ...defaultOptions, exportArtifacts: true })
 
         expect(html).toContain('<h3>Core dashboard</h3>')
-        expect(html).toContain('<strong>Type:</strong> html')
-        expect(html).toContain('<strong>MIME type:</strong> text/html')
+        expect(html).not.toContain('<strong>MIME type:</strong>')
         expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
         expect(html).not.toContain('<script>alert(1)</script>')
       })

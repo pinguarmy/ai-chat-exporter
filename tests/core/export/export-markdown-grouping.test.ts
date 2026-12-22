@@ -93,7 +93,7 @@ describe('collapseProgressUpdates and markdown streaming grouping', () => {
       })
       expect(
         conversationToMarkdown(createConversation(confirmedDrafts(messages)), defaultOptions)
-      ).toContain('[Source]')
+      ).toContain('Read [1] and done')
     })
 
     it('remaps draft citation indexes without reusing shifted offsets', () => {

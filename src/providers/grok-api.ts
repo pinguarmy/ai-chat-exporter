@@ -1,3 +1,4 @@
+import { extractGrokActivity } from './grok-activity'
 import type {
   ChatMessage,
   Conversation,
@@ -314,6 +315,7 @@ export async function fetchGrokConversationDetail(
       }
 
       const references = extractGrokWebReferences(response)
+      const activity = role === 'assistant' ? extractGrokActivity(response) : undefined
 
       messages.push({
         id: responseId,
@@ -321,7 +323,8 @@ export async function fetchGrokConversationDetail(
         content,
         timestamp: timestamp(response.createTime),
         ...(media.attachments.length ? { attachments: media.attachments } : {}),
-        ...(references.length ? { references } : {})
+        ...(references.length ? { references } : {}),
+        ...(activity ? { activity } : {})
       })
     }
 

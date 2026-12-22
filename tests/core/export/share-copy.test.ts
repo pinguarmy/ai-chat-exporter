@@ -100,8 +100,9 @@ describe('share copy for selected exports', () => {
     expect(JSON.stringify(copy)).not.toContain(secret)
     expect(JSON.stringify(copy)).not.toContain('example-private-token')
     expect(JSON.stringify(copy)).not.toContain(referenceUrl)
-    expect(copy.messages[1].content).toContain('Source')
-    expect(copy.messages[1].citationSpans).toBeUndefined()
+    expect(copy.messages[1].content).toContain('[1]')
+    expect(copy.messages[1].references?.[0].title).toBe('Source')
+    expect(copy.messages[1].citationSpans).toEqual([])
   })
 
   it('redacts partial Markdown and HTML even with metadata off and links allowed', () => {

@@ -17,6 +17,8 @@ export function buildExportOptions(
     includeToolTrace: resolved.includeToolTrace,
     includeRawPayload: resolved.includeRawPayload,
     safeShare: resolved.safeShare,
+    includeThinking: resolved.includeThinking,
+    includeSearchDetails: resolved.includeSearchDetails,
     includeMetadata: resolved.includeMetadata,
     includeMessageCount: resolved.includeMessageCount,
     includeTechnicalDetails: resolved.includeTechnicalDetails,

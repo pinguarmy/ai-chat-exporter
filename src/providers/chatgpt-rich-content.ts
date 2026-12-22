@@ -1,9 +1,14 @@
-import { createDilImageResolver, dilWebImageUrls, markdownImage } from '../core/dil-images'
+import {
+  createDilImageResolver,
+  dilImageTable,
+  dilWebImageUrls,
+  markdownImage
+} from '../core/dil-images'
 import { renderDilMarkdown } from '../core/dil-render'
 import { splitImageWidthHint } from '../core/inline-media'
 import { readPath } from '../core/provider-payload'
 import { hasUnrenderableChatGptUi } from '../core/static-chatgpt-ui'
-import type { Attachment } from '../core/types'
+import type { Attachment, InteractiveReply, MessageReference } from '../core/types'
 
 /**
  * Choose the text of one ChatGPT message before reference normalization.
@@ -24,22 +29,86 @@ import type { Attachment } from '../core/types'
  * The fallback also replaces empty parts text. Ordinary Markdown and fully
  * renderable layout markup keep the parts text byte for byte.
  */
+export function selectChatGptMessage(
+  partsText: string,
+  metadata: unknown,
+  role: string | undefined
+): { text: string; interactive?: InteractiveReply } {
+  if (role !== 'assistant') return { text: partsText }
+  const intelligentUi = readPath(metadata, 'model_dil_v2')
+  const hasIntelligentUi = Boolean(intelligentUi) && typeof intelligentUi === 'object'
+  const hasMarkup =
+    Boolean(partsText.trim()) &&
+    (hasUnrenderableChatGptUi(partsText) || (hasIntelligentUi && hasInlineDilMarkup(partsText)))
+  if (hasMarkup && hasIntelligentUi) {
+    const rendered = renderDilMarkdown(partsText, metadata)
+    if (rendered !== null)
+      return {
+        text: rendered,
+        interactive: {
+          kind: 'chatgpt-dil',
+          source: partsText,
+          state: savedState(metadata),
+          images: dilImageTable(metadata)
+        }
+      }
+  }
+  const fallback = readPath(metadata, 'model_dil_v2', 'fallbackMarkdown')
+  if (typeof fallback !== 'string' || !fallback.trim()) return { text: partsText }
+  if (!partsText.trim() || hasMarkup)
+    return { text: resolveImageGroupMarkers(fallback, metadata).trim() }
+  return { text: partsText }
+}
+
+/** The text alone; see `selectChatGptMessage`. */
 export function selectChatGptMessageText(
   partsText: string,
   metadata: unknown,
   role: string | undefined
 ): string {
-  if (role !== 'assistant') return partsText
-  const intelligentUi = readPath(metadata, 'model_dil_v2')
-  const hasMarkup = Boolean(partsText.trim()) && hasUnrenderableChatGptUi(partsText)
-  if (hasMarkup && intelligentUi && typeof intelligentUi === 'object') {
-    const rendered = renderDilMarkdown(partsText, metadata)
-    if (rendered !== null) return rendered
+  return selectChatGptMessage(partsText, metadata, role).text
+}
+
+/**
+ * Component markup in the middle of a line, such as `<badge …>` in a table cell
+ * or a trailing `<Cite …/>`. Code is ignored. Only meaningful for replies that
+ * carry Intelligent UI metadata: elsewhere such text is ordinary prose.
+ */
+function hasInlineDilMarkup(text: string): boolean {
+  const prose = text.replace(/(`{3,}|~{3,})[\s\S]*?\1|`[^`\n]*`/g, '')
+  return (
+    /<(?:Cite|AsyncImage|badge|icon|favicon|text|math|caption|label|button)\s[^<>]*=/.test(prose) ||
+    /\{(?:@body|#if|#each)\s/.test(prose)
+  )
+}
+
+/** Plain control values the reply was left with (`view_state.root`). */
+function savedState(metadata: unknown): InteractiveReply['state'] {
+  const root = readPath(metadata, 'view_state', 'root')
+  if (!root || typeof root !== 'object' || Array.isArray(root)) return undefined
+  const entries = Object.entries(root).filter(
+    (entry): entry is [string, string | number | boolean] =>
+      ['string', 'number', 'boolean'].includes(typeof entry[1])
+  )
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+/** Where each source id cited in an Intelligent UI reply sits in its references. */
+export function dilCitationIndexes(
+  source: string,
+  references: MessageReference[] | undefined,
+  catalog: ReadonlyMap<string, MessageReference>
+): Record<string, number> {
+  const indexes: Record<string, number> = {}
+  for (const [id] of source.matchAll(/\bturn[\w-]+/g)) {
+    const known = catalog.get(id)
+    if (!known) continue
+    const index = (references || []).findIndex(
+      reference => reference.title === known.title && reference.url === known.url
+    )
+    if (index >= 0) indexes[id] = index
   }
-  const fallback = readPath(metadata, 'model_dil_v2', 'fallbackMarkdown')
-  if (typeof fallback !== 'string' || !fallback.trim()) return partsText
-  if (!partsText.trim() || hasMarkup) return resolveImageGroupMarkers(fallback, metadata).trim()
-  return partsText
+  return indexes
 }
 
 const IMAGE_GROUP_MARKER = /\uE200image_group\uE202([^\uE200-\uE202]*)\uE201/g

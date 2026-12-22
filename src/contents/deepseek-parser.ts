@@ -1,3 +1,4 @@
+import { citeDeepSeekReply, extractDeepSeekActivity } from '../providers/deepseek-activity'
 /**
  * DeepSeek DOM + API Parser Content Script
  * Parses conversations from deepseek.com / chat.deepseek.com
@@ -150,10 +151,11 @@ function deepSeekItemToMessage(item: Record<string, unknown>): ChatMessage | nul
   const content = extractDeepSeekVisibleText(item)
   if (!content) return null
   const references = extractDeepSeekWebReferences(item)
+  const activity = role === 'assistant' ? extractDeepSeekActivity(item) : undefined
   return {
     id: deepSeekMessageId(item) || generateId(),
     role,
-    content: stripProviderArtifacts(content).trim(),
+    ...citeDeepSeekReply(item, stripProviderArtifacts(content).trim(), references),
     timestamp: deepSeekTimestamp(
       item.inserted_at ??
         item.created_at ??
@@ -161,7 +163,7 @@ function deepSeekItemToMessage(item: Record<string, unknown>): ChatMessage | nul
         item.create_time ??
         (isJsonRecord(item.message) ? item.message.created_at : undefined)
     ),
-    ...(references.length ? { references } : {})
+    ...(activity ? { activity } : {})
   }
 }
 

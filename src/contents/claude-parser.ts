@@ -27,6 +27,7 @@ import { collectSidebarConversationList } from '../providers/sidebar-list'
 import { registerParserMessageHandler } from '../providers/parser-runtime'
 import { getApiMessageRecords, normalizeApiMessageRole } from '../providers/api-message-normalizer'
 import { ClaudeArtifactCollector } from '../providers/claude-artifact'
+import { extractClaudeActivity, extractClaudeMessageCitations } from '../providers/claude-activity'
 import {
   claudeElementToMarkdown,
   extractClaudeMessageMarkdown,
@@ -666,6 +667,8 @@ export class ClaudeParser implements ProviderParser {
             ? (readPath(msg, 'message', 'content') as unknown[])
             : []
         const attachments: ChatMessage['attachments'] = []
+        const messageId = firstString(msg.uuid, msg.id) || generateId()
+        const artifactsBefore = artifacts.length
         // Claude exposes uploaded text files outside content blocks. Keep a
         // per-turn reference even without extracted text so upload-only turns
         // survive, and reuse document artifacts for optional body export.
@@ -715,16 +718,19 @@ export class ClaudeParser implements ProviderParser {
           }
         }
 
+        for (const artifact of artifacts.slice(artifactsBefore)) artifact.messageId = messageId
+
         if (content.trim() || attachments.length > 0) {
+          const markdown = normalizeClaudeMarkdown(content)
+          const activity = role === 'assistant' ? extractClaudeActivity(blocks) : undefined
           messages.push({
-            id:
-              typeof msg.uuid === 'string'
-                ? msg.uuid
-                : typeof msg.id === 'string'
-                  ? msg.id
-                  : generateId(),
+            ...(role === 'assistant'
+              ? extractClaudeMessageCitations(blocks, markdown, normalizeClaudeMarkdown)
+              : {}),
+            ...(activity ? { activity } : {}),
+            id: messageId,
             role,
-            content: normalizeClaudeMarkdown(content),
+            content: markdown,
             attachments: attachments.length ? attachments : undefined,
             timestamp: claudeTimestamp(
               msg.created_at ??
@@ -776,7 +782,8 @@ export class ClaudeParser implements ProviderParser {
             method: 'active-branch-root-chain',
             reasons: branch.issue ? [branch.issue] : ['selected_branch_reaches_root']
           }
-        })
+        }),
+        rawProviderPayload: JSON.stringify(data)
       })
     } catch (error) {
       if (isProviderRateLimitError(error)) throw error

@@ -4,9 +4,11 @@ import {
   collectInlineArtifacts,
   shouldIncludeAttachment
 } from './export-assets'
+import { activityHeading, activityViews, type ActivityOptions } from './activity'
 import { toolSummary } from './execution-trace'
 import { isoTimestamp } from './transcript-metadata'
 import {
+  continuesReply,
   conversationDetails,
   formatExportDate,
   formatMessageTimestamp,
@@ -15,12 +17,21 @@ import {
   technicalDetails
 } from './export-header'
 import {
+  hasNumberedSources,
   renderCitationContent,
   isPrivateReferenceUrl,
   renderableExportUrl,
-  renderableMessageReferences
+  renderableMessageReferences,
+  type CitedText
 } from './message-references'
-import type { Conversation, ExportOptions, ChatMessage, PdfStyle } from './types'
+import type {
+  ChatMessage,
+  Conversation,
+  ConversationArtifact,
+  ExportOptions,
+  PdfStyle
+} from './types'
+import { demoteHeadings, isDocumentArtifact, withoutRepeatedTitle } from './artifact-document'
 import { escapeHtml, stripProviderArtifacts } from './dom-utils'
 import {
   embedInlineImageAttachments,
@@ -30,7 +41,7 @@ import {
   splitImageWidthHint
 } from './inline-media'
 import { splitFencedCode } from './markdown-fence'
-import { t } from './i18n'
+import { t, type Locale } from './i18n'
 import {
   diagramFenceKey,
   diagramFenceMatcher,
@@ -110,7 +121,7 @@ export function conversationToHtml(
     ${partialExportNotice(conversation, locale) ? `<aside class="export-notice partial-export-notice">${escapeHtml(partialExportNotice(conversation, locale)!)}</aside>` : ''}
 
     <div class="messages">
-      ${conversation.messages.map(msg => generateMessageHtml(msg, conversation, options, diagrams)).join('\n')}
+      ${conversation.messages.map((msg, i) => generateMessageHtml(msg, conversation, options, diagrams, continuesReply(conversation.messages[i - 1], msg))).join('\n')}
     </div>
 
     ${options.exportArtifacts ? generateArtifactsHtml(conversation, options, diagrams) : ''}
@@ -199,7 +210,8 @@ function generateMessageHtml(
   message: ChatMessage,
   conversation: Conversation,
   options: ExportOptions,
-  diagrams: HtmlDiagramOptions = {}
+  diagrams: HtmlDiagramOptions = {},
+  continued = false
 ): string {
   const locale = options.locale ?? 'en'
   const roleClass = message.role
@@ -256,23 +268,14 @@ function generateMessageHtml(
         ? removeInlineMarkdownImages(diagramContent)
         : diagramContent
 
+  content += activityHtml(message, options, locale)
+
   // Add content
   if (contentWithImageSetting) {
     content += `<div class="content">${formatHtmlContent(stripProviderArtifacts(contentWithImageSetting), conversation.platform === 'chatgpt' && message.role === 'assistant', { ...diagrams, includeDiagrams })}</div>\n`
   }
 
-  const references = renderableMessageReferences(message.references, options.referenceExportMode)
-  if (references.length > 0) {
-    content += `<div class="attachments references"><strong>${escapeHtml(t('Sources', locale))}:</strong><ul>`
-    for (const reference of references) {
-      const title = escapeHtml(reference.title)
-      const safeUrl = reference.url ? safePdfLinkTarget(reference.url) : null
-      content += safeUrl
-        ? `<li><a href="${escapeHtml(safeUrl)}">${title}</a></li>`
-        : `<li>${title}</li>`
-    }
-    content += '</ul></div>\n'
-  }
+  content += sourcesHtml(message, options)
 
   // Add code blocks
   if (options.includeCodeBlocks && message.codeBlocks?.length) {
@@ -321,7 +324,94 @@ function generateMessageHtml(
     }
   }
 
-  return `\n    <div class="message ${roleClass}">\n      <div class="message-meta"><span class="role">${escapeHtml(roleLabel)}</span>${timestampHtml}</div>\n      ${content}\n    </div>`
+  const heading = continued
+    ? ''
+    : `<div class="message-meta"><span class="role">${escapeHtml(roleLabel)}</span>${timestampHtml}</div>\n      `
+  return `\n    <div class="message ${roleClass}${continued ? ' continued' : ''}">\n      ${heading}${content}\n    </div>`
+}
+
+/** A document artifact as formatted text with its sources. */
+export function documentArtifactHtml(
+  artifact: ConversationArtifact,
+  options: ExportOptions,
+  diagrams: HtmlDiagramOptions = {}
+): string {
+  const body = renderCitationContent(artifact, options.referenceExportMode).trim()
+  return (
+    formatHtmlContent(
+      demoteHeadings(withoutRepeatedTitle(body, artifact.title), 4),
+      false,
+      diagrams
+    ) + sourcesHtml(artifact, options)
+  )
+}
+
+/** The Sources list of a message or document; numbered when citations use it. */
+export function sourcesHtml(
+  cited: CitedText,
+  options: Pick<ExportOptions, 'referenceExportMode' | 'locale'>
+): string {
+  const references = renderableMessageReferences(cited.references, options.referenceExportMode)
+  if (!references.length) return ''
+  const items = references
+    .map(reference => {
+      const title = escapeHtml(reference.title)
+      const url = reference.url ? safePdfLinkTarget(reference.url) : null
+      return `<li>${url ? `<a href="${escapeHtml(url)}">${title}</a>` : title}</li>`
+    })
+    .join('')
+  const list = hasNumberedSources(cited) ? 'ol' : 'ul'
+  return `<div class="attachments references"><strong>${escapeHtml(t('Sources', options.locale ?? 'en'))}:</strong><${list}>${items}</${list}></div>\n`
+}
+
+/**
+ * Thinking and search steps of one message, or '' when none are wanted.
+ * `collapsible` folds the block; print output shows it open.
+ */
+export function activityHtml(
+  message: Pick<ChatMessage, 'activity'>,
+  options: ActivityOptions,
+  locale: Locale,
+  collapsible = false
+): string {
+  const views = activityViews(message, options, locale)
+  if (!views.length) return ''
+  const steps = views.map(view => {
+    const label = view.label ? `<span class="step-label">${escapeHtml(view.label)}</span>` : ''
+    const detail =
+      view.detail && view.kind !== 'thinking'
+        ? `<span class="step-detail">${escapeHtml(view.detail)}</span>`
+        : ''
+    const text = view.text
+      ? view.kind === 'thinking'
+        ? formatHtmlContent(view.text)
+        : `<pre><code>${escapeHtml(view.text)}</code></pre>`
+      : ''
+    const output = view.output ? `<pre><code>${escapeHtml(view.output)}</code></pre>` : ''
+    const results = view.results
+      .map(result => {
+        const url = result.url ? safePdfLinkTarget(result.url) : null
+        const host = url ? `<span class="step-host">${escapeHtml(sourceHost(url))}</span>` : ''
+        const title = escapeHtml(result.title)
+        return `<li>${url ? `<a href="${escapeHtml(url)}">${title}</a>${host}` : title}</li>`
+      })
+      .join('')
+    return `<div class="step step-${view.kind}">${label || detail ? `<p class="step-head">${label}${detail}</p>` : ''}${text}${output}${results ? `<ul>${results}</ul>` : ''}</div>`
+  })
+  const heading = escapeHtml(activityHeading(message, views, locale))
+  const html = collapsible
+    ? `<details class="activity"><summary>${heading}</summary><div class="activity-body">${steps.join('')}</div></details>\n`
+    : `<div class="activity"><p class="activity-title">${heading}</p>${steps.join('')}</div>\n`
+  return sanitizePreviewHtml(html)
+}
+
+/** Host of a source without `www.`, for a quiet label beside its title. */
+export function sourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -355,13 +445,6 @@ export function generateArtifactsHtml(
       const language = artifact.language ? ` data-language="${escapeHtml(artifact.language)}"` : ''
       const details = [
         `<h3>${title}</h3>`,
-        `<p><strong>${escapeHtml(t('Type', locale))}:</strong> ${escapeHtml(artifact.type)}</p>`,
-        artifact.language
-          ? `<p><strong>${escapeHtml(t('Language', locale))}:</strong> ${escapeHtml(artifact.language)}</p>`
-          : '',
-        artifact.mimeType
-          ? `<p><strong>${escapeHtml(t('MIME type', locale))}:</strong> ${escapeHtml(artifact.mimeType)}</p>`
-          : '',
         (() => {
           const openLink = renderableExportUrl(
             artifact.url || artifact.title || t('Artifact', locale),
@@ -370,14 +453,17 @@ export function generateArtifactsHtml(
             { private: artifact.url ? isPrivateReferenceUrl(artifact.url) : true }
           )
           return openLink?.url && /^(https?:|mailto:)/i.test(openLink.url.trim())
-            ? `<p><strong>${escapeHtml(t('Open', locale))}:</strong> <a href="${escapeHtml(openLink.url.trim())}">${escapeHtml(openLink.url.trim())}</a></p>`
+            ? `<p><a href="${escapeHtml(openLink.url.trim())}">${escapeHtml(t('Open', locale))}</a></p>`
             : ''
         })(),
+        isDocumentArtifact(artifact) ? documentArtifactHtml(artifact, options, diagrams) : '',
         options.includeImages !== false
           ? svgArtifactFigure(artifact) ||
             mermaidArtifactFigure(artifact, diagrams.renderedDiagrams)
           : '',
-        artifact.content ? `<pre${language}><code>${escapeHtml(artifact.content)}</code></pre>` : ''
+        artifact.content && !isDocumentArtifact(artifact)
+          ? `<pre${language}><code>${escapeHtml(artifact.content)}</code></pre>`
+          : ''
       ]
         .filter(Boolean)
         .join('\n')
@@ -486,6 +572,10 @@ function inlineMarkdownToHtml(line: string): string {
     if (!safeUrl) {
       return text
     }
+    // `[\[3\]](url)` is a citation: its number refers to the Sources list.
+    const citation = /^§§AI_ESC_\d+§§(\d+)§§AI_ESC_\d+§§$/.exec(text)
+    if (citation)
+      return `<sup class="cite"><a href="${escapeHtml(safeUrl)}">${citation[1]}</a></sup>`
     return `<a href="${escapeHtml(safeUrl)}">${text}</a>`
   })
   result = result.replace(/§§AI_URL_(\d+)§§/g, (_match, index) => {
@@ -955,6 +1045,16 @@ function splitHtmlContentSegments(content: string, inlineMath: string[]): HtmlCo
 }
 
 /**
+ * A `$…$` formula that starts with a digit: either one token without spaces
+ * (`$40$`, `$20X$`), or text holding a math sign and neither CJK text nor a
+ * plain word (`$20 \\times 1 = 20$`). Prices such as `$60M / $40M` match neither.
+ */
+const NUMERIC_FORMULA = [
+  String.raw`\$\d(?:[\d.,A-Za-z+\-*/()%]*[\dA-Za-z)%])?\$(?![\dA-Za-z])`,
+  String.raw`\$(?=\d[^$\n]*[\\^_=<>≤≥×÷])(?![^$\n]*(?:[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|(?<![\\A-Za-z])[A-Za-z]{4,}))[^$\n]*[^\s$]\$(?!\d)`
+].join('|')
+
+/**
  * Split prose into display LaTeX blocks and text. Inline formulas become
  * `§§AI_MATH_n§§` placeholders in the text, rendered into `inlineMath`.
  * Delimiters inside inline code spans are ignored, so `$HOME` stays code.
@@ -965,12 +1065,13 @@ function pushLatexAndTextSegments(
   inlineMath: string[]
 ): void {
   // Match display LaTeX ($$...$$ or \[...\]) and inline LaTeX ($...$ or \(...\)).
-  // Do not treat currency such as `$60M / $40M` as LaTeX. Requiring the
-  // opening dollar sign to be followed by a non-digit/non-space is a small
-  // heuristic, but it preserves ordinary scientific notation (`$x^2$`,
-  // `\\alpha`) while keeping financial prose in one paragraph.
-  const combinedRegex =
-    /(\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$(?![\d\s])[^$\n]+?\$(?!\d))/g
+  // Do not treat currency such as `$60M / $40M` as LaTeX: a dollar sign before
+  // a digit opens a formula only when what follows looks like one, see
+  // `NUMERIC_FORMULA`. Other formulas (`$x^2$`) start with a non-digit.
+  const combinedRegex = new RegExp(
+    `(\\$\\$[\\s\\S]*?\\$\\$|\\\\\\([\\s\\S]*?\\\\\\)|\\\\\\[[\\s\\S]*?\\\\\\]|${NUMERIC_FORMULA}|\\$(?![\\d\\s])[^$\\n]+?\\$(?!\\d))`,
+    'g'
+  )
   // Same-length mask of inline code spans, so match positions still index into
   // `content`. A span never crosses a blank line.
   const masked = content
@@ -1167,6 +1268,56 @@ function getPrintStyles(_pdfStyle: PdfStyle = 'minimal'): string {
       color: #5f6368;
       background: transparent;
     }
+
+    .activity {
+      max-width: 680px;
+      margin: 0 auto 16px;
+      padding: 2px 0;
+      padding-inline-start: 14px;
+      border-inline-start: 2px solid #d9dde3;
+      color: #6b7280;
+      font-size: 0.86em;
+      line-height: 1.6;
+    }
+
+    .activity-title {
+      margin: 0 0 6px;
+      color: #4b5563;
+      font-weight: 600;
+    }
+
+    .activity .step { margin: 0 0 8px; }
+    .activity .step p { margin: 3px 0; }
+    .activity .step-label { font-weight: 600; }
+    .activity .step-detail::before { content: ' · '; }
+    .activity .step-host { margin-inline-start: 6px; color: #9aa0a8; }
+    .activity ul { margin: 3px 0; padding-inline-start: 18px; }
+    .activity pre { margin: 6px 0; padding: 8px 10px; font-size: 0.95em; }
+
+    .cite {
+      font-size: 0.72em;
+      line-height: 0;
+      vertical-align: super;
+      margin-inline-start: 1px;
+    }
+
+    .cite a { text-decoration: none; }
+
+    .references {
+      max-width: 680px;
+      margin: 18px auto 0;
+      color: #5f6368;
+      font-size: 0.86em;
+      line-height: 1.55;
+    }
+
+    .references ol, .references ul {
+      margin: 4px 0 0;
+      padding-inline-start: 26px;
+    }
+
+    .message.continued { padding-top: 0; }
+    .message:has(+ .message.continued) { border-bottom: 0; padding-bottom: 6px; }
 
     .timestamp {
       color: #8a8f98;

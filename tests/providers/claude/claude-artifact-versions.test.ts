@@ -136,7 +136,7 @@ describe('Claude artifact versions (synthetic)', () => {
     expect(artifacts.map(artifact => [artifact.type, artifact.language])).toEqual([
       ['html', undefined],
       ['document', undefined],
-      ['code', 'repl']
+      ['code', undefined]
     ])
   })
 })
@@ -293,7 +293,8 @@ describe('Claude parser artifact integration (synthetic)', () => {
         type: 'code',
         language: 'svg',
         mimeType: 'image/svg+xml',
-        title: 'artifacts',
+        title: 'Artifact',
+        messageId: 'm2',
         content: SVG.replace('r="4"', 'r="8"')
       }
     ])

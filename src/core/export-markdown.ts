@@ -3,9 +3,11 @@ import {
   collectInlineArtifacts,
   shouldIncludeAttachment
 } from './export-assets'
+import { activityMarkdown } from './activity'
 import { toolSummary } from './execution-trace'
 import { isoTimestamp } from './transcript-metadata'
 import {
+  continuesReply,
   conversationDetails,
   formatExportDate,
   formatMessageTimestamp,
@@ -13,7 +15,8 @@ import {
   messageModelChange,
   technicalDetails
 } from './export-header'
-import { renderCitationContent } from './message-references'
+import { hasNumberedSources, renderCitationContent, type CitedText } from './message-references'
+import { demoteHeadings, isDocumentArtifact, withoutRepeatedTitle } from './artifact-document'
 /**
  * Markdown export functionality for conversations
  */
@@ -96,8 +99,16 @@ export function conversationToMarkdown(
   if (partialNotice) lines.push(`> ${partialNotice}`, '')
 
   // Process each message
-  messages.forEach(message => {
-    lines.push(...formatMessage(message, conversation, options, writeDiagramAsset))
+  messages.forEach((message, index) => {
+    lines.push(
+      ...formatMessage(
+        message,
+        conversation,
+        options,
+        writeDiagramAsset,
+        continuesReply(messages[index - 1], message)
+      )
+    )
     lines.push('')
   })
 
@@ -125,14 +136,6 @@ export function conversationToMarkdown(
         lines.push(
           `### ${escapeMarkdownLinkText(artifact.title || t('Artifact', locale)).replace(/[\r\n]+/g, ' ')}`
         )
-        lines.push('')
-        lines.push(`- **${t('Type', locale)}:** ${escapeMarkdownLinkText(artifact.type)}`)
-        if (artifact.language)
-          lines.push(`- **${t('Language', locale)}:** ${escapeMarkdownLinkText(artifact.language)}`)
-        if (artifact.mimeType)
-          lines.push(
-            `- **${t('MIME type', locale)}:** ${escapeMarkdownLinkText(artifact.mimeType)}`
-          )
         const openLink = renderableExportUrl(
           artifact.url || artifact.title || t('Artifact', locale),
           artifact.url,
@@ -140,11 +143,13 @@ export function conversationToMarkdown(
           { private: artifact.url ? isPrivateReferenceUrl(artifact.url) : true }
         )
         if (openLink?.url && sanitizeUrl(openLink.url)) {
-          lines.push(
-            `- **${t('Open', locale)}:** [${escapeMarkdownLinkText(openLink.url)}](${sanitizeUrl(openLink.url)})`
-          )
+          lines.push('', `[${t('Open', locale)}](${sanitizeUrl(openLink.url)})`)
         }
-        if (artifact.content) {
+        if (isDocumentArtifact(artifact)) {
+          const body = renderCitationContent(artifact, options.referenceExportMode)
+          lines.push('', demoteHeadings(withoutRepeatedTitle(body.trim(), artifact.title), 4))
+          lines.push(...sourceLines(artifact, options))
+        } else if (artifact.content) {
           const fence = markdownFence(artifact.content)
           const language = artifact.language || (artifact.type === 'html' ? 'html' : '')
           lines.push('')
@@ -226,21 +231,13 @@ function generateHeader(
   return lines
 }
 
-/**
- * Format a single message
- * @param message - The message to format
- * @param options - Export options
- * @returns Array of formatted lines
- */
-function formatMessage(
+/** Role, model change and time of a message. */
+function messageHeading(
   message: ChatMessage,
   conversation: Conversation,
-  options: ExportOptions,
-  writeDiagramAsset?: DiagramAssetWriter
+  options: ExportOptions
 ): string[] {
   const lines: string[] = []
-
-  // Add role header
   const roleLabel = formatRoleLabel(message.role, conversation, options)
   const authorInfo = message.authorName ? ` (${message.authorName})` : ''
   lines.push(`### ${roleLabel}${authorInfo}`)
@@ -263,6 +260,23 @@ function formatMessage(
       lines.push('')
     }
   }
+  return lines
+}
+
+/**
+ * Format a single message
+ * @param message - The message to format
+ * @param options - Export options
+ * @returns Array of formatted lines
+ */
+function formatMessage(
+  message: ChatMessage,
+  conversation: Conversation,
+  options: ExportOptions,
+  writeDiagramAsset?: DiagramAssetWriter,
+  continued = false
+): string[] {
+  const lines: string[] = continued ? [] : messageHeading(message, conversation, options)
 
   const attachments = (message.attachments || [])
     .filter(attachment => shouldIncludeAttachment(attachment, options))
@@ -272,6 +286,10 @@ function formatMessage(
     renderCitationContent(message, options.referenceExportMode),
     attachments
   )
+
+  // What the assistant did before answering comes first, as on the page.
+  const activity = activityMarkdown(message, options, options.locale ?? 'en')
+  if (activity.length) lines.push(...activity, '')
 
   // Add main content. Provider image handles are converted before generic
   // artifact stripping, so the Markdown transcript keeps images in turn order.
@@ -301,16 +319,8 @@ function formatMessage(
     lines.push(exportContent)
   }
 
-  const references = renderableMessageReferences(message.references, options.referenceExportMode)
-  if (references.length > 0) {
-    if (exportContent) lines.push('')
-    lines.push(`**${t('Sources', options.locale ?? 'en')}:**`)
-    for (const reference of references) {
-      const title = escapeMarkdownLinkText(reference.title)
-      const url = reference.url ? sanitizeUrl(reference.url) : ''
-      lines.push(url ? `- [${title}](${url})` : `- ${title}`)
-    }
-  }
+  const sources = sourceLines(message, options)
+  if (sources.length) lines.push(...(exportContent ? sources : sources.slice(1)))
 
   // Add code blocks if enabled (avoid duplicates with content)
   if (options.includeCodeBlocks && message.codeBlocks?.length) {
@@ -386,6 +396,23 @@ function formatMessage(
   }
 
   return lines
+}
+
+/** An empty line, then the Sources list; numbered when citations refer to it. */
+function sourceLines(cited: CitedText, options: ExportOptions): string[] {
+  const references = renderableMessageReferences(cited.references, options.referenceExportMode)
+  if (!references.length) return []
+  const numbered = hasNumberedSources(cited)
+  return [
+    '',
+    `**${t('Sources', options.locale ?? 'en')}:**`,
+    ...references.map((reference, index) => {
+      const title = escapeMarkdownLinkText(reference.title)
+      const url = reference.url ? sanitizeUrl(reference.url) : ''
+      const marker = numbered ? `${index + 1}.` : '-'
+      return url ? `${marker} [${title}](${url})` : `${marker} ${title}`
+    })
+  ]
 }
 
 function markdownFence(content: string): string {
@@ -532,6 +559,7 @@ function mergeDraftMetadata(target: ChatMessage, source: ChatMessage): void {
   target.channel ??= source.channel
   target.authorName ??= source.authorName
   target.attachments = mergeAttachments(target.attachments, source.attachments)
+  target.activity = mergeUnique(source.activity, target.activity)
   target.codeBlocks = mergeUnique(target.codeBlocks, source.codeBlocks)
   target.referenceDiagnostics = mergeUnique(
     target.referenceDiagnostics,

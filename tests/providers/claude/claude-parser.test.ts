@@ -517,7 +517,10 @@ describe('Claude Parser', () => {
       const conversation = await new ClaudeParser().fetchConversationDetail('conversation-tool')
       expect(conversation?.messages[0]?.content).toBe('Let me search for that.')
       expect(conversation?.messages[0]?.content).not.toContain('Tool use: search')
-      expect(JSON.stringify(conversation)).not.toContain('test query')
+      // Only the opt-in raw payload may hold the input of an unknown tool.
+      expect(JSON.stringify({ ...conversation, rawProviderPayload: undefined })).not.toContain(
+        'test query'
+      )
     })
   })
 

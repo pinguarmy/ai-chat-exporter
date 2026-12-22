@@ -72,9 +72,9 @@ describe('charts_widget_v2', () => {
     expect(result.citationSpans).toHaveLength(2)
     spansMatchLabels(result)
     expect(result.referenceDiagnostics).toBeUndefined()
-    const linked = renderCitationContent({ id: 'a', role: 'assistant', ...result }, 'safe-links')
-    expect(linked).toContain('First claim [Source 0](https://example.com/0).')
-    expect(linked).toContain('Second claim [Source 1](https://example.com/1).')
+    const linked = renderCitationContent(result, 'safe-links')
+    expect(linked).toContain('First claim [\\[1\\]](https://example.com/0).')
+    expect(linked).toContain('Second claim [\\[2\\]](https://example.com/1).')
     expect(linked).toContain('| Jan | $10k | 1.5% |')
     expect(PRIVATE_USE.test(result.content)).toBe(false)
   })
@@ -207,7 +207,7 @@ describe('other widgets and display-only references', () => {
     const message = { id: 'a', role: 'assistant' as const, ...result }
     expect(renderCitationContent(message, 'off')).toBe('Look  here')
     expect(renderCitationContent(message, 'safe-links')).toBe(
-      'Look [Cat](https://cats.example/page) here'
+      'Look [\\[1\\]](https://cats.example/page) here'
     )
     expect(JSON.stringify(result)).not.toContain('img.example')
   })

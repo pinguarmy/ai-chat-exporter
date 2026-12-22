@@ -114,6 +114,21 @@ export function conversationModelName(conversation: Conversation): string | unde
   return conversation.messages.find(message => hasText(message.modelName))?.modelName?.trim()
 }
 
+/**
+ * True when a message goes on with the reply above it: ChatGPT sends short
+ * progress notes (channel `commentary`) as messages of their own before the
+ * answer, and the page shows them as one reply.
+ */
+export function continuesReply(previous: ChatMessage | undefined, message: ChatMessage): boolean {
+  return (
+    previous?.role === 'assistant' &&
+    message.role === 'assistant' &&
+    previous.channel === 'commentary' &&
+    previous.authorName === message.authorName &&
+    (!message.modelName || !previous.modelName || previous.modelName === message.modelName)
+  )
+}
+
 /** A message's model, only when it differs from the conversation-level model. */
 export function messageModelChange(
   message: ChatMessage,

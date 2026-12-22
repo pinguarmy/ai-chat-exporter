@@ -1,4 +1,4 @@
-import type { MessageReference, ReferenceExportMode } from './types'
+import type { ChatMessage, MessageReference, ReferenceExportMode } from './types'
 
 const PRIVATE_REFERENCE_HOSTS = [
   'mail.google.com',
@@ -103,29 +103,58 @@ export function renderableExportUrl(
   return rendered ?? null
 }
 
-/** Apply citation policy before other text transformations, while offsets are valid. */
+/**
+ * Whether the Sources list is numbered: only when the text cites it by number.
+ * A share copy has its citations already written, so it keeps an empty array.
+ */
+export function hasNumberedSources(message: Pick<ChatMessage, 'citationSpans'>): boolean {
+  return message.citationSpans !== undefined
+}
+
+/** A message or an artifact that may carry citations. */
+export type CitedText = Pick<ChatMessage, 'content' | 'references' | 'citationSpans'>
+
+/**
+ * Apply citation policy before other text transformations, while offsets are
+ * valid. A citation becomes `[n]`, the number of its source in the message's
+ * Sources list (`renderableMessageReferences`), linked when links are allowed.
+ */
 export function renderCitationContent(
-  message: import('./types').ChatMessage,
+  message: CitedText,
   mode: ReferenceExportMode = 'titles'
 ): string {
   let content = message.content
-  for (const span of [...(message.citationSpans || [])].sort((a, b) => b.start - a.start)) {
-    if (span.start < 0 || span.end > content.length || span.end < span.start) continue
-    const rendered = renderableMessageReferences(
+  const spans = message.citationSpans || []
+  if (!spans.length) return content
+  const listed = renderableMessageReferences(message.references, mode)
+  const key = (reference: RenderedMessageReference) =>
+    `${reference.title}\u0000${reference.url || ''}`
+  const numbers = new Map<string, number>()
+  listed.forEach((reference, i) => {
+    if (!numbers.has(key(reference))) numbers.set(key(reference), i + 1)
+  })
+  const label = (span: (typeof spans)[number]) => {
+    const cited = renderableMessageReferences(
       span.referenceIndexes
         .map(i => message.references?.[i])
         .filter((r): r is MessageReference => Boolean(r)),
       mode
     )
-    const label = rendered
-      .map(ref => {
-        const title = ref.title.replace(/[\\[\]<>]/g, c => `\\${c}`)
-        return ref.url
-          ? `[${title}](${ref.url.replace(/[()]/g, c => encodeURIComponent(c).replace('(', '%28').replace(')', '%29'))})`
-          : `[${title}]`
+    const seen = new Set<number>()
+    return cited
+      .map(reference => {
+        const number = numbers.get(key(reference))
+        if (number === undefined || seen.has(number)) return ''
+        seen.add(number)
+        return reference.url
+          ? `[\\[${number}\\]](${reference.url.replace(/[()\s]/g, c => (c === '(' ? '%28' : c === ')' ? '%29' : '%20'))})`
+          : `[${number}]`
       })
-      .join(' ')
-    content = content.slice(0, span.start) + label + content.slice(span.end)
+      .join('')
+  }
+  for (const span of [...spans].sort((a, b) => b.start - a.start)) {
+    if (span.start < 0 || span.end > content.length || span.end < span.start) continue
+    content = content.slice(0, span.start) + label(span) + content.slice(span.end)
   }
   return content
 }
