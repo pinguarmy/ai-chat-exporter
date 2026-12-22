@@ -29,10 +29,12 @@ import {
   createGlobalEnv,
   expressionIdentifiers,
   truthy,
+  parseDilExpression,
   type Expr,
   type Value
 } from './dil-expression'
 import { createDilImageResolver, markdownImage, type DilImageResolver } from './dil-images'
+import { sanitizeReferenceUrl } from './message-references'
 import { parseDilMarkup, type ElementNode, type MarkupNode } from './dil-markup'
 import { renderDilSvg, type SvgAtom } from './dil-svg'
 import { readPath } from './provider-payload'
@@ -170,6 +172,25 @@ function collapseBlankLines(text: string): string {
     out.push(fence ? line : line.replace(/[ \t]+$/, ''))
   }
   return out.join('\n').trim()
+}
+
+/** Tag names of table parts, in ChatGPT's spelling and in plain HTML's. */
+const TABLE_ROWS = new Set(['table-row', 'tr'])
+const TABLE_CELLS = new Set(['table-cell', 'td', 'th'])
+const TABLE_GROUPS = new Set(['thead', 'tbody', 'tfoot'])
+
+/** Whether a component's own text holds several blank-line separated paragraphs. */
+function hasParagraphs(children: MarkupNode[]): boolean {
+  const text = children.map(child => (child.k === 'text' ? child.s : '\uE000')).join('')
+  return /\S[ \t]*\n[ \t]*\n\s*\S/.test(text)
+}
+
+/**
+ * Marker for a `<Cite refs={[…]}/>`: the same private-use delimiters ChatGPT
+ * puts around citations in ordinary replies, so one resolver handles both.
+ */
+export function dilCitationMarker(refs: string[]): string {
+  return `\uE200${['dilcite', ...refs].join('\uE202')}\uE201`
 }
 
 const IMAGE_LINE = /^!\[[^\]]*\]\([^)\s]+\)$/
@@ -398,8 +419,17 @@ class Renderer {
         text += atom.s
         continue
       }
+      // Citations stay glued to the text they follow.
+      if (atom.node.name === 'Cite') {
+        text = text.replace(/\s+$/, '') + this.citation(atom.node, atom.env)
+        continue
+      }
       flush()
-      pieces.push(...this.element(atom.node, atom.env, true))
+      // A column of paragraphs beside an icon or picture keeps its paragraphs.
+      const column =
+        (atom.node.name === 'box' || atom.node.name === 'grid-item') &&
+        hasParagraphs(atom.node.children)
+      pieces.push(...this.element(atom.node, atom.env, !column))
     }
     flush()
     const groups: Out[] = []
@@ -465,15 +495,26 @@ class Renderer {
       case 'label':
       case 'span':
         return inline(this.inlineText(node, env))
-      case 'spacer':
+      case 'text':
+        return inRow || !hasParagraphs(node.children)
+          ? inline(this.inlineText(node, env))
+          : block(this.blocks(node.children, env).join('\n\n'))
+      case 'Cite':
+        return inline(this.citation(node, env))
       case 'button':
+        return inline(this.linkButton(node, env))
+      case 'table':
+        return block(this.table(node, env))
+      case 'favicon':
+      case 'spacer':
       case 'br':
       case 'wbr':
       case 'img':
         return []
       case 'divider':
       case 'hr':
-        return block('---')
+        // A subtle rule only separates items that already stand apart as blocks.
+        return this.attrText(node, 'color', env) === 'subtle' ? [] : block('---')
       case 'icon':
         return inline(ICONS[this.attrText(node, 'name', env)] ?? '')
       case 'slider':
@@ -548,13 +589,94 @@ class Renderer {
     return layoutTable(rows)
   }
 
+  /** A component table as a Markdown table; its first row is the header. */
+  private table(node: ElementNode, env: Env): string {
+    const rows: Array<{ cells: string[]; align: string[] }> = []
+    const walk = (children: MarkupNode[], scope: Env) => {
+      for (const atom of this.expand(children, scope)) {
+        if (atom.t !== 'el') {
+          if (atom.s.trim()) throw new DilError('Text outside a table cell')
+          continue
+        }
+        if (TABLE_GROUPS.has(atom.node.name)) {
+          walk(atom.node.children, atom.env)
+          continue
+        }
+        if (!TABLE_ROWS.has(atom.node.name)) throw new DilError('Unsupported table content')
+        const row = { cells: [] as string[], align: [] as string[] }
+        for (const cell of this.expand(atom.node.children, atom.env)) {
+          if (cell.t !== 'el') {
+            if (cell.s.trim()) throw new DilError('Text outside a table cell')
+            continue
+          }
+          if (!TABLE_CELLS.has(cell.node.name)) throw new DilError('Unsupported table content')
+          const text = tableCell(
+            this.inline(cell.node.children, cell.env)
+              .map(piece => piece.text)
+              .join('\n\n')
+          )
+          if (text === null) throw new DilError('Unsupported table cell')
+          row.cells.push(text)
+          row.align.push(this.attrText(cell.node, 'align', cell.env))
+        }
+        if (row.cells.length) rows.push(row)
+      }
+    }
+    walk(node.children, env)
+    if (!rows.length) return ''
+    const columns = Math.max(...rows.map(row => row.cells.length))
+    const indexes = Array.from({ length: columns }, (_, i) => i)
+    const line = (cells: string[]) => `| ${indexes.map(i => cells[i] ?? '').join(' | ')} |`
+    const rules = indexes.map(i => {
+      // The body decides: a header often leaves its alignment to the column.
+      const align = rows.findLast(row => row.align[i])?.align[i]
+      return align === 'center' ? ':---:' : align === 'right' || align === 'end' ? '---:' : '---'
+    })
+    return [line(rows[0].cells), line(rules), ...rows.slice(1).map(row => line(row.cells))].join(
+      '\n'
+    )
+  }
+
+  private citation(node: ElementNode, env: Env): string {
+    const refs = this.attr(node, 'refs', env)
+    const ids = (Array.isArray(refs) ? refs : [refs]).filter(
+      (ref): ref is string => typeof ref === 'string' && /^[\w-]{1,80}$/.test(ref)
+    )
+    return ids.length ? dilCitationMarker(ids.slice(0, 50)) : ''
+  }
+
+  /** A button that opens a web page is a link; any other button does nothing here. */
+  private linkButton(node: ElementNode, env: Env): string {
+    const handler = node.attrs.get('onClick')
+    if (handler?.k !== 'handler') return ''
+    const target = /^\s*\(\s*\)\s*=>\s*\{?\s*GenUI\.openUrl\(([\s\S]*)\)\s*;?\s*\}?\s*$/.exec(
+      handler.source
+    )
+    if (!target) return ''
+    let value: Value
+    try {
+      value = this.ev.evaluate(parseDilExpression(target[1]), env)
+    } catch (error) {
+      if (error instanceof DilError) return ''
+      throw error
+    }
+    const url = sanitizeReferenceUrl(value)
+    const label = this.inlineText(node, env).replace(/[[\]]/g, '')
+    return url && label
+      ? `[${label}](${url.replace(/[()]/g, c => (c === '(' ? '%28' : '%29'))})`
+      : ''
+  }
+
   /**
    * Width to show an image at in HTML/PDF. ChatGPT draws these inside a frame:
    * an explicit `maxWidth="76px"` is a small thumbnail, and an image in an
    * N-column grid takes one column. Without a hint it would fill the page.
    */
   private imageWidth(node: ElementNode, env: Env): number | undefined {
-    const explicit = /^(\d{1,4})(?:px)?$/.exec(this.attrText(node, 'maxWidth', env).trim())
+    const hint = this.attrText(node, 'maxWidth', env).trim()
+    const percent = /^(\d{1,3})%$/.exec(hint)
+    if (percent) return Math.min(680, Math.max(Math.round(6.8 * Number(percent[1])), 120))
+    const explicit = /^(\d{1,4})(?:px)?$/.exec(hint)
     if (explicit) return Math.min(680, Math.max(Number(explicit[1]) * 2, 120))
     return this.gridColumns > 1 ? Math.round(680 / this.gridColumns) : 480
   }

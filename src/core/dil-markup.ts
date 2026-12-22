@@ -22,8 +22,8 @@ export type AttrValue =
   | { k: 'str'; v: string }
   | { k: 'expr'; e: Expr }
   | { k: 'bool' }
-  /** Event handlers: kept only as names, never parsed or evaluated. */
-  | { k: 'handler' }
+  /** Event handlers: kept as inert source; parsing a reply never evaluates them. */
+  | { k: 'handler'; source: string }
 
 export interface ElementNode {
   k: 'el'
@@ -72,7 +72,12 @@ export const DIL_COMPONENTS = new Set([
   'badge',
   'button',
   'icon',
-  'segmented-control'
+  'segmented-control',
+  'text',
+  'favicon',
+  'table',
+  'table-row',
+  'table-cell'
 ])
 
 const VOID_ELEMENTS = new Set(['br', 'hr', 'img', 'wbr'])
@@ -445,11 +450,19 @@ class MarkupParser {
         const end = matchBrace(src, this.i, Math.min(src.length, this.i + EXPRESSION_SCAN))
         if (end < 0) throw new DilError('Unclosed attribute expression')
         const inner = src.slice(this.i + 1, end - 1)
-        if (/^on[A-Z]/.test(name)) node.attrs.set(name, { k: 'handler' })
+        if (/^on[A-Z]/.test(name)) node.attrs.set(name, { k: 'handler', source: inner })
         else if (inner.trimStart().startsWith('...')) throw new DilError('Spread attribute')
         else node.attrs.set(name, { k: 'expr', e: parseDilExpression(inner) })
         this.i = end
-      } else throw new DilError('Bad attribute value')
+      } else {
+        // HTML-style unquoted value: `align=start`, `gap=0`. A self-closing
+        // slash right after it belongs to the tag, not to the value.
+        const bare = /^[^\s"'`=<>{}]+/.exec(src.slice(this.i, this.i + 200))?.[0] ?? ''
+        const value = src[this.i + bare.length] === '>' ? bare.replace(/\/$/, '') : bare
+        if (!value) throw new DilError('Bad attribute value')
+        node.attrs.set(name, { k: 'str', v: value })
+        this.i += value.length
+      }
     }
   }
 }

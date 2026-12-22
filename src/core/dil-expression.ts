@@ -293,18 +293,23 @@ function tokenize(source: string): Token[] {
 // ---------------------------------------------------------------------------
 // AST
 
+/** A closure parameter: a name, or `[a, b]` / `{a, b}` destructuring of names. */
+export type Param = string | { from: 'array' | 'object'; names: Array<string | null> }
+
 export type Expr =
   | { t: 'lit'; v: number | string | boolean | null | undefined }
   | { t: 'tpl'; quasis: string[]; exprs: Expr[] }
   | { t: 'id'; name: string }
   | { t: 'arr'; items: Expr[] }
   | { t: 'obj'; props: Array<{ key: string; value: Expr }> }
+  /** `...x`: only directly inside an array, an object or call arguments. */
+  | { t: 'spread'; arg: Expr }
   | { t: 'mem'; obj: Expr; prop: Expr | string; optional: boolean }
   | { t: 'call'; callee: Expr; args: Expr[]; optional: boolean }
   | { t: 'un'; op: string; arg: Expr }
   | { t: 'bin'; op: string; left: Expr; right: Expr }
   | { t: 'cond'; test: Expr; then: Expr; else: Expr }
-  | { t: 'fn'; params: string[]; body: Expr | Stmt[] }
+  | { t: 'fn'; params: Param[]; body: Expr | Stmt[] }
 
 export type Stmt =
   | { t: 'let'; name: string; init: Expr }
@@ -420,7 +425,7 @@ class Parser {
   }
 
   private tryArrow(): Expr | null {
-    let params: string[] | null = null
+    let params: Param[] | null = null
     const t = this.peek()
     if (t.k === 'id' && !RESERVED.has(t.v) && this.isP('=>', 1)) {
       this.pos++
@@ -440,7 +445,7 @@ class Parser {
       this.pos++
       params = []
       while (!this.eat(')')) {
-        params.push(this.identifier())
+        params.push(this.parameter())
         if (!this.isP(')')) this.expect(',')
       }
     }
@@ -448,6 +453,26 @@ class Parser {
     this.expect('=>')
     if (this.isP('{')) return { t: 'fn', params, body: this.block() }
     return { t: 'fn', params, body: this.expression() }
+  }
+
+  private parameter(): Param {
+    const close = this.isP('[') ? ']' : this.isP('{') ? '}' : null
+    if (!close) return this.identifier()
+    this.pos++
+    const names: Array<string | null> = []
+    while (!this.eat(close)) {
+      if (close === ']' && this.eat(',')) {
+        names.push(null)
+        continue
+      }
+      names.push(this.identifier())
+      if (!this.isP(close)) this.expect(',')
+    }
+    return { from: close === ']' ? 'array' : 'object', names }
+  }
+
+  private spreadable(): Expr {
+    return this.eat('...') ? { t: 'spread', arg: this.expression() } : this.expression()
   }
 
   private block(): Stmt[] {
@@ -552,7 +577,7 @@ class Parser {
   private args(): Expr[] {
     const args: Expr[] = []
     while (!this.eat(')')) {
-      args.push(this.expression())
+      args.push(this.spreadable())
       if (!this.isP(')')) this.expect(',')
     }
     return args
@@ -585,7 +610,7 @@ class Parser {
     if (t.k === 'p' && t.v === '[') {
       const items: Expr[] = []
       while (!this.eat(']')) {
-        items.push(this.expression())
+        items.push(this.spreadable())
         if (!this.isP(']')) this.expect(',')
       }
       return { t: 'arr', items }
@@ -593,6 +618,11 @@ class Parser {
     if (t.k === 'p' && t.v === '{') {
       const props: Array<{ key: string; value: Expr }> = []
       while (!this.eat('}')) {
+        if (this.eat('...')) {
+          props.push({ key: '...', value: { t: 'spread', arg: this.expression() } })
+          if (!this.isP('}')) this.expect(',')
+          continue
+        }
         const k = this.peek()
         this.pos++
         let key: string
@@ -654,6 +684,7 @@ export function expressionIdentifiers(e: Expr, out = new Set<string>()): Set<str
         node.args.forEach(visit)
         return
       case 'un':
+      case 'spread':
         visit(node.arg)
         return
       case 'bin':
@@ -708,7 +739,7 @@ export type Value =
 
 export class Closure {
   constructor(
-    readonly params: string[],
+    readonly params: Param[],
     readonly body: Expr | Stmt[],
     readonly env: Env
   ) {}
@@ -808,9 +839,11 @@ const STRING_METHODS = new Set([
   'charAt',
   'at',
   'concat',
+  'replace',
+  'replaceAll',
   'toString'
 ])
-const NUMBER_METHODS = new Set(['toFixed', 'toPrecision', 'toString'])
+const NUMBER_METHODS = new Set(['toFixed', 'toPrecision', 'toString', 'toLocaleString'])
 const ARRAY_METHODS = new Set([
   'map',
   'filter',
@@ -828,6 +861,7 @@ const ARRAY_METHODS = new Set([
   'flatMap',
   'reverse',
   'at',
+  'fill',
   'sort'
 ])
 
@@ -921,10 +955,17 @@ export class Evaluator {
       case 'id':
         return env.get(e.name)
       case 'arr':
-        return this.arr(e.items.map(item => this.evaluate(item, env)))
+        return this.list(e.items, env)
       case 'obj': {
         const obj = plainObject()
         for (const prop of e.props) {
+          if (prop.value.t === 'spread') {
+            const from = this.evaluate(prop.value.arg, env)
+            if (from === null || from === undefined) continue
+            if (!isPlainObject(from)) throw new DilError('Unsupported object spread')
+            Object.assign(obj, from)
+            continue
+          }
           if (BLOCKED.has(prop.key)) throw new DilError('Blocked property')
           obj[prop.key] = this.evaluate(prop.value, env)
         }
@@ -946,8 +987,7 @@ export class Evaluator {
           callee = this.getProperty(obj, key)
         } else callee = this.evaluate(e.callee, env)
         if (e.optional && (callee === null || callee === undefined)) return undefined
-        const args = e.args.map(arg => this.evaluate(arg, env))
-        return this.call(callee, args)
+        return this.call(callee, this.list(e.args, env))
       }
       case 'un': {
         const v = this.evaluate(e.arg, env)
@@ -964,7 +1004,28 @@ export class Evaluator {
           : this.evaluate(e.else, env)
       case 'fn':
         return new Closure(e.params, e.body, env)
+      case 'spread':
+        throw new DilError('Misplaced spread')
     }
+  }
+
+  private list(items: Expr[], env: Env): Value[] {
+    const out: Value[] = []
+    for (const item of items) {
+      if (item.t !== 'spread') {
+        out.push(this.evaluate(item, env))
+        continue
+      }
+      const value = this.evaluate(item.arg, env)
+      if (!Array.isArray(value) && typeof value !== 'string')
+        throw new DilError('Unsupported spread')
+      for (const entry of value) {
+        this.tick()
+        out.push(entry)
+      }
+      this.arr(out)
+    }
+    return this.arr(out)
   }
 
   private typeOf(v: Value): string {
@@ -1079,7 +1140,13 @@ export class Evaluator {
     if (++this.depth > DIL_LIMITS.callDepth) throw new DilError('Call depth exceeded')
     try {
       const env = new Env(fn.env)
-      fn.params.forEach((name, i) => env.define(name, args[i]))
+      fn.params.forEach((param, i) => {
+        if (typeof param === 'string') return env.define(param, args[i])
+        param.names.forEach((name, j) => {
+          if (name !== null)
+            env.define(name, this.getProperty(args[i], param.from === 'array' ? j : name))
+        })
+      })
       if (!Array.isArray(fn.body)) return this.evaluate(fn.body, env)
       const result = this.run(fn.body, env)
       return result instanceof ReturnSignal ? result.value : undefined
@@ -1123,6 +1190,7 @@ export class Evaluator {
         if (digits < 0 || digits > 20) throw new DilError('Bad digits')
         return self.toFixed(digits)
       }
+      if (name === 'toLocaleString') return this.str(formatLocaleNumber(self, args[0], args[1]))
       if (name === 'toPrecision') {
         if (args[0] === undefined) return String(self)
         const digits = this.int(args[0], 1)
@@ -1178,6 +1246,18 @@ export class Evaluator {
         if (typeof args[0] !== 'string') throw new DilError('Unsupported separator')
         const limit = args[1] === undefined ? undefined : this.int(args[1], 0)
         return this.arr(s.split(args[0], limit))
+      }
+      case 'replace':
+      case 'replaceAll': {
+        // String patterns only: there are no regular expressions here.
+        if (typeof args[0] !== 'string' || typeof args[1] !== 'string')
+          throw new DilError('Unsupported replacement')
+        const replacement = args[1]
+        if (name === 'replace') return this.str(s.replace(args[0], () => replacement))
+        const parts = s.split(args[0])
+        if (s.length + parts.length * replacement.length > DIL_LIMITS.stringLength)
+          throw new DilError('String too long')
+        return parts.join(replacement)
       }
       case 'padStart':
       case 'padEnd': {
@@ -1303,6 +1383,8 @@ export class Evaluator {
       }
       case 'reverse':
         return [...a].reverse()
+      case 'fill':
+        return a.map(() => args[0])
       case 'sort': {
         const copy = [...a]
         const cmp = args[0]
@@ -1432,7 +1514,13 @@ export function createGlobalEnv(): Env {
     'Array',
     new Builtin(
       'Array',
-      null,
+      (args, ev) => {
+        const length = args[0]
+        if (args.length !== 1 || typeof length !== 'number') return ev.arr([...args])
+        if (!Number.isInteger(length) || length < 0 || length > DIL_LIMITS.arrayLength)
+          throw new DilError('Array too long')
+        return Array.from({ length }, () => undefined)
+      },
       new Map<string, Value>([
         ['from', new Builtin('from', (args, ev) => arrayFrom(args, ev))],
         ['isArray', new Builtin('isArray', args => Array.isArray(args[0]))]
@@ -1473,6 +1561,43 @@ export function createGlobalEnv(): Env {
   env.define('DIL', new Builtin('DIL', null, new Map([['useState', new Opaque('useState')]])))
   return env
 }
+
+/**
+ * `Number.prototype.toLocaleString` with an allowlist of options. Without a
+ * locale the result is fixed to English so exports do not depend on the machine.
+ */
+function formatLocaleNumber(n: number, locale: Value, options: Value): string {
+  const format: Intl.NumberFormatOptions = {}
+  if (options !== undefined) {
+    if (!isPlainObject(options)) throw new DilError('Unsupported number format')
+    for (const [key, value] of Object.entries(options)) {
+      if (!LOCALE_OPTIONS.has(key)) throw new DilError('Unsupported number format')
+      if (value !== undefined) Object.assign(format, { [key]: value })
+    }
+  }
+  try {
+    return n.toLocaleString(typeof locale === 'string' ? locale : 'en-US', format)
+  } catch {
+    throw new DilError('Unsupported number format')
+  }
+}
+
+const LOCALE_OPTIONS = new Set([
+  'style',
+  'currency',
+  'currencyDisplay',
+  'notation',
+  'compactDisplay',
+  'unit',
+  'unitDisplay',
+  'useGrouping',
+  'signDisplay',
+  'minimumIntegerDigits',
+  'minimumFractionDigits',
+  'maximumFractionDigits',
+  'minimumSignificantDigits',
+  'maximumSignificantDigits'
+])
 
 function parseIntValue(args: Value[], ev: Evaluator): number {
   const radix = args[1] === undefined ? 10 : Math.trunc(ev.toNumber(args[1]))

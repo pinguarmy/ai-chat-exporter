@@ -4,6 +4,37 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Thinking process': '思考過程',
+  'Search and tools': '搜尋與工具',
+  'Searched: {0}': '搜尋：{0}',
+  'Web search': '網路搜尋',
+  '{0} results': '{0} 筆結果',
+  'Opened page': '開啟網頁',
+  Tool: '工具',
+  'Include thinking process': '包含思考過程',
+  'Adds the thinking the provider shows for each answer. HTML files keep it folded.':
+    '加入平台為每則回答顯示的思考內容。在 HTML 檔案中預設收合。',
+  'Include search details': '包含搜尋過程',
+  'Adds what the assistant searched for, the pages it found or opened, and the code it ran.':
+    '加入 AI 搜尋了什麼、找到或開啟了哪些網頁，以及執行過的程式碼。',
+  HTML: 'HTML',
+  'HTML (.html)': 'HTML (.html)',
+  'Export as HTML': '匯出為 HTML',
+  'Download HTML': '下載 HTML',
+  'Web page with working charts and buttons': '可離線開啟的網頁，圖表和按鈕仍可操作',
+  'HTML for reading in a browser, with working charts, buttons and canvases.':
+    'HTML 適合在瀏覽器中閱讀，圖表、按鈕和畫布仍可操作。',
+  Contents: '目錄',
+  Copied: '已複製',
+  'Source code': '原始碼',
+  Interactive: '可互動',
+  'Open full size': '全螢幕開啟',
+  Close: '關閉',
+  Print: '列印',
+  'Switch theme': '切換主題',
+  'Back to top': '返回頂端',
+  'Saved offline copy. Sending or loading more data is not possible here.':
+    '離線副本，無法在此傳送或載入更多資料。',
   'Save what this page shows': '儲存此頁面顯示的內容',
   'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
     '將儲存為未驗證副本：只包含頁面已載入的內容，可能不完整，且不計入匯出記錄。',

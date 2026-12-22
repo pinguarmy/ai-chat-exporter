@@ -4,6 +4,37 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Thinking process': '思考プロセス',
+  'Search and tools': '検索とツール',
+  'Searched: {0}': '検索：{0}',
+  'Web search': 'ウェブ検索',
+  '{0} results': '{0} 件',
+  'Opened page': '開いたページ',
+  Tool: 'ツール',
+  'Include thinking process': '思考プロセスを含める',
+  'Adds the thinking the provider shows for each answer. HTML files keep it folded.':
+    '各回答についてサービスが表示する思考内容を追加します。HTML では折りたたまれます。',
+  'Include search details': '検索の詳細を含める',
+  'Adds what the assistant searched for, the pages it found or opened, and the code it ran.':
+    'AI が検索した内容、見つけた・開いたページ、実行したコードを追加します。',
+  HTML: 'HTML',
+  'HTML (.html)': 'HTML (.html)',
+  'Export as HTML': 'HTML でエクスポート',
+  'Download HTML': 'HTML をダウンロード',
+  'Web page with working charts and buttons': 'グラフやボタンが動くウェブページ',
+  'HTML for reading in a browser, with working charts, buttons and canvases.':
+    'HTML はブラウザーでの閲覧向けです。グラフ、ボタン、キャンバスはそのまま動きます。',
+  Contents: '目次',
+  Copied: 'コピーしました',
+  'Source code': 'ソースコード',
+  Interactive: 'インタラクティブ',
+  'Open full size': '全画面で開く',
+  Close: '閉じる',
+  Print: '印刷',
+  'Switch theme': 'テーマを切り替え',
+  'Back to top': '先頭へ戻る',
+  'Saved offline copy. Sending or loading more data is not possible here.':
+    'オフラインのコピーです。ここではデータの送信や追加読み込みはできません。',
   'Save what this page shows': 'このページの表示内容を保存',
   'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
     '未検証のコピーとして保存します：ページに読み込まれた内容のみで、不完全な場合があり、エクスポート履歴には記録されません。',

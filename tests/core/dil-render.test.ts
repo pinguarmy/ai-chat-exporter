@@ -240,3 +240,38 @@ describe('renderDilMarkdown failures return null (callers fall back)', () => {
     expect(Date.now() - started).toBeLessThan(5000)
   })
 })
+
+describe('renderDilMarkdown components seen in real replies (synthetic text)', () => {
+  const md = (source: string) => renderDilMarkdown(source, {})
+
+  it('accepts unquoted attribute values', () => {
+    expect(md('<row align=start gap=0><text>Hi</text></row>')).toBe('Hi')
+  })
+
+  it('renders component tables as Markdown tables', () => {
+    expect(
+      md(
+        '<table><table-row><table-cell>Name</table-cell><table-cell align="end">Price</table-cell></table-row>' +
+          '{#each [{n:"Tea",p:1200}] as row}<table-row><table-cell>{row.n}</table-cell>' +
+          '<table-cell align="end">{row.p.toLocaleString()}</table-cell></table-row>{/each}</table>'
+      )
+    ).toBe('| Name | Price |\n| --- | ---: |\n| Tea | 1,200 |')
+  })
+
+  it('keeps a web link of a button and drops other buttons', () => {
+    expect(
+      md('<card><button onClick={()=>GenUI.openUrl("https://example.com/a")}>Open</button></card>')
+    ).toBe('[Open](https://example.com/a)')
+    expect(
+      md('<card>Text <button onClick={()=>GenUI.openUrl("javascript:x")}>Bad</button></card>')
+    ).toBe('Text')
+  })
+
+  it('evaluates spread, destructuring and numeric formatting', () => {
+    expect(
+      md(
+        '{@body const xs = [...[1,2], 3]}\n<text>{xs.map((x,i)=>[x,i]).map(([a,b])=>a*b).join("/")}</text>'
+      )
+    ).toBe('0/2/6')
+  })
+})

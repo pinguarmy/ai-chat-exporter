@@ -46,6 +46,49 @@ export interface ChatMessage {
   codeBlocks?: CodeBlock[]
   /** Structured citations and source references for this visible turn. */
   references?: MessageReference[]
+  /**
+   * What the provider showed the assistant doing before this answer: thinking,
+   * searches, opened pages, tools. Always collected when exposed, exported only
+   * when the user turns it on (`includeThinking`, `includeSearchDetails`).
+   */
+  activity?: ActivityStep[]
+  /**
+   * Source of an interactive reply, in document order with `content` as its
+   * static rendering. Only the HTML export can run it; share copies drop it.
+   */
+  interactive?: InteractiveReply
+}
+
+/** One step the provider itself displays. Never inferred, never hidden reasoning. */
+export interface ActivityStep {
+  kind: 'thinking' | 'search' | 'open' | 'tool'
+  /** The provider's own heading: a thought summary, or a tool's name. */
+  title?: string
+  /** Thinking as Markdown, or the input given to a code tool. */
+  text?: string
+  /** Output of a code tool. */
+  output?: string
+  /** Search queries. */
+  queries?: string[]
+  /** Pages found by a search, or the page that was opened. */
+  results?: MessageReference[]
+  /** Time the provider reports for a thinking step. */
+  durationMs?: number
+}
+
+/** A ChatGPT Intelligent UI reply that `core/dil-render.ts` could render. */
+export interface InteractiveReply {
+  kind: 'chatgpt-dil'
+  source: string
+  /** Saved values of the reply's controls, by name. */
+  state?: Record<string, string | number | boolean>
+  /** Resolved images: by search query, and by position in the document. */
+  images: {
+    byQuery: Record<string, { title: string; url: string }>
+    ordered: Array<{ title: string; url: string } | null>
+  }
+  /** Sources of each `<Cite>` id: indexes into the message's `references`. */
+  citations?: Record<string, number>
 }
 
 /**
@@ -157,6 +200,11 @@ export interface ConversationArtifact {
   url?: string
   /** True when this artifact is a user-uploaded file rather than model output. */
   uploaded?: boolean
+  /** The message this artifact belongs to, when the provider tells. */
+  messageId?: string
+  /** Sources a research report cites, and where, as on a message. */
+  references?: MessageReference[]
+  citationSpans?: ChatMessage['citationSpans']
 }
 
 /** Supported chat platforms. */
@@ -289,7 +337,11 @@ export interface ExportOptions {
   safeShare?: boolean
   /** Whether to include raw provider payload (gzipped) in forensic archive. */
   includeRawPayload?: boolean
-  /** Export format (PDF or Markdown) */
+  /** Add the assistant's thinking, as far as the provider shows it. */
+  includeThinking?: boolean
+  /** Add search queries, their results, opened pages and tool runs. */
+  includeSearchDetails?: boolean
+  /** Export format */
   format: ExportFormat
   /** Whether to add the compact details line (platform, model, date, link)
    *  under the title and per-message times. The title is always rendered. */
@@ -427,6 +479,10 @@ export interface ExtensionSettings {
    *  response for long-term preservation and re-parsing. */
   includeRawPayload?: boolean
   safeShare?: boolean
+  /** Add the assistant's thinking, as far as the provider shows it. */
+  includeThinking?: boolean
+  /** Add search queries, their results, opened pages and tool runs. */
+  includeSearchDetails?: boolean
   /** Default export format */
   defaultFormat: ExportFormat
   /** Whether to add the details line under the title by default */
@@ -485,6 +541,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   includeToolTrace: false,
   includeRawPayload: false,
   safeShare: false,
+  includeThinking: false,
+  includeSearchDetails: false,
   defaultFormat: 'markdown',
   includeMetadata: true,
   includeMessageCount: false,

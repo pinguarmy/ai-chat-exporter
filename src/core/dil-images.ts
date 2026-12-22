@@ -16,6 +16,7 @@
  */
 import { readPath } from './provider-payload'
 import { withImageWidthHint } from './inline-media'
+import type { InteractiveReply } from './types'
 
 type JsonRecord = Record<string, unknown>
 const isRecord = (value: unknown): value is JsonRecord =>
@@ -55,7 +56,13 @@ function toImage(image: JsonRecord, fallbackTitle: string): DilImage | null {
   return { title, url }
 }
 
-export function createDilImageResolver(metadata: unknown): DilImageResolver {
+type DilImageTable = InteractiveReply['images']
+
+/** Resolved `AsyncImage` results by id, and the ids in document order. */
+function readResolvedImages(metadata: unknown): {
+  byId: Map<string, JsonRecord[]>
+  order: string[]
+} {
   const results = readPath(metadata, 'model_dil_v2', 'appData', 'opGenui', 'componentResults')
   const byId = new Map<string, JsonRecord[]>()
   if (isRecord(results)) {
@@ -77,6 +84,44 @@ export function createDilImageResolver(metadata: unknown): DilImageResolver {
     }))
     .sort((a, b) => a.start - b.start || a.i - b.i)
     .map(item => item.id)
+  return { byId, order }
+}
+
+/** The same images as plain data, for a reply that is rendered again later. */
+export function dilImageTable(metadata: unknown): DilImageTable {
+  const { byId, order } = readResolvedImages(metadata)
+  const byQuery: DilImageTable['byQuery'] = {}
+  for (const images of byId.values())
+    for (const image of images) {
+      const query = typeof image.image_search_query === 'string' ? image.image_search_query : ''
+      const resolved = query && !Object.hasOwn(byQuery, query) ? toImage(image, query) : null
+      if (resolved) byQuery[query] = resolved
+    }
+  return {
+    byQuery,
+    ordered: order.map(id => {
+      for (const image of byId.get(id) ?? []) {
+        const resolved = toImage(image, 'Image')
+        if (resolved) return resolved
+      }
+      return null
+    })
+  }
+}
+
+/** Resolver over a stored table (see `dilImageTable`). */
+export function dilImageTableResolver(table: DilImageTable): DilImageResolver {
+  const forQuery = (query: string) =>
+    Object.hasOwn(table.byQuery, query.trim()) ? table.byQuery[query.trim()] : null
+  return {
+    forQuery,
+    forComponent: (query, index) =>
+      forQuery(query) ?? (index === undefined ? null : (table.ordered[index] ?? null))
+  }
+}
+
+export function createDilImageResolver(metadata: unknown): DilImageResolver {
+  const { byId, order } = readResolvedImages(metadata)
 
   const byQuery = (query: string): DilImage | null => {
     const wanted = query.trim()

@@ -80,7 +80,7 @@ describe('DIL expression evaluator', () => {
       'new Date()',
       'function f() {}',
       'x => { while (true) {} }',
-      '[...a]',
+      '...a',
       'a++',
       'import("x")',
       'this',

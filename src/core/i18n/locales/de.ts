@@ -4,6 +4,38 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Thinking process': 'Denkprozess',
+  'Search and tools': 'Suche und Tools',
+  'Searched: {0}': 'Gesucht: {0}',
+  'Web search': 'Websuche',
+  '{0} results': '{0} Ergebnisse',
+  'Opened page': 'Geöffnete Seite',
+  Tool: 'Tool',
+  'Include thinking process': 'Denkprozess einschließen',
+  'Adds the thinking the provider shows for each answer. HTML files keep it folded.':
+    'Fügt das Denken hinzu, das der Anbieter zu jeder Antwort anzeigt. In HTML-Dateien ist es eingeklappt.',
+  'Include search details': 'Suchdetails einschließen',
+  'Adds what the assistant searched for, the pages it found or opened, and the code it ran.':
+    'Fügt hinzu, wonach der Assistent gesucht hat, welche Seiten er gefunden oder geöffnet und welchen Code er ausgeführt hat.',
+  HTML: 'HTML',
+  'HTML (.html)': 'HTML (.html)',
+  'Export as HTML': 'Als HTML exportieren',
+  'Download HTML': 'HTML herunterladen',
+  'Web page with working charts and buttons':
+    'Webseite mit funktionierenden Diagrammen und Schaltflächen',
+  'HTML for reading in a browser, with working charts, buttons and canvases.':
+    'HTML zum Lesen im Browser, mit funktionierenden Diagrammen, Schaltflächen und Canvas-Inhalten.',
+  Contents: 'Inhalt',
+  Copied: 'Kopiert',
+  'Source code': 'Quellcode',
+  Interactive: 'Interaktiv',
+  'Open full size': 'In voller Größe öffnen',
+  Close: 'Schließen',
+  Print: 'Drucken',
+  'Switch theme': 'Design wechseln',
+  'Back to top': 'Nach oben',
+  'Saved offline copy. Sending or loading more data is not possible here.':
+    'Offline-Kopie. Hier können keine Daten gesendet oder nachgeladen werden.',
   'Save what this page shows': 'Angezeigten Seiteninhalt speichern',
   'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
     'Wird als unbestätigte Kopie gespeichert: nur der geladene Seiteninhalt, möglicherweise unvollständig, und nicht im Exportverlauf vermerkt.',

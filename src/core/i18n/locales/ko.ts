@@ -4,6 +4,37 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Thinking process': '사고 과정',
+  'Search and tools': '검색 및 도구',
+  'Searched: {0}': '검색: {0}',
+  'Web search': '웹 검색',
+  '{0} results': '결과 {0}개',
+  'Opened page': '열어 본 페이지',
+  Tool: '도구',
+  'Include thinking process': '사고 과정 포함',
+  'Adds the thinking the provider shows for each answer. HTML files keep it folded.':
+    '각 답변에 대해 서비스가 표시하는 사고 내용을 추가합니다. HTML 파일에서는 접혀 있습니다.',
+  'Include search details': '검색 과정 포함',
+  'Adds what the assistant searched for, the pages it found or opened, and the code it ran.':
+    'AI가 검색한 내용, 찾거나 연 페이지, 실행한 코드를 추가합니다.',
+  HTML: 'HTML',
+  'HTML (.html)': 'HTML (.html)',
+  'Export as HTML': 'HTML로 내보내기',
+  'Download HTML': 'HTML 다운로드',
+  'Web page with working charts and buttons': '차트와 버튼이 작동하는 웹 페이지',
+  'HTML for reading in a browser, with working charts, buttons and canvases.':
+    'HTML은 브라우저에서 읽기에 좋으며 차트, 버튼, 캔버스가 그대로 작동합니다.',
+  Contents: '목차',
+  Copied: '복사됨',
+  'Source code': '소스 코드',
+  Interactive: '인터랙티브',
+  'Open full size': '전체 화면으로 열기',
+  Close: '닫기',
+  Print: '인쇄',
+  'Switch theme': '테마 전환',
+  'Back to top': '맨 위로',
+  'Saved offline copy. Sending or loading more data is not possible here.':
+    '오프라인 사본입니다. 여기서는 데이터를 보내거나 더 불러올 수 없습니다.',
   'Save what this page shows': '이 페이지에 표시된 내용 저장',
   'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
     '검증되지 않은 사본으로 저장합니다: 페이지에 로드된 내용만 포함되어 불완전할 수 있으며 내보내기 기록에 추가되지 않습니다.',

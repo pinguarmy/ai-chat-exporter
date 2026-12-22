@@ -3,6 +3,37 @@
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Thinking process': 'Thinking process',
+  'Search and tools': 'Search and tools',
+  'Searched: {0}': 'Searched: {0}',
+  'Web search': 'Web search',
+  '{0} results': '{0} results',
+  'Opened page': 'Opened page',
+  Tool: 'Tool',
+  'Include thinking process': 'Include thinking process',
+  'Adds the thinking the provider shows for each answer. HTML files keep it folded.':
+    'Adds the thinking the provider shows for each answer. HTML files keep it folded.',
+  'Include search details': 'Include search details',
+  'Adds what the assistant searched for, the pages it found or opened, and the code it ran.':
+    'Adds what the assistant searched for, the pages it found or opened, and the code it ran.',
+  HTML: 'HTML',
+  'HTML (.html)': 'HTML (.html)',
+  'Export as HTML': 'Export as HTML',
+  'Download HTML': 'Download HTML',
+  'Web page with working charts and buttons': 'Web page with working charts and buttons',
+  'HTML for reading in a browser, with working charts, buttons and canvases.':
+    'HTML for reading in a browser, with working charts, buttons and canvases.',
+  Contents: 'Contents',
+  Copied: 'Copied',
+  'Source code': 'Source code',
+  Interactive: 'Interactive',
+  'Open full size': 'Open full size',
+  Close: 'Close',
+  Print: 'Print',
+  'Switch theme': 'Switch theme',
+  'Back to top': 'Back to top',
+  'Saved offline copy. Sending or loading more data is not possible here.':
+    'Saved offline copy. Sending or loading more data is not possible here.',
   'Save what this page shows': 'Save what this page shows',
   'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.':
     'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.',
