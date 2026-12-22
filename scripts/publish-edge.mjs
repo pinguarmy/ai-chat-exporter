@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { REVIEWER_NOTES } from './lib/reviewer-notes.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
@@ -154,7 +155,7 @@ async function main() {
   const publishRes = await fetch(`${apiBase}/v1/products/${productId}/submissions`, {
     method: 'POST',
     headers: getHeaders('application/json'),
-    body: JSON.stringify({ notes: `Automated release v${pkg.version}` })
+    body: JSON.stringify({ notes: `Automated release v${pkg.version}\n\n${REVIEWER_NOTES}` })
   })
 
   if (publishRes.status !== 202) {

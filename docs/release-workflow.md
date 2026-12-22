@@ -74,7 +74,7 @@ gh run watch <run-id> --exit-status
 - **Chrome 提审返回 HTTP 400**：开发者后台要求填写隐私声明（Privacy practices），不是 OAuth 失效。按实际行为填写并保存后，`npm run publish:cws -- --submit-only` 提交已有草稿（不重新上传）。当前权限的用途说明见下方第 7 节。
 - **Firefox 上传返回 "Please read and accept our Firefox Add-on Distribution Agreement"**：账号所有者需在 AMO 开发者 API 密钥页接受新协议，不是密钥失效。此时 AMO 没有创建版本，接受后按第 5 节只补交 Firefox。
 - **Firefox 更新说明**：脚本上传前会拒绝已存在的版本、缺少语言或超长的说明；版本创建后从 `## English` 和 `## 中文` 写入说明并回读。若说明失败但版本已创建，只修该版本的说明，不要重传。
-- Edge 的 `Automated release v<版本>` 是提审备注，不是用户可见的更新日志；Chrome 脚本不修改商店介绍。需要在商店页展示改动时，到各自后台单独编辑。
+- Firefox 的审核备注和 Edge 的提审备注由脚本自动附上可选主机权限的用途（`scripts/lib/reviewer-notes.mjs`），不是用户可见的更新日志。Chrome 没有对应的 API，权限变化时须在开发者后台的 Privacy practices 手动更新；Chrome 脚本也不修改商店介绍。需要在商店页展示改动时，到各自后台单独编辑。
 
 ## 5. 补交失败的平台
 
@@ -112,6 +112,4 @@ Chrome 隐私声明和商店审核要求的权限用途（只在权限或数据�
 - 主机权限：使用用户已有的登录状态，从受支持的 AI 平台读取用户要求导出的对话；凭据只发送给原平台，导出在本地完成。
 - 可选主机权限 `lh3.googleusercontent.com`、`lh3.google.com`：仅在用户把含生成图片的 Gemini 对话导出为 PDF、HTML 或 ZIP 时，于点击导出时请求；用于以用户的 Google 登录状态下载这些图片并嵌入本地文件，不读取其他内容。拒绝后照常导出，图片位置显示占位说明。
 - 可选主机权限 `images.openai.com`：仅在用户把含网页搜索配图的 ChatGPT「智能界面」回复导出为 PDF、HTML 或 ZIP 时，于点击导出时请求；用于不带 Cookie 地下载这些公开图片并嵌入本地文件（该主机不提供跨域读取，PDF 无法直接绘制），不读取其他内容。拒绝后照常导出，图片位置显示占位说明。
-
-> 下一次发布（首个包含可选主机权限的版本）时，必须在 Chrome、Edge 的隐私声明 / 权限说明和 Firefox AMO 的审核备注中补上这些可选主机权限（Gemini 图片主机与 `images.openai.com`）的用途说明，再提交审核。
 - 单一用途："把用户的 AI 对话导出为 PDF、Markdown、HTML 或 ZIP 文件。"

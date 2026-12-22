@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { REVIEWER_NOTES } from './lib/reviewer-notes.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
@@ -212,6 +213,7 @@ async function main() {
   console.log('\n[3/3] 正在向 AMO 提交新版本及源码审核包...')
   const versionForm = new FormData()
   versionForm.append('upload', uploadUuid)
+  versionForm.append('approval_notes', REVIEWER_NOTES)
   if (!fs.existsSync(sourceZipPath)) {
     console.error(`❌ 找不到 Firefox 审核源码包: ${sourceZipPath}`)
     console.error('Mozilla AMO 审核要求必须附带源码包。请运行完整构建脚本生成源码包。')
