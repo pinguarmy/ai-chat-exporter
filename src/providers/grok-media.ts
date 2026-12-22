@@ -1,4 +1,5 @@
 import type { Attachment, ChatMessage } from '../core/types'
+import { sanitizeReferenceUrl } from '../core/message-references'
 import { isGrokAssetUrl } from './grok-asset-download'
 
 type JsonRecord = Record<string, unknown>
@@ -81,6 +82,66 @@ function tagAttribute(attributes: string, name: string): string | null {
   return match ? (match[1] ?? match[2] ?? null) : null
 }
 
+/** Private-use characters that mark a citation until the text is final. */
+const CITE_MARK = /\uE210(\d+)\uE211/g
+
+/** Pages of the `render_inline_citation` cards, by card id. */
+function citedPages(response: JsonRecord): Map<string, string> {
+  const pages = new Map<string, string>()
+  for (const entry of arrayField(response, 'cardAttachmentsJson')) {
+    const card = parseCard(entry)
+    const id = card && nonEmptyString(card.id)
+    const url = card && sanitizeReferenceUrl(card.url)
+    if (id && url && card.type === 'render_inline_citation') pages.set(id, url)
+  }
+  return pages
+}
+
+/**
+ * Replace citation cards by markers, so that every other provider tag can be
+ * stripped before the final positions are known (see `placeGrokCitations`).
+ */
+export function markGrokCitations(
+  response: JsonRecord,
+  message: string
+): { text: string; urls: string[] } {
+  const pages = citedPages(response)
+  const urls: string[] = []
+  if (!pages.size) return { text: message, urls }
+  const text = message
+    .replace(/[\uE210\uE211]/g, '')
+    .replace(RENDER_TAG, (tag, inner: string | undefined, selfClosing: string | undefined) => {
+      const attributes = inner ?? selfClosing ?? ''
+      if (tagAttribute(attributes, 'type') !== 'render_inline_citation') return tag
+      const url = pages.get(tagAttribute(attributes, 'card_id') || '')
+      if (!url) return tag
+      if (!urls.includes(url)) urls.push(url)
+      return `\uE210${urls.indexOf(url)}\uE211`
+    })
+  return { text, urls }
+}
+
+/** Take the markers out again and return where each citation belongs. */
+export function placeGrokCitations(text: string): {
+  content: string
+  spans: NonNullable<ChatMessage['citationSpans']>
+} {
+  const spans: NonNullable<ChatMessage['citationSpans']> = []
+  let content = ''
+  let last = 0
+  for (const match of text.matchAll(CITE_MARK)) {
+    content += text.slice(last, match.index)
+    last = match.index + match[0].length
+    const at = content.length
+    const previous = spans.at(-1)
+    const index = Number(match[1])
+    if (previous?.start === at) {
+      if (!previous.referenceIndexes.includes(index)) previous.referenceIndexes.push(index)
+    } else spans.push({ start: at, end: at, referenceIndexes: [index] })
+  }
+  return { content: content + text.slice(last), spans }
+}
+
 /**
  * Collect Grok images and uploads for one response and place generated images
  * at their `<grok:render type="render_generated_image">` position. The caller
@@ -139,25 +200,44 @@ export function extractGrokResponseMedia(
     addImage(url, name, role === 'user')
   }
 
+  // Grok puts the tag wherever its text stream was, often inside a sentence.
+  // The picture goes after that line, so the sentence stays whole.
   const placed = new Set<string>()
-  const content = message.replace(
-    RENDER_TAG,
-    (tag, inner: string | undefined, selfClosing: string | undefined) => {
-      const attributes = inner ?? selfClosing ?? ''
-      if (tagAttribute(attributes, 'type') !== 'render_generated_image') return tag
-      const image = cardImages.get(tagAttribute(attributes, 'card_id') || '')
-      if (!image || placed.has(image.url)) return tag
-      placed.add(image.url)
-      return `\n\n${markdownImage(image.url, image.name || 'Generated image')}\n\n`
-    }
-  )
+  const placeInLine = (line: string): string => {
+    const pictures: string[] = []
+    const text = line.replace(
+      RENDER_TAG,
+      (tag, inner: string | undefined, selfClosing: string | undefined) => {
+        const attributes = inner ?? selfClosing ?? ''
+        if (tagAttribute(attributes, 'type') !== 'render_generated_image') return tag
+        const image = cardImages.get(tagAttribute(attributes, 'card_id') || '')
+        if (!image || placed.has(image.url)) return tag
+        placed.add(image.url)
+        pictures.push(markdownImage(image.url, image.name || 'Generated image'))
+        return ''
+      }
+    )
+    if (!pictures.length) return line
+    return `${text.trim() ? `${text}\n\n` : ''}${pictures.join('\n\n')}\n`
+  }
+  const content = cardImages.size
+    ? message
+        .split(/(\n)/)
+        .map(placeInLine)
+        .join('')
+        .replace(/\n{3,}/g, '\n\n')
+    : message
 
   const files: Attachment[] = []
   for (const entry of arrayField(response, 'fileAttachmentsMetadata')) {
     if (!isRecord(entry)) continue
     const name = nonEmptyString(entry.fileName)
+    // A generated image is listed again here, at the same path.
+    const url = normalizeGrokAssetUrl(entry.fileUri)
+    if (url && images.some(image => image.url === url)) continue
     // Name only: the provider file URI is a private handle.
-    if (name) files.push({ type: 'file', name, url: '', uploaded: true })
+    if (name)
+      files.push({ type: 'file', name, url: '', ...(role === 'user' ? { uploaded: true } : {}) })
   }
 
   return { content, attachments: [...images, ...files], imageCount: images.length }

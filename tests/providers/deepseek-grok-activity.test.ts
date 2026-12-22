@@ -61,4 +61,37 @@ describe('Grok steps', () => {
       { kind: 'tool', title: 'code execution' }
     ])
   })
+
+  it('uses headers as titles, drops tool markup and reads results from a later step', () => {
+    const search = { toolUsageCardId: 'a', webSearch: { args: { query: 'tea' } } }
+    const markup =
+      '<xai:tool_usage_card>\n<xai:tool_name>web_search</xai:tool_name>\n<xai:tool_args><![CDATA[{"query":"tea"}]]></xai:tool_args>\n</xai:tool_usage_card>'
+    expect(
+      extractGrokActivity({
+        steps: [
+          { tags: ['header'], text: ['Comparing teas'] },
+          { tags: ['tool_usage_card'], text: [markup], toolUsageCards: [search] },
+          {
+            tags: ['raw_function_result'],
+            text: [],
+            toolUsageResults: [{ toolUsageCardId: 'a', webSearchResults: { results: [result(1)] } }]
+          },
+          {
+            tags: ['tool_usage_card'],
+            text: [markup],
+            toolUsageCards: [
+              { toolUsageCardId: 'b', openPage: { args: { url: 'https://example.com/p' } } },
+              { toolUsageCardId: 'c', initTerminalSession: {} },
+              { toolUsageCardId: 'd', bash: { args: { command: 'ls' } } }
+            ]
+          }
+        ]
+      })
+    ).toEqual([
+      { kind: 'thinking', title: 'Comparing teas' },
+      { kind: 'search', queries: ['tea'], results: [expect.objectContaining({ title: 'R1' })] },
+      { kind: 'open', results: [expect.objectContaining({ url: 'https://example.com/p' })] },
+      { kind: 'tool', title: 'Bash', text: 'ls' }
+    ])
+  })
 })

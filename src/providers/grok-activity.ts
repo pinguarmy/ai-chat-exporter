@@ -1,8 +1,10 @@
 /**
  * Thinking and search steps of one Grok response (`steps[]`), from captured
- * payloads: each step has `text`, `tags`, `toolUsageCards` with a `webSearch`
- * or `browsePage` call, and matching `toolUsageResults`. Other tool cards add
- * only their name.
+ * payloads: each step has `text`, `tags`, `toolUsageCards` with a `webSearch`,
+ * `openPage`/`browsePage` or `bash` call, and `toolUsageResults` that may arrive
+ * in a later step. A `header` step only names what follows; the text of a
+ * `tool_usage_card` step repeats its card as XML. Other tool cards add only
+ * their name.
  */
 import type { ActivityStep, MessageReference } from '../core/types'
 import { isJsonRecord, type JsonRecord } from '../core/provider-payload'
@@ -36,6 +38,12 @@ function args(card: JsonRecord, tool: string): JsonRecord | null {
   return isJsonRecord(call.args) ? call.args : {}
 }
 
+/** Plumbing the user is not shown as a step. */
+const SILENT_CARDS = new Set(['initTerminalSession'])
+
+/** Tool calls written out as markup inside a step's text. */
+const TOOL_MARKUP = /<xai:tool_usage_card\b[\s\S]*?(?:<\/xai:tool_usage_card>|$)/g
+
 function toolStep(card: JsonRecord, results: MessageReference[]): ActivityStep | null {
   const search = args(card, 'webSearch')
   if (search) {
@@ -47,38 +55,44 @@ function toolStep(card: JsonRecord, results: MessageReference[]): ActivityStep |
       ...(results.length ? { results } : {})
     }
   }
-  const browse = args(card, 'browsePage')
+  const browse = args(card, 'openPage') ?? args(card, 'browsePage')
   if (browse) {
     const target = page(browse.url)
     return target ? { kind: 'open', results: [target] } : null
   }
+  const command = nonEmpty(args(card, 'bash')?.command)
+  if (command) return { kind: 'tool', title: 'Bash', text: command }
   const name = Object.keys(card).find(key => isJsonRecord(card[key]))
-  if (!name) return null
+  if (!name || SILENT_CARDS.has(name)) return null
   return { kind: 'tool', title: name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() }
 }
 
 export function extractGrokActivity(response: JsonRecord): ActivityStep[] | undefined {
   const activity: ActivityStep[] = []
-  for (const step of records(response.steps)) {
+  const steps = records(response.steps)
+  // Results can be reported by a later step than the call they belong to.
+  const resultsByCard = new Map<unknown, MessageReference[]>()
+  for (const result of steps.flatMap(step => records(step.toolUsageResults))) {
+    const found = isJsonRecord(result.webSearchResults) ? result.webSearchResults.results : null
+    const pages = records(found)
+      .map(item => page(item.url, item.title))
+      .filter((item): item is MessageReference => item !== null)
+    const id = result.toolUsageCardId
+    resultsByCard.set(id, dedupeMessageReferences([...(resultsByCard.get(id) ?? []), ...pages]))
+  }
+  const seenCards = new Set<unknown>()
+  for (const step of steps) {
     const text = (Array.isArray(step.text) ? step.text : [step.text])
-      .map(part => stripProviderArtifacts(nonEmpty(part)).trim())
+      .map(part => stripProviderArtifacts(nonEmpty(part).replace(TOOL_MARKUP, '')).trim())
       .filter(Boolean)
       .join('\n\n')
-    if (text) activity.push({ kind: 'thinking', text })
-    const resultsByCard = new Map<unknown, MessageReference[]>()
-    for (const result of records(step.toolUsageResults)) {
-      const found = isJsonRecord(result.webSearchResults) ? result.webSearchResults.results : null
-      resultsByCard.set(
-        result.toolUsageCardId,
-        dedupeMessageReferences(
-          records(found)
-            .map(item => page(item.url, item.title))
-            .filter((item): item is MessageReference => item !== null)
-        )
-      )
-    }
+    const header = Array.isArray(step.tags) && step.tags.includes('header')
+    if (text) activity.push(header ? { kind: 'thinking', title: text } : { kind: 'thinking', text })
     for (const card of records(step.toolUsageCards)) {
-      const tool = toolStep(card, resultsByCard.get(card.toolUsageCardId) ?? [])
+      const id = card.toolUsageCardId
+      if (id !== undefined && seenCards.has(id)) continue
+      seenCards.add(id)
+      const tool = toolStep(card, resultsByCard.get(id) ?? [])
       if (tool) activity.push(tool)
     }
   }

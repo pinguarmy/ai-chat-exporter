@@ -86,7 +86,7 @@ describe('extractGrokResponseMedia (synthetic)', () => {
       'assistant'
     )
     expect(media.content).toBe(
-      'Before \n\n![A fox](https://assets.grok.com/users/u/generated/one.jpg)\n\n after'
+      'Before  after\n\n![A fox](https://assets.grok.com/users/u/generated/one.jpg)\n'
     )
     expect(media.attachments).toEqual([
       {
@@ -154,6 +154,50 @@ describe('extractGrokResponseMedia (synthetic)', () => {
       },
       { type: 'file', name: 'notes.pdf', url: '', uploaded: true }
     ])
+  })
+})
+
+// Shapes seen in a real DeepSearch reply; the values are synthetic.
+describe('Grok citations and generated files', () => {
+  const cite = (id: string) =>
+    `<grok:render card_id="${id}" card_type="citation_card" type="render_inline_citation"><argument name="citation_id">1</argument></grok:render>`
+  const citeCard = (id: string, url: string) =>
+    JSON.stringify({ id, type: 'render_inline_citation', cardType: 'citation_card', url, kind: 1 })
+
+  it('numbers inline citations and keeps a sentence whole around its picture', async () => {
+    const conversation = await fetchGrokConversationDetail(
+      'c1',
+      detailFetch([
+        {
+          responseId: 'a',
+          sender: 'ASSISTANT',
+          message: `Tea is green.${cite('c1')} Again.${cite('c2')}${cite('c1')}\n\nBars show ${renderTag('k1')}prices.\n\nEnd.${cite('nope')}`,
+          cardAttachmentsJson: [
+            citeCard('c1', 'https://a.example/tea'),
+            citeCard('c2', 'https://b.example/'),
+            card('k1', 'users/u/generated/g/image.png', '')
+          ],
+          webSearchResults: [
+            { url: 'https://z.example/', title: 'Only searched' },
+            { url: 'https://a.example/tea', title: 'Tea' }
+          ],
+          fileAttachmentsMetadata: [
+            { fileName: 'image.png', fileUri: 'users/u/generated/g/image.png' }
+          ]
+        }
+      ])
+    )
+    const reply = conversation!.messages[0]
+    expect(reply.content).toBe(
+      'Tea is green. Again.\n\nBars show prices.\n\n![Generated image](https://assets.grok.com/users/u/generated/g/image.png)\n\nEnd.'
+    )
+    expect(reply.references?.map(reference => reference.title)).toEqual(['Tea', 'b.example'])
+    expect(reply.citationSpans).toEqual([
+      { start: 13, end: 13, referenceIndexes: [0] },
+      { start: 20, end: 20, referenceIndexes: [1, 0] }
+    ])
+    // The generated picture is not listed a second time as a file.
+    expect(reply.attachments).toHaveLength(1)
   })
 })
 

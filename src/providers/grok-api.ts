@@ -20,7 +20,7 @@ import {
   isPrivateReferenceUrl
 } from '../core/message-references'
 import { retryThrottledListPage } from './throttle-retry'
-import { extractGrokResponseMedia } from './grok-media'
+import { extractGrokResponseMedia, markGrokCitations, placeGrokCitations } from './grok-media'
 
 type JsonRecord = Record<string, unknown>
 
@@ -301,12 +301,13 @@ export async function fetchGrokConversationDetail(
       const rawMessage = typeof response.message === 'string' ? response.message : ''
       // Place generated images at their render tags before provider-only
       // markup is stripped, then keep every image as an attachment once.
-      const media = extractGrokResponseMedia(response, rawMessage, role)
+      const cited = markGrokCitations(response, rawMessage)
+      const media = extractGrokResponseMedia(response, cited.text, role)
 
       // Grok's API sometimes embeds citation-card XML in the message body.
       // Keep the Markdown, but remove provider-only UI markup before the
       // conversation reaches any export format.
-      const content = stripProviderArtifacts(media.content).trim()
+      const { content, spans } = placeGrokCitations(stripProviderArtifacts(media.content).trim())
       // A response is real when it has text or images; neither means the body
       // is missing and the transcript cannot be verified.
       if (!content && media.imageCount === 0) {
@@ -314,7 +315,20 @@ export async function fetchGrokConversationDetail(
         continue
       }
 
-      const references = extractGrokWebReferences(response)
+      const found = extractGrokWebReferences(response)
+      // With citations in the text the sources are the cited pages; everything
+      // else Grok only looked at stays with its search steps.
+      const references = cited.urls.length
+        ? cited.urls.map(
+            url =>
+              found.find(reference => reference.url === url) ?? {
+                type: 'web' as const,
+                title: new URL(url).hostname,
+                url,
+                private: isPrivateReferenceUrl(url)
+              }
+          )
+        : found
       const activity = role === 'assistant' ? extractGrokActivity(response) : undefined
 
       messages.push({
@@ -324,6 +338,7 @@ export async function fetchGrokConversationDetail(
         timestamp: timestamp(response.createTime),
         ...(media.attachments.length ? { attachments: media.attachments } : {}),
         ...(references.length ? { references } : {}),
+        ...(spans.length ? { citationSpans: spans } : {}),
         ...(activity ? { activity } : {})
       })
     }
