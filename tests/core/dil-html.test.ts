@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Closure, Evaluator, parseDilExpression, type Value } from '../../src/core/dil-expression'
 import { renderDilHtml, type DilHtmlOptions, type DilState } from '../../src/core/dil-html'
+import { storedState } from '../../src/core/dil-html-data'
 import { parseDilMarkup } from '../../src/core/dil-markup'
 import { drawFormula, rememberFormula, type FormulaTable } from '../../src/core/dil-math'
 import { codeBlockHtml } from '../../src/core/markdown-html'
@@ -48,6 +49,25 @@ describe('renderDilHtml', () => {
     page.use(1)
     expect(page.state.n).toBe(6)
     expect(() => draw('{@body const [n,setN]=DIL.useState(1)}\n<card>{setN(2)}</card>')).toThrow()
+  })
+
+  it('keeps a checklist usable after its state was stored', () => {
+    const source =
+      '{@body const [done,setDone]=DIL.useState({})}\n<card>{#each ["Tea","Milk"] as item,j}\n<checkbox checked={!!done["i-"+j]} onChange={v=>setDone(old=>({...old,["i-"+j]:v}))}>{item}</checkbox>\n{/each}</card>'
+    const page = draw(source)
+    expect(page.html.match(/type="checkbox"/g)).toHaveLength(2)
+    page.use(1, true)
+    const stored = storedState(JSON.parse(JSON.stringify(page.state)) as DilState)
+    expect(draw(source, stored).html).toMatch(/type="checkbox" checked data-act="1"/)
+    expect(() => new Evaluator().evaluate(parseDilExpression('({["__proto__"]:1})'))).toThrow()
+  })
+
+  it('draws numbered lists and single-source citations', () => {
+    const { html } = draw(
+      '<list marker="number"><list-item>**A**<Cite ref="s1"/></list-item><list-item>B</list-item></list>'
+    )
+    expect(html).toContain('<ol class="ui-list"><li>')
+    expect(html).toContain('<sup class="cite"><a href="https://example.com/a">3</a></sup>')
   })
 
   it('mixes Markdown with inline and block components', () => {

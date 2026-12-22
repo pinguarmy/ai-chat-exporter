@@ -65,6 +65,7 @@ export interface ChatGptPayloadMessage {
     is_visually_hidden_from_conversation?: boolean
     is_error?: boolean
     tool_call_id?: string
+    reasoning_status?: string
     model_slug?: string
     default_model_slug?: string
     content_references?: unknown

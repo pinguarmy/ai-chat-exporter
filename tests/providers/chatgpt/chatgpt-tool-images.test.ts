@@ -265,3 +265,20 @@ describe('ChatGPT asset pointers', () => {
     expect(isChatGptFileId('file_')).toBe(false)
   })
 })
+
+it('leaves out pictures a reasoning model only looked at', async () => {
+  const { collectChatGptToolImages } = await import('../../../src/providers/chatgpt-images')
+  const result = (name: string, reasoning_status?: string) => ({
+    author: { role: 'tool', name },
+    metadata: {
+      ...(reasoning_status ? { reasoning_status } : {}),
+      aggregate_result: {
+        messages: [{ message_type: 'image', image_url: 'sediment://file_0000000000000001' }]
+      }
+    },
+    content: { content_type: 'execution_output' }
+  })
+  expect(collectChatGptToolImages(result('python', 'is_reasoning'))).toEqual([])
+  expect(collectChatGptToolImages(result('python'))).toHaveLength(1)
+  expect(collectChatGptToolImages(result('python_user_visible', 'is_reasoning'))).toHaveLength(1)
+})

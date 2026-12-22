@@ -301,7 +301,8 @@ export type Expr =
   | { t: 'tpl'; quasis: string[]; exprs: Expr[] }
   | { t: 'id'; name: string }
   | { t: 'arr'; items: Expr[] }
-  | { t: 'obj'; props: Array<{ key: string; value: Expr }> }
+  /** `computed`: the key is an expression, as in `{ [name]: value }`. */
+  | { t: 'obj'; props: Array<{ key: string; computed?: Expr; value: Expr }> }
   /** `...x`: only directly inside an array, an object or call arguments. */
   | { t: 'spread'; arg: Expr }
   | { t: 'mem'; obj: Expr; prop: Expr | string; optional: boolean }
@@ -616,10 +617,18 @@ class Parser {
       return { t: 'arr', items }
     }
     if (t.k === 'p' && t.v === '{') {
-      const props: Array<{ key: string; value: Expr }> = []
+      const props: Array<{ key: string; computed?: Expr; value: Expr }> = []
       while (!this.eat('}')) {
         if (this.eat('...')) {
           props.push({ key: '...', value: { t: 'spread', arg: this.expression() } })
+          if (!this.isP('}')) this.expect(',')
+          continue
+        }
+        if (this.eat('[')) {
+          const computed = this.expression()
+          this.expect(']')
+          this.expect(':')
+          props.push({ key: '', computed, value: this.expression() })
           if (!this.isP('}')) this.expect(',')
           continue
         }
@@ -673,7 +682,10 @@ export function expressionIdentifiers(e: Expr, out = new Set<string>()): Set<str
         node.items.forEach(visit)
         return
       case 'obj':
-        node.props.forEach(p => visit(p.value))
+        node.props.forEach(p => {
+          if (p.computed) visit(p.computed)
+          visit(p.value)
+        })
         return
       case 'mem':
         visit(node.obj)
@@ -966,8 +978,12 @@ export class Evaluator {
             Object.assign(obj, from)
             continue
           }
-          if (BLOCKED.has(prop.key)) throw new DilError('Blocked property')
-          obj[prop.key] = this.evaluate(prop.value, env)
+          const name = prop.computed ? this.evaluate(prop.computed, env) : prop.key
+          if (typeof name !== 'string' && typeof name !== 'number')
+            throw new DilError('Unsupported object key')
+          const key = String(name)
+          if (BLOCKED.has(key)) throw new DilError('Blocked property')
+          obj[key] = this.evaluate(prop.value, env)
         }
         return obj
       }

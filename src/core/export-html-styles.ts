@@ -147,7 +147,12 @@ footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:v
 .ui-segments{display:flex;flex-wrap:wrap;gap:3px;padding:3px;margin:0 0 12px;border-radius:12px;background:var(--soft);width:fit-content;max-width:100%}
 .ui-segments button{border:0;background:none;border-radius:9px;padding:5px 14px;font-size:14px;color:var(--muted)}
 .ui-segments button[aria-pressed=true]{background:var(--bg);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
-.ui-toggle{display:inline-flex;align-items:center;gap:8px;font-size:14.5px}
+.ui-toggle{display:flex;align-items:center;gap:9px;margin:5px 0;font-size:14.5px}
+.ui-row>.ui-toggle{margin:0}
+.ui-toggle+p{margin-top:14px}
+.ui-row>.ui-text,.ui-row>.ui-text>p,.ui-row>.ui-text>.p{margin:0}
+.ui-list{margin:6px 0 14px}
+.ui-list>li>p:first-child{margin-top:0}
 .ui-toggle input{accent-color:var(--blue);width:16px;height:16px}
 .ui-input{font:inherit;font-size:14.5px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 11px;max-width:100%}
 .tools{position:fixed;top:14px;right:16px;display:flex;gap:2px;z-index:3;background:var(--bg);border-radius:9px}

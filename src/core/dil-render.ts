@@ -46,6 +46,7 @@ const MAX_OUTPUT = 1_000_000
 type Out = { inline: boolean; text: string; group?: boolean }
 
 const PLACEHOLDER = /\uE000(\d+)\uE001/g
+const TASK_ITEM = /^- \[[ x]\] /
 const STANDALONE_PLACEHOLDER = /^\uE000(\d+)\uE001$/
 
 const ICONS: Record<string, string> = {
@@ -266,7 +267,14 @@ class Renderer extends DilScope {
       }
     }
     flush()
-    return result
+    // Checkboxes on consecutive lines are one task list.
+    return result.reduce<string[]>((lines, text) => {
+      const last = lines.length - 1
+      if (last >= 0 && TASK_ITEM.test(text) && TASK_ITEM.test(lines[last]))
+        lines[last] += `\n${text}`
+      else lines.push(text)
+      return lines
+    }, [])
   }
 
   /** Children laid out on one line; block-level children break out. */
@@ -385,6 +393,14 @@ class Renderer extends DilScope {
         return inline(this.slider(node, env))
       case 'segmented-control':
         return inline(this.segmented(node, env))
+      case 'list':
+        return block(this.list(node, env))
+      case 'checkbox': {
+        const checked = truthy(this.attr(node, 'checked', env))
+        const text = this.attrText(node, 'label', env) || this.inlineText(node, env)
+        if (inRow) return inline(`${checked ? '☑' : '☐'} ${text}`.trim())
+        return text ? block(`- [${checked ? 'x' : ' '}] ${text.replace(/\s*\n\s*/g, ' ')}`) : []
+      }
       case 'math': {
         const value = node.attrs.has('value')
           ? this.attrText(node, 'value', env)
@@ -453,6 +469,27 @@ class Renderer extends DilScope {
     return layoutTable(rows)
   }
 
+  /** `<list marker="number">` as a Markdown list; paragraphs stay inside their item. */
+  private list(node: ElementNode, env: Env): string {
+    const numbered = /^(?:number|decimal|ordered)/.test(this.attrText(node, 'marker', env))
+    const items: string[] = []
+    for (const atom of this.expand(node.children, env)) {
+      if (atom.t !== 'el') {
+        if (atom.s.trim()) items.push(atom.s.trim())
+        continue
+      }
+      const children = atom.node.name === 'list-item' ? atom.node.children : [atom.node]
+      const text = this.blocks(children, atom.env).join('\n\n')
+      if (text) items.push(text)
+    }
+    return items
+      .map((text, index) => {
+        const marker = numbered ? `${index + 1}. ` : '- '
+        return marker + text.replace(/\n(?=[^\n])/g, `\n${' '.repeat(marker.length)}`)
+      })
+      .join(items.some(text => text.includes('\n')) ? '\n\n' : '\n')
+  }
+
   /** A component table as a Markdown table; its first row is the header. */
   private table(node: ElementNode, env: Env): string {
     const rows: Array<{ cells: string[]; align: string[] }> = []
@@ -502,7 +539,7 @@ class Renderer extends DilScope {
   }
 
   private citation(node: ElementNode, env: Env): string {
-    const refs = this.attr(node, 'refs', env)
+    const refs = this.attr(node, node.attrs.has('refs') ? 'refs' : 'ref', env)
     const ids = (Array.isArray(refs) ? refs : [refs]).filter(
       (ref): ref is string => typeof ref === 'string' && /^[\w-]{1,80}$/.test(ref)
     )

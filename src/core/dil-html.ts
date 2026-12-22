@@ -434,6 +434,8 @@ class HtmlRenderer extends DilScope {
         })}</div>`
       case 'table':
         return this.table(node, env)
+      case 'list':
+        return this.list(node, env)
       case 'button':
         return this.button(node, env)
       case 'slider':
@@ -482,7 +484,7 @@ class HtmlRenderer extends DilScope {
   }
 
   private citation(node: ElementNode, env: Env): string {
-    const refs = this.attr(node, 'refs', env)
+    const refs = this.attr(node, node.attrs.has('refs') ? 'refs' : 'ref', env)
     const seen = new Set<number>()
     let html = ''
     for (const id of Array.isArray(refs) ? refs.slice(0, 50) : [refs]) {
@@ -494,6 +496,24 @@ class HtmlRenderer extends DilScope {
         : `<sup class="cite">${source.number}</sup>`
     }
     return html
+  }
+
+  private list(node: ElementNode, env: Env): string {
+    const numbered = /^(?:number|decimal|ordered)/.test(this.attrText(node, 'marker', env))
+    const tag = numbered ? 'ol' : 'ul'
+    let items = ''
+    for (const atom of this.expand(node.children, env)) {
+      if (atom.t !== 'el') {
+        if (atom.s.trim()) items += `<li>${escapeHtml(atom.s.trim())}</li>`
+        continue
+      }
+      const body =
+        atom.node.name === 'list-item'
+          ? this.content(atom.node.children, atom.env)
+          : this.element(atom.node, atom.env)
+      items += `<li>${body}</li>`
+    }
+    return `<${tag} class="ui-list">${items}</${tag}>`
   }
 
   private table(node: ElementNode, env: Env): string {

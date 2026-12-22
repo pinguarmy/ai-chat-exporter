@@ -181,7 +181,8 @@ export class ChatGptActivityCollector {
     if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return
     const first = this.steps.find(step => step.kind === 'thinking')
     if (first) first.durationMs = (first.durationMs ?? 0) + seconds * 1000
-    else {
+    else if (seconds >= 5) {
+      // "Worked for a couple of seconds", with no thought to read, says nothing.
       const title = nonEmpty(message.content?.content)
       if (title) this.steps.unshift({ kind: 'thinking', title, durationMs: seconds * 1000 })
     }

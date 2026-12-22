@@ -16,6 +16,15 @@ export interface InteractiveData {
   copy: string
 }
 
+/** State read from JSON, in the object form the evaluator accepts. */
+export function storedState(state: DilState): DilState {
+  return JSON.parse(JSON.stringify(state), (_key, value: unknown) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.assign(Object.create(null) as object, value)
+      : value
+  ) as DilState
+}
+
 export const figureKey = (lang: string, code: string) => `${lang}\n${code}`
 
 /** Drawing options from stored data; the export uses its own renderers instead. */

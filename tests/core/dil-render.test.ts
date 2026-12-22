@@ -274,4 +274,29 @@ describe('renderDilMarkdown components seen in real replies (synthetic text)', (
       )
     ).toBe('0/2/6')
   })
+
+  it('renders lists, checkboxes and a single-source citation', () => {
+    const markdown = render(
+      [
+        '{@body const [done,setDone] = DIL.useState({"0-1":true})}',
+        '<card>',
+        '{#each [["Tea","Milk"]] as g,i}',
+        '{#each g as item,j}',
+        '<checkbox checked={!!done[i+"-"+j]} onChange={v=>setDone(old=>({...old,[i+"-"+j]:v}))}>{item}</checkbox>',
+        '{/each}',
+        '{/each}',
+        '</card>',
+        '',
+        '<list marker="number" connector="solid">',
+        '  <list-item>**Boil**\n\n    Use fresh water.</list-item>',
+        '  <list-item>**Steep**</list-item>',
+        '</list>',
+        '',
+        'Fresh water is best.<Cite ref="turn1search0"/>'
+      ].join('\n')
+    )
+    expect(markdown).toContain('- [ ] Tea\n- [x] Milk')
+    expect(markdown).toContain('1. **Boil**\n\n   Use fresh water.\n\n2. **Steep**')
+    expect(markdown).toMatch(/best\.\S*turn1search0/)
+  })
 })

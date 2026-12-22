@@ -7,7 +7,7 @@
  * code only ever runs in that module's bounded evaluator.
  */
 import { Builtin, Closure, Evaluator, parseDilExpression, type Value } from '../core/dil-expression'
-import { interactiveOptions, type InteractiveData } from '../core/dil-html-data'
+import { interactiveOptions, storedState, type InteractiveData } from '../core/dil-html-data'
 import { renderDilHtml, type DilHandler, type DilState } from '../core/dil-html'
 import { parseDilMarkup } from '../core/dil-markup'
 
@@ -60,10 +60,11 @@ function mount(root: HTMLElement, data: InteractiveData): void {
   const options = interactiveOptions(data, cache, url =>
     window.open(url, '_blank', 'noopener,noreferrer')
   )
-  let state: DilState = { ...data.state }
+  let state: DilState = storedState(data.state)
   let saved: DilState = { ...state }
   let handlers: DilHandler[] = []
   let frame = 0
+  let used = false
 
   const draw = () => {
     frame = 0
@@ -85,7 +86,7 @@ function mount(root: HTMLElement, data: InteractiveData): void {
     } catch {
       // Keep the last state that could be drawn.
       state = { ...saved }
-      refuse()
+      if (used) refuse()
     }
   }
 
@@ -94,6 +95,7 @@ function mount(root: HTMLElement, data: InteractiveData): void {
   const act = (control: Element, args: Value[]) => {
     const handler = handlers[Number(control.getAttribute('data-act'))]
     if (!handler) return
+    used = true
     try {
       const evaluator = new Evaluator()
       const action = evaluator.evaluate(parseDilExpression(handler.source), handler.env)

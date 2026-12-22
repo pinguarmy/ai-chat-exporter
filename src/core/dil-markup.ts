@@ -77,7 +77,10 @@ export const DIL_COMPONENTS = new Set([
   'favicon',
   'table',
   'table-row',
-  'table-cell'
+  'table-cell',
+  'list',
+  'list-item',
+  'checkbox'
 ])
 
 const VOID_ELEMENTS = new Set(['br', 'hr', 'img', 'wbr'])

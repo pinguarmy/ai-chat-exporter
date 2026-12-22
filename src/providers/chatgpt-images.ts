@@ -79,7 +79,11 @@ export function collectChatGptToolImages(
     if (typed.content_type === 'image_asset_pointer')
       images.push(toolImage(typed.asset_pointer, conversationId))
   }
-  if (message.content?.content_type === 'execution_output') {
+  // A reasoning model looks at crops and rotations through the private `python`
+  // tool; what it shows the user comes from `python_user_visible`.
+  const privateLook =
+    message.author?.name === 'python' && message.metadata?.reasoning_status === 'is_reasoning'
+  if (message.content?.content_type === 'execution_output' && !privateLook) {
     const results = message.metadata?.aggregate_result?.messages
     for (const result of Array.isArray(results) ? results : []) {
       if (result && typeof result === 'object' && result.message_type === 'image')
