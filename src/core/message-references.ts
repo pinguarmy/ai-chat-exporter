@@ -143,7 +143,9 @@ export function referenceNumbers(
  */
 export function renderCitationContent(
   message: CitedText,
-  mode: ReferenceExportMode = 'titles'
+  mode: ReferenceExportMode = 'titles',
+  // HTML draws every number the same way; Markdown without a link shows `[1]`.
+  { forHtml = false }: { forHtml?: boolean } = {}
 ): string {
   let content = message.content
   const spans = message.citationSpans || []
@@ -159,7 +161,9 @@ export function renderCitationContent(
         seen.add(number)
         return reference.url
           ? `[\\[${number}\\]](${reference.url.replace(/[()\s]/g, c => (c === '(' ? '%28' : c === ')' ? '%29' : '%20'))})`
-          : `[${number}]`
+          : forHtml
+            ? `[\\[${number}\\]](cite:${number})`
+            : `[${number}]`
       })
       .join('')
   }

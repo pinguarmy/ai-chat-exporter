@@ -55,6 +55,7 @@ describe('export-time asset resolution', () => {
       [PNG_URL, 'embedded'],
       ['', 'failed']
     ])
+    expect(resolved.messages[0].attachments?.[1].assetFailure).toBe('unavailable')
     expect(resolved.messages[1].attachments?.[0]).toMatchObject({
       url: PNG_URL,
       assetStatus: 'embedded'

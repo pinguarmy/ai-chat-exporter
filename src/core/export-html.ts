@@ -259,7 +259,7 @@ export function generateMessageHtml(
   // appeared in the transcript, not appended after the entire answer. DOM
   // parsers also emit Markdown images at their original node position.
   const inlineImages = embedInlineImageAttachments(
-    renderCitationContent(message, options.referenceExportMode),
+    renderCitationContent(message, options.referenceExportMode, { forHtml: true }),
     attachments
   )
   // Bare SVG becomes a ```svg fence first, so the code/image toggles below see
@@ -348,7 +348,9 @@ export function documentArtifactHtml(
   diagrams: HtmlDiagramOptions = {},
   foldable = false
 ): string {
-  const body = renderCitationContent(artifact, options.referenceExportMode).trim()
+  const body = renderCitationContent(artifact, options.referenceExportMode, {
+    forHtml: true
+  }).trim()
   return (
     formatHtmlContent(
       demoteHeadings(withoutRepeatedTitle(body, artifact.title), 4),

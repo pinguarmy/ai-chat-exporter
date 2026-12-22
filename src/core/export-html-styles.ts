@@ -26,6 +26,9 @@ h1{font-size:30px;line-height:1.25;font-weight:680;margin:0 0 10px;letter-spacin
 .user .message-meta .meta-separator{display:none}
 .user>.content{max-width:86%;background:var(--bubble);border-radius:18px;padding:10px 18px}
 .user>.attachments,.user>figure,.user>.code{max-width:86%}
+.user>figure{margin:10px 0 0}
+.user>figure img{display:block;max-height:340px;width:auto;border-radius:14px}
+.references+figure,.attachments+figure{margin-top:18px}
 .content>:first-child,.ui>:first-child{margin-top:0}
 .content>:last-child,.ui>:last-child{margin-bottom:0}
 p,ul,ol,blockquote,table,figure,.p{margin:0 0 14px}
@@ -62,7 +65,7 @@ annotation{display:none}
 sup.cite{font-size:11px;line-height:1;margin-left:3px;vertical-align:4px;white-space:nowrap}
 sup.cite-gap{display:none}
 sup.cite,sup.cite a{color:var(--muted)}
-sup.cite a{display:inline-block;min-width:16px;padding:2px 4px;border-radius:6px;background:var(--soft);text-align:center}
+sup.cite a,sup.cite span{display:inline-block;min-width:16px;padding:2px 4px;border-radius:6px;background:var(--soft);text-align:center}
 sup.cite a:hover{background:var(--blue);color:var(--bg);text-decoration:none}
 details>summary{cursor:pointer;list-style:none;color:var(--muted);font-size:14px;user-select:none}
 details>summary::-webkit-details-marker{display:none}

@@ -115,6 +115,8 @@ export interface Attachment {
    * PDF or ZIP: `embedded` (url now holds the bytes) or `failed`.
    */
   assetStatus?: 'embedded' | 'failed'
+  /** Why the download failed: a fixed code for the archive manifest, never a URL. */
+  assetFailure?: string
   /**
    * The URL of the Markdown image in the message content that marks where
    * this image appears (Grok and ChatGPT web images: their remote URL, any

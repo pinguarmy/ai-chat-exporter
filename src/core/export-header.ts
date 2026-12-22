@@ -47,6 +47,8 @@ export function formatModelDisplayName(value: string): string {
       if (version.length === 3) break
     }
     if (version.length > 0) {
+      // `-wm` marks a web build of the same model, not another model.
+      if (tokens.at(-1)?.toLowerCase() === 'wm') tokens.pop()
       const suffix = tokens
         .map(token => (token ? `${token.slice(0, 1).toUpperCase()}${token.slice(1)}` : ''))
         .filter(Boolean)

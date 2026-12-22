@@ -152,7 +152,7 @@ export function preparePreviewMessage(
 
   // 2. Embed inline images
   const inlineImages = embedInlineImageAttachments(
-    renderCitationContent(msg, options.referenceExportMode),
+    renderCitationContent(msg, options.referenceExportMode, { forHtml: true }),
     filteredAttachments
   )
 

@@ -464,7 +464,7 @@ function formatRoleLabel(
       // downloads as the replacement character �.
       return `${String.fromCodePoint(0x1f464)} ${t('User', locale)}`
     case 'assistant':
-      return `${String.fromCodePoint(0x1f916)} ${options.assistantDisplayName?.trim() || conversation.modelName?.trim() || t('Assistant', locale)}`
+      return `${String.fromCodePoint(0x1f916)} ${options.assistantDisplayName?.trim() || formatModelDisplayName(conversation.modelName ?? '') || t('Assistant', locale)}`
     case 'system':
       return `⚙️ ${t('System', locale)}`
     default:

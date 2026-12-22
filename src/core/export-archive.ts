@@ -24,6 +24,8 @@ export type ExportDiagnosticCode =
 export interface ExportDiagnostic {
   code: ExportDiagnosticCode
   count: number
+  /** Fixed reason codes and how often each occurred. */
+  reasons?: Record<string, number>
 }
 export function diagnoseExport(conversation: Conversation): ExportDiagnostic[] {
   const result: ExportDiagnostic[] = []
@@ -60,7 +62,16 @@ export function diagnoseExport(conversation: Conversation): ExportDiagnostic[] {
     'external_assets_not_embedded',
     attachments.filter(a => Boolean(a.url) && !/^(?:data:|assets\/)/i.test(a.url)).length
   )
-  add('images_not_embedded', attachments.filter(a => a.type === 'image' && !a.url).length)
+  const missing = attachments.filter(a => a.type === 'image' && !a.url)
+  const reasons: Record<string, number> = {}
+  for (const { assetFailure } of missing)
+    if (assetFailure) reasons[assetFailure] = (reasons[assetFailure] ?? 0) + 1
+  if (missing.length)
+    result.push({
+      code: 'images_not_embedded',
+      count: missing.length,
+      ...(Object.keys(reasons).length ? { reasons } : {})
+    })
   return result
 }
 

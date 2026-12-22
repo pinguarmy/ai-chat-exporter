@@ -31,7 +31,13 @@ export function prepareShareCopy(
     // Share copies never carry provider asset references, position keys or
     // downloaded bytes.
     attachments: message.attachments?.map(
-      ({ assetRef: _ref, assetStatus: _status, inlineKey: _key, ...attachment }) => ({
+      ({
+        assetRef: _ref,
+        assetStatus: _status,
+        assetFailure: _failure,
+        inlineKey: _key,
+        ...attachment
+      }) => ({
         ...attachment,
         name: attachment.name ? redact(attachment.name) : undefined,
         url: ''

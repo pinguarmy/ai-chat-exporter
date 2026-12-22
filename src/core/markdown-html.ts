@@ -111,11 +111,9 @@ export function inlineMarkdownToHtml(line: string): string {
   // Links [text](url) — block javascript:/data: URIs for safety
   result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, text, url) => {
     const safeUrl = safePdfLinkTarget(unescapeHtmlAttribute(url.trim()))
-    if (!safeUrl) {
-      return text
-    }
     // `[\[3\]](url)` is a citation: its number refers to the Sources list.
     const citation = /^§§AI_ESC_\d+§§(\d+)§§AI_ESC_\d+§§$/.exec(text)
+    if (!safeUrl) return citation ? `<sup class="cite"><span>${citation[1]}</span></sup>` : text
     if (citation)
       return `<sup class="cite"><a href="${escapeHtml(safeUrl)}">${citation[1]}</a></sup>`
     return `<a href="${escapeHtml(safeUrl)}">${text}</a>`

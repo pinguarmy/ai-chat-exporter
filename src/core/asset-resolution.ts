@@ -150,7 +150,12 @@ function applyOutcomes(
         // A Grok image keeps its remote URL (the export links it, as before);
         // any other failed image becomes a "could not be downloaded" note.
         if (attachment.url && attachment.assetRef.provider === 'grok') return attachment
-        return { ...attachment, url: '', assetStatus: 'failed' as const }
+        return {
+          ...attachment,
+          url: '',
+          assetStatus: 'failed' as const,
+          ...(outcome?.status === 'failed' ? { assetFailure: outcome.reason } : {})
+        }
       })
     }
   })

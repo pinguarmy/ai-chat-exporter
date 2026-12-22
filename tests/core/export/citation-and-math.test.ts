@@ -17,6 +17,12 @@ describe('numbered citations and formulas in the same text', () => {
     expect(count(html, '.latex-display')).toBe(1)
   })
 
+  it('draws a citation without a link the same way', () => {
+    const html = formatHtmlContent('Prices rose.[\\[1\\]](cite:1)')
+    expect(html).toContain('<sup class="cite"><span>1</span></sup>')
+    expect(count(html, 'a')).toBe(0)
+  })
+
   it.each(['$20 \\times 1 + 10 \\times 2 = 40$', '$20X + 10Y = 60$', '$\\le 60$', '$> 60$'])(
     'draws %s as a formula',
     source => {
