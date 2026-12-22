@@ -4,7 +4,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**Export ChatGPT, Gemini, Claude, DeepSeek & Grok conversations to clean PDF, Markdown or ZIP archives. 100% free. No paywalls. No accounts. No tracking.**
+**Export ChatGPT, Gemini, Claude, DeepSeek & Grok conversations to clean PDF, Markdown, interactive HTML or ZIP archives. 100% free. No paywalls. No accounts. No tracking.**
 
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-blue?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ai-chat-exporter/kdafdajkiljhghecdkeogldafhjgmgpk)
 [![Firefox Add-on](https://img.shields.io/badge/Firefox-Add--on-orange?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/pinguarmy-ai-chat-exporter/)
@@ -41,6 +41,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 - **Platforms:** ChatGPT, Gemini, Claude, DeepSeek and Grok.
 - **Reading PDF:** print-ready, with headings, lists, code blocks, LaTeX, images and page breaks.
+- **Interactive HTML:** one self-contained web page, light and dark. ChatGPT Intelligent UI replies keep their sliders, buttons and charts; HTML artifacts and Canvas pages run in isolated frames.
 - **Editable Markdown:** structured `.md` with code blocks, LaTeX, and a title with a short details line (platform, model, date, link).
 - **Archive ZIP:** Markdown plus `references.json`, `trace.json`, a `manifest.json` that hashes each payload, and inline artifact files. External attachments are not downloaded and the manifest says so.
 
@@ -51,6 +52,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 - **Completeness-aware.** The exporter uses provider data when it can verify it. When it cannot, you can still save what the page shows as a clearly labelled unverified copy, never presented as a complete archive; see the [user guide](docs/user-guide.md#chats-that-cannot-be-verified).
 - **Scheduled auto-export.** Optional Markdown-only runs (hourly, every 6 hours, daily or weekly) while the browser and extension are running.
 - **Filenames and folders.** Template tokens such as `{date}`, `{title}`, `{platform}` and `{last_message_datetime}`; save to the Downloads root, per-platform folders or a custom folder. Unicode titles are preserved.
+- **Sources, thinking and searches.** Citations are numbered and listed under each answer. Optionally add the thinking the provider shows and what the assistant searched for and opened; both are off by default to keep exports clean.
 - **Share copy.** Optionally redact common credential patterns before sharing. It is a heuristic, not anonymization; always review the result.
 - **Free and open source.** MIT licensed, no extension accounts, no analytics, no paid export caps.
 
@@ -58,7 +60,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 1. Open a conversation on ChatGPT, Gemini, Claude, DeepSeek or Grok.
 2. Click the **AI Chat Exporter** toolbar icon.
-3. Choose **Editable Markdown**, **Reading PDF** or **Archive ZIP**, check the filename and output summary, then click **Export**.
+3. Choose **Editable Markdown**, **Interactive HTML**, **Reading PDF** or **Archive ZIP**, check the filename and output summary, then click **Export**.
 4. For many chats, open the **Bulk** tab, select conversations, and click **Export Selected**.
 
 Everything else, including selection and preview, bulk and background exports, filename tokens, download folders and scheduled export, is in the [user guide](docs/user-guide.md).

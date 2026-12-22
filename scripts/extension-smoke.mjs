@@ -3,16 +3,16 @@
  * Chromium smoke for the built MV3 extension (build/chrome-mv3).
  *
  * Starts the service worker, renders the popup, options and preview pages, and
- * downloads real Markdown, ZIP and PDF files from the preview page using a
+ * downloads real Markdown, HTML, ZIP and PDF files from the preview page using a
  * synthetic conversation. It never visits a provider site and never logs in.
  *
  * Requires `npm run build`. Set EXTENSION_SMOKE_HEADED=1 to watch it, and
  * CHROMIUM_PATH to use a Chromium other than Playwright's own.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { unzipSync, strFromU8 } from 'fflate'
 
@@ -41,6 +41,39 @@ const conversation = {
       id: 'a',
       role: 'assistant',
       content: `Synthetic answer\n\n\`\`\`js\nconst smoke = 1\n\`\`\`\n\n${DIAGRAM}\n\n\`\`\`mermaid\n${MERMAID}\n\`\`\``
+    }
+  ]
+}
+
+// An Intelligent UI reply and a web page artifact must keep working in the HTML file.
+const interactiveConversation = {
+  ...conversation,
+  id: 'smoke-html',
+  platform: 'chatgpt',
+  messages: [
+    { id: 'u', role: 'user', content: 'Synthetic question' },
+    {
+      id: 'a',
+      role: 'assistant',
+      content: 'Static answer',
+      interactive: {
+        kind: 'chatgpt-dil',
+        source:
+          '{@body const [n,setN]=DIL.useState(2)}\n<card><title>Total {n*3}</title>\n' +
+          '<slider value={n} min={0} max={9} onChange={setN}/>\n' +
+          '<button onClick={()=>{setN(1)}}>Reset</button>\n' +
+          '<button onClick={()=>GenUI.sendMessage("x")}>Ask more</button></card>',
+        images: { byQuery: {}, ordered: [] }
+      }
+    }
+  ],
+  artifacts: [
+    {
+      type: 'html',
+      language: 'html',
+      title: 'Synthetic counter',
+      messageId: 'a',
+      content: `<!DOCTYPE html><button onclick="this.textContent='Count '+ ++n">Count 0</button><p id="leak"></p><script>let n=0,r='blocked';try{parent.document.title;r='open'}catch{}leak.textContent=r</script>`
     }
   ]
 }
@@ -109,6 +142,10 @@ async function main() {
       async value => chrome.storage.session.set({ 'preview:smoke': value }),
       conversation
     )
+    await options.evaluate(
+      async value => chrome.storage.session.set({ 'preview:smoke-html': value }),
+      interactiveConversation
+    )
 
     const download = async (page, name) => {
       const event = page.waitForEvent('download', { timeout: 30_000 })
@@ -167,6 +204,32 @@ async function main() {
     if (!pdf.name.endsWith('.pdf') || pdf.bytes.subarray(0, 5).toString() !== '%PDF-')
       fail(`PDF download is wrong: ${pdf.name}`)
     console.log('PDF download ok')
+
+    const htmlPreview = await open('tabs/preview.html?id=smoke-html')
+    await htmlPreview.getByText('Static answer').first().waitFor({ timeout: 15_000 })
+    const html = await download(htmlPreview, 'Download HTML')
+    if (!html.name.endsWith('.html')) fail(`HTML download is wrong: ${html.name}`)
+    const htmlPath = path.join(userDataDir, 'smoke.html')
+    writeFileSync(htmlPath, html.bytes)
+    const saved = await context.newPage()
+    const savedErrors = []
+    saved.on('pageerror', error => savedErrors.push(error.message))
+    await saved.goto(pathToFileURL(htmlPath).href)
+    await saved.getByText('Total 6', { exact: true }).waitFor()
+    await saved.getByRole('slider').fill('7')
+    await saved.getByText('Total 21', { exact: true }).waitFor()
+    await saved.getByRole('button', { name: 'Reset' }).click()
+    await saved.getByText('Total 3', { exact: true }).waitFor()
+    await saved.getByRole('button', { name: 'Ask more' }).click()
+    await saved.getByText('Saved offline copy.', { exact: false }).waitFor()
+    const embedded = saved.frameLocator('.artifact iframe')
+    await embedded.getByRole('button', { name: 'Count 0' }).click()
+    await embedded.getByRole('button', { name: 'Count 1' }).waitFor()
+    if ((await embedded.locator('#leak').innerText()) !== 'blocked')
+      fail('An embedded page can reach the exported page')
+    if (savedErrors.length) fail(`Errors in the HTML file: ${savedErrors.join('; ')}`)
+    await saved.close()
+    console.log('HTML download ok, controls and embedded page work')
 
     await setSettings({ archiveBundle: true })
     const zipPreview = await open('tabs/preview.html?id=smoke')

@@ -8,6 +8,7 @@ two rules that matter most. Each layer could later become its own package.
 | `core/` | Pure, platform-independent logic: `Conversation` model and types, integrity/verification, references, selection/scope, filename, Markdown/HTML/PDF-blob/archive/share-redaction exporters, i18n, pure job/run state | `core/` only. No `chrome.*` (error). DOM is allowed only where inherent to rendering (HTML/PDF). |
 | `providers/` | Provider-specific and parser-shared code: parser runtime, parser fallback, provider APIs (Grok, Gemini, ...), message normalizers, provider errors and reads | `core/`, `platform/`. Never `components/`, `hooks/`, `background/` (error). |
 | `platform/` | Browser-extension adapters that touch `chrome.*`: settings store, downloads, export history, preview hand-off, the typed background message contract and `sendBackgroundMessage`, support/uninstall URL | `core/`, `providers/` types where needed. |
+| `html-runtime/` | Scripts placed inside exported HTML files. They run in the reader's browser, never in the extension, and are imported as text through `virtual:html-runtime/*` | `core/` modules without DOM sanitizing or i18n. |
 | `hooks/` | React hooks shared by pages (`use-*.ts`) | `core/`, `platform/`. |
 | `components/`, `popup.tsx`, `options.tsx`, `tabs/` | UI (page components, mounted by `entrypoints/*/main.tsx`) | anything below |
 | `background/`, `contents/` | Service worker modules and content-script parsers, started from `entrypoints/` | anything below |

@@ -250,8 +250,10 @@ export function generateMessageHtml(
       timestampHtml = `<span class="meta-separator" aria-hidden="true">·</span><time class="timestamp" datetime="${iso}">${escapeHtml(time)}</time>`
   }
 
-  const attachments = (message.attachments || []).filter(attachment =>
-    shouldIncludeAttachment(attachment, options)
+  // A finished body places its own pictures.
+  const attachments = (message.attachments || []).filter(
+    attachment =>
+      shouldIncludeAttachment(attachment, options) && !(layout.body && attachment.inlineKey)
   )
   // An image returned as a provider handle must be placed where that handle
   // appeared in the transcript, not appended after the entire answer. DOM

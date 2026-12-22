@@ -5,7 +5,7 @@
 ## Overview
 
 AI Chat Exporter is a browser extension that helps you export your AI chat conversations
-to PDF and Markdown files. All processing happens locally in your browser.
+to PDF, Markdown, HTML and ZIP files. All processing happens locally in your browser.
 
 ## Data Collection
 
@@ -36,6 +36,12 @@ another website referenced in the conversation. No image content passes through
 extension-operated servers. Disable "Include images" to prevent the extension
 from rendering these remote images. Markdown files can retain remote image URLs;
 opening them in another application may cause that application to fetch the images.
+
+HTML exports download and embed images under the same rules as PDF exports, which
+are described below. An HTML file is a page you open yourself: images that could
+not be embedded load from their original address, and an HTML artifact shown in
+the file runs its own code in an isolated frame and may load what that code asks
+for, such as a chart library. The file sends nothing to extension-operated servers.
 
 For ChatGPT, PDF and ZIP exports also download your own images (uploads,
 generated images and charts) from ChatGPT at export time, through an open
@@ -129,8 +135,8 @@ computer; delete those files separately if you no longer want them.
 | `activeTab` | Access the current tab when you click export |
 | `downloads` | Save exported files to your computer |
 | `alarms` | Check enabled export schedules and resume a paused background export |
-| `lh3.googleusercontent.com`, `lh3.google.com` (optional) | Download Gemini generated images into PDF and ZIP exports; requested from the export click only when needed |
-| `images.openai.com` (optional) | Download the public web-search images of ChatGPT Intelligent UI replies into PDF and ZIP exports, without cookies; requested from the export click only when needed |
+| `lh3.googleusercontent.com`, `lh3.google.com` (optional) | Download Gemini generated images into PDF, HTML and ZIP exports; requested from the export click only when needed |
+| `images.openai.com` (optional) | Download the public web-search images of ChatGPT Intelligent UI replies into PDF, HTML and ZIP exports, without cookies; requested from the export click only when needed |
 
 ## Contact
 

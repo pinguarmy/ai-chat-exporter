@@ -7,7 +7,7 @@ How the exporter works and why: the data-integrity model that decides when a tra
 ```
 src/
 ├── core/          Pure logic, no chrome.*: Conversation model, integrity, exporters
-│                  (Markdown, HTML/PDF, ZIP), filenames, share redaction, i18n
+│                  (Markdown, HTML, PDF, ZIP), filenames, share redaction, i18n
 ├── providers/     Shared parser runtime and fallback, provider APIs, normalizers
 ├── platform/      chrome.* adapters: settings, downloads, export history, background messages
 ├── hooks/         React hooks shared by the pages
@@ -68,6 +68,7 @@ Provider API text and order stay authoritative, but the DOM can hold browser-res
 ## Export formats
 
 - **Markdown** (`export-markdown.ts`): title and details line (`export-header.ts`, shared with PDF/preview), role-labelled messages in order, fenced code, image and attachment references, artifacts.
+- **HTML** (`export-html-file.ts`, message bodies from `export-html.ts`): one self-contained page. Intelligent UI replies are drawn by `dil-html.ts`; the page carries the reply's markup and a bundled copy of the same module (`src/html-runtime/`, built by `scripts/html-runtime-plugin.mts`), which draws the reply again when a control changes. Reply code runs only in the bounded evaluator (`dil-expression.ts`), and HTML artifacts only in `sandbox` frames without `allow-same-origin`.
 - **ZIP** (`export-archive.ts`): `conversation.md`, `references.json`, `trace.json`, `manifest.json` (hashes each payload, records source diagnostics and unavailable coverage) and inline artifact files. Not offered for partial or unverified exports.
 - **PDF** (`export-pdf.ts`, HTML from `export-html.ts`, shared with the preview): multi-page rendering with an optional searchable text layer.
 

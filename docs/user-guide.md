@@ -8,14 +8,14 @@ Contents: [Export the current conversation](#export-the-current-conversation) ·
 
 1. Open any conversation on **ChatGPT**, **Gemini**, **Claude**, **DeepSeek**, or **Grok**
 2. Click the **AI Chat Exporter** icon in your toolbar
-3. Choose **Editable Markdown**, **Reading PDF**, or **Archive ZIP**
+3. Choose **Editable Markdown**, **Interactive HTML**, **Reading PDF**, or **Archive ZIP**
 4. Check the filename, destination and output-coverage summary, then click **Export**. A completed filename appears after the browser finishes the download.
 
 On another website, **Quick start** links to supported providers and explains how to return and save your first file. Reopen it from the popup whenever needed. It does not require an exporter account, launch a welcome tab or change your preferences.
 
 ## Export selected messages
 
-Open **Preview & select messages**, then choose **All messages**, **Select messages**, or **Last answer**. **Copy Markdown** always copies text; the download button names Markdown or ZIP explicitly. Preview downloads show the browser-confirmed filename and can be cancelled while running. Copy, Markdown and PDF use the same source order and selection. Partial files carry an unavoidable scope notice and never enter the complete-archive history. Conversation-wide artifacts, tool records and raw provider data are excluded. A partial ZIP is not offered.
+Open **Preview & select messages**, then choose **All messages**, **Select messages**, or **Last answer**. **Copy Markdown** always copies text; the download buttons name Markdown or ZIP, HTML and PDF explicitly. Preview downloads show the browser-confirmed filename and can be cancelled while running. Copy, Markdown and PDF use the same source order and selection. Partial files carry an unavoidable scope notice and never enter the complete-archive history. Conversation-wide artifacts, tool records and raw provider data are excluded. A partial ZIP is not offered.
 
 ## Chats that cannot be verified
 
@@ -52,7 +52,7 @@ Markdown bulk exports run in the background when Save As is disabled. Closing th
 popup does not cancel them. Reopen the popup to stop the run or resume remaining
 items after interruption. A browser/worker restart reconciles recorded downloads
 and marks the queue interrupted; resuming is explicit. The most recent queue
-replaces the previous queue. PDF and Save As exports require the popup to stay
+replaces the previous queue. HTML, PDF and Save As exports require the popup to stay
 open.
 
 For Markdown, **Archive bundle** optionally downloads a ZIP containing
@@ -106,9 +106,50 @@ this is not a full internal execution history.
 its redaction count. It cannot identify every secret or private fact; inspect the
 copy before sharing. Rendered preview, copy, standalone Markdown and PDF also apply the heuristic credential redaction when this setting is active; attachment/reference targets are omitted. This is not anonymization of names or private prose. Raw provider payloads are excluded from share copies; a private archive can include them only when explicitly enabled and available.
 
+## Interactive HTML
+
+**Interactive HTML** saves the conversation as one web page that opens in any
+current browser, offline, in light or dark. It is the format that keeps the most
+of what the chat page showed:
+
+- ChatGPT Intelligent UI replies keep working sliders, option buttons and charts,
+  starting from the state the reply was left in. Actions that need ChatGPT, such
+  as asking a follow-up, show a short note instead.
+- HTML artifacts, Canvas pages and complete web pages written in a code block
+  are shown running, each in an isolated frame, with **Open full size** and the
+  source code below. A page that loads libraries from the internet needs a
+  connection. React artifacts are kept as source code only.
+- Research reports and other documents are formatted, with their own sources.
+- Thinking, search steps and long source lists are folded.
+- Code has a copy button, images open full size, and longer chats get an outline.
+
+When a formula inside a reply changes its shape while you use a control, the file
+shows its LaTeX source; formulas in which only the numbers change stay typeset.
+Share copies always use the static version of a reply. Images are downloaded and
+embedded under the same rules as for PDF. Background bulk jobs and scheduled
+exports stay Markdown only.
+
+## Sources, thinking and search details
+
+Citations appear as numbers that match the **Sources** list under the answer.
+**Source References** decides whether that list holds titles only (the default),
+public links, or all sanitized links.
+
+Two switches, both off by default, add what happened before an answer:
+
+- **Include thinking process** adds the thinking the provider itself shows for
+  the answer. Hidden reasoning is never available and is not guessed.
+- **Include search details** adds the search queries, the pages found or opened,
+  and code the assistant ran, as far as the provider reports them.
+
+They apply to every format. HTML and the preview fold them, Markdown quotes them
+above the answer. Claude's grouped research steps come from a separate service
+and are not included. The provider response shapes behind both switches are
+reverse-engineered and have not been live-tested on every plan and mode.
+
 ## Document header
 
-Every Markdown and PDF export starts with the conversation title. With
+Every Markdown, HTML and PDF export starts with the conversation title. With
 **Conversation Details** on (the default), one short line follows it:
 platform · model · conversation date · **Open original chat** link. The date is
 the provider's creation date, or the first message's date when the provider
@@ -145,8 +186,8 @@ show them as text instead:
 - **Writing blocks** (for example an email draft) become a bold subject line
   followed by the text of the draft.
 - **Intelligent UI replies** (cards, sliders, interactive charts and other
-  components) are rendered once, as a static snapshot in the state the reply
-  was left in:
+  components) keep working in HTML exports. Other formats render them once, as a
+  static snapshot in the state the reply was left in:
   - charts drawn by the reply become SVG diagrams (see below);
   - computed numbers and text are filled in, and only the branch of a
     conditional that applies is shown;
@@ -157,7 +198,8 @@ show them as text instead:
   - images the reply searched for are shown at about the size ChatGPT framed
     them, and are embedded in PDF and ZIP exports (see above); images that
     never loaded are left out;
-  - legend colours become coloured circles (🔵 🟢 🔴 …); buttons are left out.
+  - legend colours become coloured circles (🔵 🟢 🔴 …); buttons are left out,
+    except those that open a web page, which become links.
 
   When a reply uses something this snapshot cannot reproduce faithfully, the
   export falls back to the plain Markdown version ChatGPT keeps of the same

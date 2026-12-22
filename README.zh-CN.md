@@ -4,7 +4,7 @@
 
 [English](README.md) | 简体中文
 
-**把 ChatGPT、Gemini、Claude、DeepSeek、Grok 的对话导出为清晰的 PDF、Markdown 或 ZIP 归档。完全免费，无付费墙，无需注册账号，不做追踪。**
+**把 ChatGPT、Gemini、Claude、DeepSeek、Grok 的对话导出为清晰的 PDF、Markdown、交互式 HTML 或 ZIP 归档。完全免费，无付费墙，无需注册账号，不做追踪。**
 
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-blue?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ai-chat-exporter/kdafdajkiljhghecdkeogldafhjgmgpk)
 [![Firefox Add-on](https://img.shields.io/badge/Firefox-Add--on-orange?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/pinguarmy-ai-chat-exporter/)
@@ -41,6 +41,7 @@
 
 - **平台：** ChatGPT、Gemini、Claude、DeepSeek、Grok。
 - **阅读版 PDF：** 适合打印，保留标题、列表、代码块、LaTeX 公式、图片和分页。
+- **交互式 HTML：** 一个独立的网页文件，支持深浅色。ChatGPT Intelligent UI 回复里的滑块、按钮和图表仍可操作，HTML 类 Artifact 和 Canvas 网页在隔离框架中运行。
 - **可编辑 Markdown：** 结构清晰的 `.md`，保留代码块和 LaTeX，标题下附一行简短详情（平台、模型、日期、原始对话链接）。
 - **归档 ZIP：** 在 Markdown 之外附带 `references.json`、`trace.json`、记录各文件哈希的 `manifest.json` 以及内嵌的产物文件。外部附件不会被下载，清单中会明确注明。
 
@@ -51,6 +52,7 @@
 - **关注完整性。** 能验证服务商返回的数据时才按完整记录导出。无法验证时，仍可把页面上显示的内容存为明确标注的“未验证副本”，它不会被当作完整归档，详见[使用指南](docs/user-guide.md#chats-that-cannot-be-verified)（英文）。
 - **定时自动导出。** 可选功能，仅导出 Markdown，在浏览器和扩展保持运行时按每小时、每 6 小时、每天或每周执行。
 - **文件名与保存位置。** 文件名模板支持 `{date}`、`{title}`、`{platform}`、`{last_message_datetime}` 等变量；可保存到下载目录根部、按平台分文件夹或自定义文件夹，中日韩等 Unicode 标题会原样保留。
+- **来源、思考与搜索。** 引用按编号标注，并在每条回答下列出来源。可选择附上服务商显示的思考过程，以及助手搜索和打开过的内容；两项默认关闭，保持导出简洁。
 - **分享副本。** 可在分享前隐藏常见的密钥和凭据格式。这只是启发式处理，并非匿名化，分享前请自行检查。
 - **免费开源。** MIT 许可，无需扩展账号，没有统计分析，也没有付费导出次数限制。
 
@@ -58,7 +60,7 @@
 
 1. 在 ChatGPT、Gemini、Claude、DeepSeek 或 Grok 中打开一个对话。
 2. 点击浏览器工具栏中的 **AI Chat Exporter** 图标。
-3. 选择“可编辑 Markdown”、“阅读版 PDF”或“归档 ZIP”，确认文件名和输出范围说明后点击导出。
+3. 选择“可编辑 Markdown”、“交互式 HTML”、“阅读版 PDF”或“归档 ZIP”，确认文件名和输出范围说明后点击导出。
 4. 想一次导出多个对话，切换到“批量”标签页，勾选对话后点击导出所选。
 
 选择与预览、批量与后台导出、文件名变量、下载文件夹和定时导出等更多细节，见[使用指南](docs/user-guide.md)（英文）。
