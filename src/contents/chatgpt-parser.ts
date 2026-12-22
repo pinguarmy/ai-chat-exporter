@@ -556,7 +556,11 @@ export class ChatGPTParser implements ProviderParser {
 
       const addMessage = (msg: ChatGptPayloadMessage) => {
         const role = msg.author?.role || msg.role
-        if (role === 'tool' && !msg.metadata?.is_visually_hidden_from_conversation)
+        // Tool messages list what they found; an Intelligent UI answer brings its own list.
+        if (
+          (role === 'tool' || role === 'assistant') &&
+          !msg.metadata?.is_visually_hidden_from_conversation
+        )
           collectSearchResults(msg.metadata, searchCatalog)
         activity.add(msg)
         // ChatGPT stores internal progress/status updates in the mapping as

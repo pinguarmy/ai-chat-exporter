@@ -8,7 +8,7 @@
  * and results may hold private account data.
  */
 import type { ActivityStep, MessageReference } from '../core/types'
-import { isJsonRecord, type ChatGptPayloadMessage } from '../core/provider-payload'
+import { isJsonRecord, readPath, type ChatGptPayloadMessage } from '../core/provider-payload'
 import {
   dedupeMessageReferences,
   isPrivateReferenceUrl,
@@ -78,6 +78,54 @@ function searchResults(metadata: unknown): MessageReference[] {
   return dedupeMessageReferences(results)
 }
 
+/** ChatGPT wraps labels in bidirectional isolates, which show up as boxes in some viewers. */
+const label = (value: unknown): string =>
+  nonEmpty(value)
+    .replace(/[\u200E\u200F\u2066-\u2069]/g, '')
+    .trim()
+
+/**
+ * The steps behind one grouped line such as "Searched the web". Current replies
+ * keep no tool messages; the queries and pages are only listed in
+ * `metadata.dil_v2_reasoning.appData.items[]`.
+ */
+function groupedSteps(metadata: unknown): ActivityStep[] {
+  const items = readPath(metadata, 'dil_v2_reasoning', 'appData', 'items')
+  const steps: ActivityStep[] = []
+  for (const item of Array.isArray(items) ? items.filter(isJsonRecord) : []) {
+    const title = label(item.label)
+    if (item.type !== 'web_search') {
+      // Connector and file steps may name private data: keep the tool's kind only.
+      const kind = nonEmpty(item.type).replace(/[._]+/g, ' ')
+      if (kind) steps.push({ kind: 'tool', title: kind })
+      continue
+    }
+    const queries = strings(item.queries, 'q', 'query', 'label').map(label).filter(Boolean)
+    const pages: MessageReference[] = []
+    for (const resource of Array.isArray(item.resources)
+      ? item.resources.filter(isJsonRecord)
+      : []) {
+      const url = sanitizeReferenceUrl(resource.url)
+      if (url)
+        pages.push({
+          type: 'web',
+          title: normalizeReferenceTitle(label(resource.title), '') || new URL(url).hostname,
+          url,
+          private: isPrivateReferenceUrl(url)
+        })
+    }
+    const results = dedupeMessageReferences(pages)
+    if (!queries.length && !results.length) continue
+    const opened = !queries.length && /^opened\b/i.test(title)
+    steps.push({
+      kind: opened ? 'open' : 'search',
+      ...(queries.length ? { queries } : title && !opened ? { title } : {}),
+      ...(results.length ? { results } : {})
+    })
+  }
+  return steps
+}
+
 /** Collects the steps between two visible messages, in transcript order. */
 export class ChatGptActivityCollector {
   private steps: ActivityStep[] = []
@@ -106,11 +154,17 @@ export class ChatGptActivityCollector {
 
   private addThoughts(message: ChatGptPayloadMessage): void {
     const thoughts = (message.content as { thoughts?: unknown }).thoughts
-    if (!Array.isArray(thoughts)) return
+    const grouped = groupedSteps(message.metadata)
+    if (!Array.isArray(thoughts)) {
+      this.steps.push(...grouped)
+      return
+    }
     for (const thought of thoughts) {
       if (!isJsonRecord(thought)) continue
       const title = nonEmpty(thought.summary)
       const text = nonEmpty(thought.content) || strings(thought.chunks).join('')
+      // "Searched the web" only names the steps that follow.
+      if (!text && grouped.length) continue
       if (title || text)
         this.steps.push({
           kind: 'thinking',
@@ -118,6 +172,7 @@ export class ChatGptActivityCollector {
           ...(text ? { text } : {})
         })
     }
+    this.steps.push(...grouped)
   }
 
   /** "Thought for 24s": keeps the duration, on the turn's first thinking step. */
@@ -126,6 +181,10 @@ export class ChatGptActivityCollector {
     if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return
     const first = this.steps.find(step => step.kind === 'thinking')
     if (first) first.durationMs = (first.durationMs ?? 0) + seconds * 1000
+    else {
+      const title = nonEmpty(message.content?.content)
+      if (title) this.steps.unshift({ kind: 'thinking', title, durationMs: seconds * 1000 })
+    }
   }
 
   private addCall(message: ChatGptPayloadMessage, recipient: string): void {

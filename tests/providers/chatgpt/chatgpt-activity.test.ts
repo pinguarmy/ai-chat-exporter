@@ -124,6 +124,100 @@ describe('ChatGPT thinking and search steps', () => {
     expect(conversation?.messages.at(-1)?.activity).toBeUndefined()
   })
 
+  it('reads grouped search steps that replaced the tool messages', async () => {
+    const page = (n: number) => ({
+      type: 'web_search_source',
+      title: `Page ${n}`,
+      url: `https://example.com/${n}`
+    })
+    const conversation = await parse([
+      user('Tea?'),
+      {
+        author: { role: 'assistant' },
+        recipient: 'all',
+        metadata: {
+          dil_v2_reasoning: {
+            appData: {
+              items: [
+                {
+                  type: 'web_search',
+                  label: '\u2068Searched\u2069 2 websites',
+                  queries: ['tea prices'],
+                  resources: [page(1), page(2)]
+                },
+                { type: 'web_search', label: 'Opened a page', queries: [], resources: [page(3)] },
+                {
+                  type: 'gmail_search',
+                  label: 'Searched private words',
+                  queries: ['private words']
+                }
+              ]
+            }
+          }
+        },
+        content: {
+          content_type: 'thoughts',
+          thoughts: [{ summary: 'Searched the web', content: '' }]
+        }
+      },
+      {
+        author: { role: 'assistant' },
+        recipient: 'all',
+        metadata: { finished_duration_sec: 65 },
+        content: { content_type: 'reasoning_recap', content: 'Worked for 1m 5s' }
+      },
+      answer('Green tea.')
+    ])
+    expect(conversation?.messages[1].activity).toEqual([
+      { kind: 'thinking', title: 'Worked for 1m 5s', durationMs: 65_000 },
+      {
+        kind: 'search',
+        queries: ['tea prices'],
+        results: [
+          expect.objectContaining({ title: 'Page 1' }),
+          expect.objectContaining({ title: 'Page 2' })
+        ]
+      },
+      { kind: 'open', results: [expect.objectContaining({ title: 'Page 3' })] },
+      { kind: 'tool', title: 'gmail search' }
+    ])
+  })
+
+  it('resolves <Cite> ids from the pages the reply itself lists', async () => {
+    const conversation = await parse([
+      user('Tea?'),
+      answer('Tea is green. <Cite refs={["turn12view3"]}/>\n\n<card>Hi</card>', {
+        model_dil_v2: {
+          appData: {
+            opGenui: {
+              componentResults: {
+                a: {
+                  state: {
+                    items: [
+                      {
+                        ref_id: 'turn12view3',
+                        url: 'https://example.com/tea',
+                        title: 'Tea',
+                        source_label: 'Example'
+                      },
+                      { ref_id: 'turn12view4', url: 'javascript:alert(1)', title: 'Bad' }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      })
+    ])
+    const reply = conversation!.messages[1]
+    expect(reply.references).toEqual([
+      expect.objectContaining({ title: 'Tea', url: 'https://example.com/tea' })
+    ])
+    expect(reply.citationSpans).toHaveLength(1)
+    expect(reply.referenceDiagnostics ?? []).toEqual([])
+  })
+
   it('resolves <Cite> ids of an Intelligent UI reply through the search results', async () => {
     const conversation = await parse([
       user('Tea?'),

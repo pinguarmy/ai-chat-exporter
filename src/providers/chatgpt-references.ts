@@ -5,6 +5,7 @@ import {
   normalizeReferenceTitle,
   sanitizeReferenceUrl
 } from '../core/message-references'
+import { readPath } from '../core/provider-payload'
 import { renderClientWidget, rewriteWritingDirectives, widgetAltText } from './chatgpt-widgets'
 
 type RecordValue = Record<string, unknown>
@@ -41,8 +42,36 @@ function imageGroupReferences(images: unknown): MessageReference[] {
 /** Web results a reply may cite, keyed by ChatGPT's reference id (`turn3search1`). */
 export type SearchResultCatalog = ReadonlyMap<string, MessageReference>
 
-/** Add the web results of one tool message to a catalog. */
+/**
+ * Add the pages an Intelligent UI reply already resolved for its own `<Cite>`
+ * tags (`componentResults[id].state.items[]`, each with `ref_id`, `url` and
+ * `title`). Such a reply carries no `content_references` and no tool messages.
+ */
+function collectIntelligentUiSources(metadata: unknown, catalog: Map<string, MessageReference>) {
+  const results = readPath(metadata, 'model_dil_v2', 'appData', 'opGenui', 'componentResults')
+  if (!record(results)) return
+  for (const result of Object.values(results)) {
+    const items = readPath(result, 'state', 'items')
+    for (const item of Array.isArray(items) ? items.filter(record) : []) {
+      const id = item.ref_id
+      const url = sanitizeReferenceUrl(item.url)
+      if (!url || typeof id !== 'string' || !/^turn[\w-]{1,80}$/.test(id) || catalog.has(id))
+        continue
+      const source = normalizeReferenceTitle(item.source_label ?? item.source_name, '')
+      catalog.set(id, {
+        type: 'web',
+        title: normalizeReferenceTitle(item.title, '') || new URL(url).hostname,
+        url,
+        private: isPrivateReferenceUrl(url),
+        ...(source ? { source } : {})
+      })
+    }
+  }
+}
+
+/** Add the web results of one message to a catalog. */
 export function collectSearchResults(metadata: unknown, catalog: Map<string, MessageReference>) {
+  collectIntelligentUiSources(metadata, catalog)
   if (!record(metadata) || !Array.isArray(metadata.search_result_groups)) return
   for (const group of metadata.search_result_groups.filter(record)) {
     if (!Array.isArray(group.entries)) continue

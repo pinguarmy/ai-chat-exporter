@@ -85,6 +85,8 @@ export interface ChatGptPayloadMessage {
     content_type?: string
     parts?: Array<ChatGptContentPart | string>
     text?: string
+    /** Text of a `reasoning_recap` message, such as "Worked for 9m 37s". */
+    content?: unknown
   }
 }
 
