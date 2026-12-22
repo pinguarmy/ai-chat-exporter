@@ -60,10 +60,10 @@ standalone Markdown always does.
 For Gemini, generated images are served from `lh3.googleusercontent.com` and
 `lh3.google.com` and only with your Google sign-in, which the Gemini page
 itself cannot read. When you export a Gemini conversation with generated images
-to PDF or ZIP, the extension asks for optional access to those two image hosts
+to PDF, HTML or ZIP, the extension asks for optional access to those two image hosts
 (only from your export click, only when such images are present). With access,
 the extension downloads each image once with your Google session and writes the
-bytes into the PDF or the ZIP's `assets/` folder on your device. You can decline,
+bytes into the PDF or HTML file or the ZIP's `assets/` folder on your device. You can decline,
 or remove the access later in the browser's extension settings; the export then
 shows a placeholder where each image was. Gemini image links are never written
 into exported files, logs or share copies.
@@ -71,10 +71,10 @@ into exported files, logs or share copies.
 For ChatGPT, the web-search pictures shown inside Intelligent UI replies are
 public images on `images.openai.com`. A PDF cannot draw them directly (the host
 does not allow other pages to read them), so when you export such a
-conversation to PDF or ZIP the extension asks for optional access to
+conversation to PDF, HTML or ZIP the extension asks for optional access to
 `images.openai.com` (only from your export click, only when such images are
 present). With access, the extension downloads each image once, without
-cookies, and writes the bytes into the PDF or the ZIP's `assets/` folder on
+cookies, and writes the bytes into the PDF or HTML file or the ZIP's `assets/` folder on
 your device. If you decline, the export notes that the image could not be
 downloaded. Standalone Markdown keeps the image link that ChatGPT's reply
 already contains.
