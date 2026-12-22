@@ -40,6 +40,11 @@ import {
   rateLimitErrorFromResponse
 } from '../core/provider-rate-limit'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
+import {
+  claudeCodeSessionId,
+  fetchClaudeCodeSession,
+  isClaudeCodeSessionId
+} from '../providers/claude-code-session'
 import { createLogger, errorName } from '../core/logger'
 import { readPath, type JsonRecord } from '../core/provider-payload'
 
@@ -328,6 +333,7 @@ export class ClaudeParser implements ProviderParser {
    */
   isConversationPage(): boolean {
     return !!(
+      claudeCodeSessionId(window.location.href) ||
       document.querySelector(CLAUDE_GENERIC_MESSAGE_SELECTOR) ||
       document.querySelector(CLAUDE_LEGACY_ROLE_SELECTOR) ||
       document.querySelector(CLAUDE_SEMANTIC_ROLE_SELECTOR) ||
@@ -358,7 +364,8 @@ export class ClaudeParser implements ProviderParser {
       if (messages.length === 0) return null
 
       const urlMatch = window.location.pathname.match(/\/chat\/([a-f0-9-]+)/)
-      const conversationId = urlMatch?.[1] || generateId()
+      const conversationId =
+        urlMatch?.[1] || claudeCodeSessionId(window.location.href) || generateId()
 
       return syncSourceCompleteness({
         id: conversationId,
@@ -603,6 +610,7 @@ export class ClaudeParser implements ProviderParser {
         log.error('Missing conversation ID for detail fetch')
         return null
       }
+      if (isClaudeCodeSessionId(id)) return await this.fetchCodeSession(id)
 
       const orgId = await this.getOrgId()
       if (!orgId) {
@@ -790,6 +798,26 @@ export class ClaudeParser implements ProviderParser {
       log.error(`Error fetching conversation detail (${errorName(error)})`)
       return null
     }
+  }
+
+  /** A Claude Code session; tries the account's other organizations like a chat does. */
+  private async fetchCodeSession(id: string): Promise<Conversation | null> {
+    let result = await fetchClaudeCodeSession(id)
+    if (result.status === 'http' && (result.code === 403 || result.code === 404)) {
+      for (const orgId of await this.getMembershipOrgIds()) {
+        const alternate = await fetchClaudeCodeSession(id, orgId)
+        if (alternate.status !== 'ok') continue
+        result = alternate
+        break
+      }
+    }
+    if (result.status === 'http') {
+      if (result.code === 401 || result.code === 403) this.authenticationRequired = true
+      log.error('Failed to fetch Claude Code session', { status: result.code })
+      return null
+    }
+    this.authenticationRequired = false
+    return result.conversation
   }
 
   /** Extract all messages from the current Claude DOM snapshot. */
@@ -987,7 +1015,7 @@ const parser = new ClaudeParser()
 registerParserMessageHandler({
   platform: 'claude',
   parser,
-  extractConversationId: url => url.match(/\/chat\/([a-f0-9-]+)/)?.[1] ?? null,
+  extractConversationId: url => url.match(/\/chat\/([a-f0-9-]+)/)?.[1] ?? claudeCodeSessionId(url),
   requireApiDetailForCurrentExport: true,
   preferApiDetailWhenComplete: true,
   apiDetailUnavailableError:

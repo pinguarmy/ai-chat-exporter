@@ -42,6 +42,7 @@ import {
   rateLimitErrorFromResponse
 } from '../core/provider-rate-limit'
 import { retryThrottledListPage, throttledListMeta } from '../providers/throttle-retry'
+import { codexThreadId, codexThreadRequestId, fetchCodexThread } from '../providers/codex-thread'
 import { createLogger, errorName } from '../core/logger'
 import { chatGptAssetRef, ChatGptToolImageQueue } from '../providers/chatgpt-images'
 import { ChatGptAssetDownloader } from '../providers/chatgpt-asset-download'
@@ -222,6 +223,7 @@ export class ChatGPTParser implements ProviderParser {
    */
   isConversationPage(): boolean {
     return !!(
+      codexThreadRequestId(window.location.href) ||
       document.querySelector('[data-message-author-role]') ||
       document.querySelector('article') ||
       document.querySelector('[class*="conversation"]')
@@ -276,7 +278,8 @@ export class ChatGPTParser implements ProviderParser {
 
       // Extract real conversation ID from URL (e.g., /c/abc-123-def)
       const urlMatch = window.location.pathname.match(/\/c\/([a-f0-9-]+)/)
-      const conversationId = urlMatch?.[1] || generateId()
+      const threadId = codexThreadId(codexThreadRequestId(window.location.href) ?? '')
+      const conversationId = urlMatch?.[1] || threadId || generateId()
 
       return syncSourceCompleteness({
         id: conversationId,
@@ -490,6 +493,16 @@ export class ChatGPTParser implements ProviderParser {
   async fetchConversationDetail(id: string): Promise<Conversation | null> {
     try {
       let token = await this.getAccessToken()
+      const threadId = codexThreadId(id)
+      if (threadId) {
+        try {
+          return await fetchCodexThread(threadId, token)
+        } catch {
+          // A refused connection looks like any other; an expired token is the usual cause.
+          await this.resetAccessToken()
+          return await fetchCodexThread(threadId, await this.getAccessToken())
+        }
+      }
       let data: ChatGptConversationPayload | null = null
 
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -899,7 +912,7 @@ const parser = new ChatGPTParser()
 registerParserMessageHandler({
   platform: 'chatgpt',
   parser,
-  extractConversationId: url => url.match(/\/c\/([a-f0-9-]+)/)?.[1] ?? null,
+  extractConversationId: url => url.match(/\/c\/([a-f0-9-]+)/)?.[1] ?? codexThreadRequestId(url),
   requireApiDetailForCurrentExport: true,
   preferApiDetailWhenComplete: true,
   apiDetailUnavailableError:
