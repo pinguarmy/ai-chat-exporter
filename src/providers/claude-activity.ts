@@ -17,14 +17,17 @@ import {
   sanitizeReferenceUrl
 } from '../core/message-references'
 
-const SEARCH_TOOLS = new Set(['web_search', 'image_search'])
-const FETCH_TOOLS = new Set(['web_fetch', 'fetch'])
+const SEARCH_TOOLS = new Set(['web_search', 'websearch', 'image_search'])
+const FETCH_TOOLS = new Set(['web_fetch', 'webfetch', 'fetch'])
 const RESEARCH_TOOLS = new Set(['launch_extended_search_task', 'research'])
 const CODE_TOOLS = new Set(['repl', 'analysis', 'bash_tool', 'bash', 'code_execution'])
 /** Their output is exported as an artifact, so a step would only repeat it. */
-const ARTIFACT_TOOL = /^artifacts?$|create_file$|show_widget$|str_replace$|present_files$/
+const ARTIFACT_TOOL =
+  /^artifacts?$|^(?:write|edit)$|create_file$|show_widget$|chart_display(?:_v\d+)?$|str_replace$|present_files$|^mcp__claude-artifacts__/
+/** Claude's own housekeeping; its page does not show these calls either. */
+const HIDDEN_TOOL = /^(?:toolsearch|wrapup)$/
 const PUBLIC_RESULT_TOOL =
-  /^(?:web_search|image_search|web_fetch|fetch|launch_extended_search_task|research)$/
+  /^(?:web_search|websearch|image_search|web_fetch|webfetch|fetch|launch_extended_search_task|research)$/
 
 const nonEmpty = (value: unknown): string =>
   typeof value === 'string' && value.trim() ? value.trim() : ''
@@ -45,10 +48,22 @@ function sourceOf(value: unknown): MessageReference | null {
   }
 }
 
+/** `WebSearch` returns one text: a title line and an address line per result. */
+function listedPages(item: unknown): unknown[] {
+  if (!isJsonRecord(item) || item.type !== 'text') return [item]
+  return Array.from(
+    nonEmpty(item.text).matchAll(/^(\S[^\n]*)\n(https?:\/\/\S+)$/gm),
+    ([, title, url]) => ({ title, url })
+  )
+}
+
 function resultSources(content: unknown): MessageReference[] {
   if (!Array.isArray(content)) return []
   return dedupeMessageReferences(
-    content.map(sourceOf).filter((source): source is MessageReference => source !== null)
+    content
+      .flatMap(listedPages)
+      .map(sourceOf)
+      .filter((source): source is MessageReference => source !== null)
   )
 }
 
@@ -80,7 +95,7 @@ function thinkingStep(block: JsonRecord): ActivityStep | null {
 function toolStep(block: JsonRecord): ActivityStep | null {
   const name = nonEmpty(block.name).toLowerCase()
   const input: JsonRecord = isJsonRecord(block.input) ? block.input : {}
-  if (!name || ARTIFACT_TOOL.test(name)) return null
+  if (!name || ARTIFACT_TOOL.test(name) || HIDDEN_TOOL.test(name)) return null
   if (SEARCH_TOOLS.has(name)) {
     const query = nonEmpty(input.query)
     return { kind: 'search', ...(query ? { queries: [query] } : {}) }
@@ -101,7 +116,9 @@ function toolStep(block: JsonRecord): ActivityStep | null {
       ...(code ? { text: code } : {})
     }
   }
-  return { kind: 'tool', title: name.replace(/^.*:/, '').replace(/[_-]+/g, ' ') }
+  const connector = /^mcp__(.+?)__(.+)$/.exec(name)
+  const title = connector ? `${connector[1]}: ${connector[2]}` : name.replace(/^.*:/, '')
+  return { kind: 'tool', title: title.replace(/[_-]+/g, ' ') }
 }
 
 function outputText(content: unknown): string {

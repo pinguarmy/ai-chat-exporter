@@ -10,7 +10,7 @@
  * does not look exactly like a Gemini image URL yields nothing.
  *
  * The text marks each image with a fake URL
- * `http://googleusercontent.com/image_generation_content/N`. Matched markers
+ * `http://googleusercontent.com/image_generation_content/N` (or `N_1170`). Matched markers
  * become an internal position marker (see core/inline-media); unmatched ones
  * are removed. The image URL itself needs the user's Google cookies, so it is
  * kept only as an in-memory `assetRef` and never written into an export.
@@ -19,9 +19,8 @@ import type { Attachment } from '../../core/types'
 import { providerImageMarker } from '../../core/inline-media'
 
 const IMAGE_HOSTS: Record<string, RegExp> = {
-  // Served here until 2026-08 ...
-  'lh3.googleusercontent.com': /^\/(?:gg|gg-dl)\/[A-Za-z0-9_-]/,
-  // ... which now redirects here.
+  // Redirects to its own /rd-gg/ (seen 2026-12) or to lh3.google.com (seen 2026-08).
+  'lh3.googleusercontent.com': /^\/(?:rd-)?gg(?:-dl)?\/[A-Za-z0-9_-]/,
   'lh3.google.com': /^\/(?:rd-gg|rd-gg-dl)\/[A-Za-z0-9_-]/
 }
 
@@ -88,7 +87,7 @@ function imageName(value: unknown): string {
   return usable ? name : 'Generated image'
 }
 
-const PLACEHOLDER = String.raw`https?://googleusercontent\.com/image_generation_content/(\d+)`
+const PLACEHOLDER = String.raw`https?://googleusercontent\.com/image_generation_content/(\d+)(?:_\d+)*`
 const PLACEHOLDER_FORMS = new RegExp(
   String.raw`!?\[([^\]\n]*)\]\(\s*${PLACEHOLDER}\s*\)|${PLACEHOLDER}`,
   'g'

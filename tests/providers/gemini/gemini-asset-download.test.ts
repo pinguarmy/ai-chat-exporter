@@ -37,6 +37,7 @@ describe('Gemini image URLs', () => {
   it('accepts only the two image hosts with their generated-image paths', () => {
     expect(isGeminiImageUrl(URL_OK)).toBe(true)
     expect(isGeminiImageUrl('https://lh3.google.com/rd-gg/SyntheticToken')).toBe(true)
+    expect(isGeminiImageUrl('https://lh3.googleusercontent.com/rd-gg/SyntheticToken')).toBe(true)
     for (const url of [
       'http://lh3.googleusercontent.com/gg/x',
       'https://lh3.googleusercontent.com/a/avatar',

@@ -50,6 +50,14 @@ describe('Gemini generated images (synthetic payloads)', () => {
     )
   })
 
+  it('reads a marker that also names a size', () => {
+    const result = extractGeminiGeneratedImages(
+      candidate('', [generated(IMG_A, 'Cat')]),
+      `${placeholder(0)}_1170`
+    )
+    expect(result.content).toBe('![Cat](provider-image:gemini-0)')
+  })
+
   it('yields nothing for values that are not exactly Gemini image URLs', () => {
     const invalid = [
       'https://example.invalid/gg/x',

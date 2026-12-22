@@ -2,6 +2,7 @@ import type { ConversationArtifact } from '../core/types'
 import { documentHeading } from '../core/artifact-document'
 import { looksLikeMarkdown } from '../core/markdown-detect'
 import { readClaudeCitations } from './claude-activity'
+import { claudeChartSvg } from './claude-chart'
 import { isJsonRecord, type JsonRecord } from '../core/provider-payload'
 
 /** Languages whose provider display source is kept as an inert artifact. */
@@ -197,6 +198,7 @@ export class ClaudeArtifactCollector {
   orphanEdits = 0
   private readonly byId = new Map<string, VersionedArtifact>()
   private readonly toolFiles = new Set<ConversationArtifact>()
+  private readonly byPath = new Map<string, ConversationArtifact>()
 
   /** Add an artifact that needs no reconstruction (uploads, documents). */
   push(artifact: ConversationArtifact): void {
@@ -214,9 +216,33 @@ export class ClaudeArtifactCollector {
     const name = String(block.name || '').toLowerCase()
     const input = block.input
     if (name === 'create_file' || name.endsWith(':create_file')) {
-      this.addCreateFile(input)
+      this.addCreateFile(input.path, input.file_text)
+    } else if (name === 'write') {
+      this.addCreateFile(input.file_path, input.content)
+    } else if (name === 'edit') {
+      this.editFile(input)
+    } else if (/chart_display(?:_v\d+)?$/.test(name)) {
+      const content = claudeChartSvg(input)
+      if (content)
+        this.addToolFile({
+          title: optionalString(input.title) || 'Chart',
+          content,
+          ...mapClaudeArtifactMimeType('image/svg+xml')!
+        })
+    } else if (name === 'mcp__claude-artifacts__publish_files') {
+      this.namePublished(input)
+    } else if (name === 'mcp__claude-artifacts__publish_version') {
+      if (typeof input.content === 'string' && input.content.trim())
+        this.addToolFile({
+          title: optionalString(input.title) || 'Artifact',
+          content: input.content,
+          ...mapClaudeArtifactMimeType('text/html')!
+        })
     } else if (name.endsWith('show_widget')) {
       this.addWidget(input)
+    } else if (name.startsWith('mcp__')) {
+      // A connector's input is private data, not something Claude made to show.
+      return
     } else if (typeof input.id === 'string' && input.id) {
       this.addVersioned(block, input, input.id)
     } else if (typeof input.content === 'string' && input.content) {
@@ -244,11 +270,45 @@ export class ClaudeArtifactCollector {
     this.artifacts.push(artifact)
   }
 
-  private addCreateFile(input: JsonRecord): void {
-    const path = optionalString(input.path)
-    if (!path || typeof input.file_text !== 'string' || !input.file_text.trim()) return
+  private addCreateFile(rawPath: unknown, text: unknown): void {
+    const path = optionalString(rawPath)
+    if (!path || typeof text !== 'string' || !text.trim()) return
+    const known = this.byPath.get(path)
+    if (known) {
+      known.content = text
+      return
+    }
     const fileName = path.split(/[\\/]/).filter(Boolean).pop() || 'File'
-    this.addToolFile({ title: fileName, content: input.file_text, ...fileShape(fileName) })
+    const artifact = { title: fileName, content: text, ...fileShape(fileName) }
+    this.addToolFile(artifact)
+    if (this.artifacts.includes(artifact)) this.byPath.set(path, artifact)
+  }
+
+  /** `Edit` replaces one passage, or every one, of a file written before. */
+  private editFile(input: JsonRecord): void {
+    const file = this.byPath.get(optionalString(input.file_path) ?? '')
+    if (!file || typeof input.old_string !== 'string' || typeof input.new_string !== 'string')
+      return
+    const pieces = file.content.split(input.old_string)
+    if (!input.old_string || pieces.length < 2) {
+      this.orphanEdits += 1
+      return
+    }
+    file.content =
+      input.replace_all === true
+        ? pieces.join(input.new_string)
+        : [pieces[0], pieces.slice(1).join(input.old_string)].join(input.new_string)
+  }
+
+  /** A published page is known by its title rather than by `index.html`. */
+  private namePublished(input: JsonRecord): void {
+    const title = optionalString(input.title)
+    if (!title || !Array.isArray(input.files)) return
+    for (const file of input.files) {
+      if (!isJsonRecord(file) || file.as !== 'index.html') continue
+      const artifact = this.byPath.get(optionalString(file.path) ?? '')
+      if (artifact) artifact.title = title
+    }
   }
 
   private addWidget(input: JsonRecord): void {
