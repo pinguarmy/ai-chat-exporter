@@ -617,7 +617,8 @@ export class DeepSeekParser implements ProviderParser {
             method: chainComplete ? 'provider-api-complete' : 'provider-api-incomplete',
             reasons: chainComplete ? ['source_verified'] : ['branch_chain_incomplete']
           }
-        })
+        }),
+        rawProviderPayload: JSON.stringify(data)
       })
     } catch (error) {
       if (isProviderRateLimitError(error)) throw error

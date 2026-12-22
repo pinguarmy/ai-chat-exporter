@@ -354,6 +354,8 @@ describe('DeepSeek Parser', () => {
     ])
     expect(conversationToMarkdown(conversation!, PLAIN)).not.toContain('hidden chain of thought')
     expect(conversationToMarkdown(conversation!, PLAIN)).not.toContain('private query')
+    // The opt-in raw payload is the untouched provider response.
+    expect(conversation!.rawProviderPayload).toContain('private query')
     expect(conversation).toMatchObject({
       source: 'api',
       sourceCompleteness: 'unverified',

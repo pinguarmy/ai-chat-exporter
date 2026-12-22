@@ -161,6 +161,10 @@ describe('Grok API adapter', () => {
         { id: 'assistant-response', role: 'assistant', content: 'The answer.' }
       ]
     })
+    const raw = JSON.parse(conversation!.rawProviderPayload!)
+    expect(raw.conversation.conversation.conversationId).toBe('other-conversation')
+    expect(raw.responseNodes.responseNodes).toHaveLength(2)
+    expect(raw.responses.responses).toHaveLength(3)
     expect(fetchFn).toHaveBeenCalledTimes(3)
     expect(fetchFn.mock.calls[0][0]).toBe(
       'https://grok.com/rest/app-chat/conversations_v2/other-conversation'
@@ -400,7 +404,10 @@ describe('Grok API adapter', () => {
     const conversation = await fetchGrokConversationDetail('synthetic', fetchFn)
     const refs = conversation?.messages[0].references
     expect(refs).toHaveLength(2)
-    expect(JSON.stringify(conversation)).not.toMatch(/secret preview|password/)
+    // Only the opt-in raw payload may hold what the parser leaves out.
+    expect(JSON.stringify({ ...conversation, rawProviderPayload: undefined })).not.toMatch(
+      /secret preview|password/
+    )
     expect(renderableMessageReferences(refs, 'off')).toEqual([])
     expect(renderableMessageReferences(refs, 'titles')).toEqual([
       { title: 'Public' },

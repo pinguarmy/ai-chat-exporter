@@ -358,6 +358,11 @@ export async function fetchGrokConversationDetail(
           method: complete ? 'provider-api-complete' : 'provider-api-incomplete',
           reasons: complete ? ['source_verified'] : incompleteReasons
         }
+      }),
+      rawProviderPayload: JSON.stringify({
+        conversation: detailPayload,
+        responseNodes: nodePayload,
+        responses: messagesPayload
       })
     })
   } catch (error) {
