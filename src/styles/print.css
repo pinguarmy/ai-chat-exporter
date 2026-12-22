@@ -723,6 +723,14 @@ body {
   margin-bottom: 12px;
 }
 
+.activity .step ul {
+  padding-left: 18px;
+}
+
+.activity .step p:last-child {
+  margin-bottom: 0;
+}
+
 .activity .step p,
 .activity .step ul {
   margin: 0 0 6px;

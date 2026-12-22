@@ -120,6 +120,11 @@ export function inlineMarkdownToHtml(line: string): string {
       return `<sup class="cite"><a href="${escapeHtml(safeUrl)}">${citation[1]}</a></sup>`
     return `<a href="${escapeHtml(safeUrl)}">${text}</a>`
   })
+  // Neighbouring numbers must not read as one: 1,2 rather than 12.
+  result = result.replace(
+    /<\/sup>(?=<sup class="cite">)/g,
+    '</sup><sup class="cite cite-gap">,</sup>'
+  )
   result = result.replace(/§§AI_URL_(\d+)§§/g, (_match, index) => {
     const url = autoLinkTokens[Number(index)]
     const safeUrl = url ? safePdfLinkTarget(unescapeHtmlAttribute(url)) : null
@@ -490,6 +495,8 @@ function pushLatexAndTextSegments(
   const masked = content
     .replace(/(`+)(?:(?!\n[ \t]*\n)[\s\S])*?[^`]\1(?!`)/g, span => ' '.repeat(span.length))
     .replace(/\\\$/g, '  ') // an escaped dollar is a literal one
+    // A linked citation, `[\[3\]](url)`, is not the formula `\[3\]`.
+    .replace(/\[\\\[\d+\\\]\](?=\()/g, citation => ' '.repeat(citation.length))
   let text = ''
   let lastIndex = 0
   let match: RegExpExecArray | null

@@ -60,6 +60,7 @@ figure img{border-radius:12px;cursor:zoom-in}
 math{font-size:1.06em}
 annotation{display:none}
 sup.cite{font-size:11px;line-height:1;margin-left:3px;vertical-align:4px;white-space:nowrap}
+sup.cite-gap{display:none}
 sup.cite,sup.cite a{color:var(--muted)}
 sup.cite a{display:inline-block;min-width:16px;padding:2px 4px;border-radius:6px;background:var(--soft);text-align:center}
 sup.cite a:hover{background:var(--blue);color:var(--bg);text-decoration:none}

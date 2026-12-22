@@ -77,7 +77,7 @@ describe('thinking and search steps', () => {
     expect(lines).toContain('> **Weighing \\*options\\***')
     // A heading in a thought must not enter the document outline.
     expect(lines).toContain('> **Plan**')
-    expect(lines).toContain('> *Searched: tea prices · tea harvest* — 2 results')
+    expect(lines).toContain('> *Searched: tea prices · tea harvest*')
     expect(lines).toContain('> - [Tea \\[index\\]](https://example.com/a%281%29)')
     expect(lines).toContain('> ````')
   })

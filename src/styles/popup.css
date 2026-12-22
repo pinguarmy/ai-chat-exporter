@@ -294,7 +294,7 @@ textarea {
 }
 
 .format-btn {
-  flex: 1 1 100px;
+  flex: 1 1 40%;
   min-width: 0;
   white-space: normal;
   display: flex;

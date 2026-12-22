@@ -77,7 +77,7 @@ export function activityViews(
       view.label = queries.length
         ? t('Searched: {0}', locale, queries.join(' · '))
         : view.label || t('Web search', locale)
-      if (count) view.detail = t('{0} results', locale, count)
+      if (count > results.length) view.detail = t('{0} results', locale, count)
     } else if (step.kind === 'open') {
       view.label = t('Opened page', locale)
       if (!results.length) {
