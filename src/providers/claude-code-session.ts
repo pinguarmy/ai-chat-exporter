@@ -26,7 +26,7 @@ import {
   readJsonOrThrottle
 } from '../core/provider-rate-limit'
 import { normalizeApiTimestamp } from './api-message-normalizer'
-import { AgentTranscript, clipStepText } from './agent-session'
+import { AgentTranscript, clipStepText, rawSessionJson } from './agent-session'
 
 const PAGE_SIZE = 500
 const MAX_PAGES = 400
@@ -164,7 +164,15 @@ function userAttachments(payload: JsonRecord, blocks: unknown[]): Attachment[] {
     const media = str(readPath(source, 'media_type'))
     const url =
       data && /^image\/(?:png|jpe?g|gif|webp)$/.test(media) ? `data:${media};base64,${data}` : ''
-    return [{ type: 'image', url, name: 'Image', uploaded: true }]
+    return [
+      {
+        type: 'image',
+        url,
+        name: 'Image',
+        uploaded: true,
+        ...(url ? { assetStatus: 'embedded' as const } : {})
+      }
+    ]
   })
   const files = list(payload.file_attachments).filter(isJsonRecord)
   const named = files.filter(file => file.is_image === true)
@@ -331,7 +339,7 @@ export function parseClaudeCodeSession(
   if (!messages.length) return null
   const complete = finished && contiguous
   const model = str(readPath(session, 'config', 'model')) || undefined
-  const rawProviderPayload = JSON.stringify({
+  const rawProviderPayload = rawSessionJson({
     session: {
       id,
       title: readPath(session, 'title'),

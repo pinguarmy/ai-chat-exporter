@@ -11,10 +11,24 @@ import type { ActivityStep, Attachment, ChatMessage } from '../core/types'
 
 /** Longest source text kept for one step (a written file, a diff, a script). */
 const MAX_STEP_TEXT = 8_000
+/** One character over what exports print, so they still mark the cut. */
+const MAX_STEP_OUTPUT = 4_001
 
 export function clipStepText(text: string): string {
   const clean = text.trim()
   return clean.length > MAX_STEP_TEXT ? `${clean.slice(0, MAX_STEP_TEXT)}\n…` : clean
+}
+
+/**
+ * The provider's data as JSON, without the bytes of pictures: agents look at many
+ * screenshots, and those would make up nearly all of a long session.
+ */
+export function rawSessionJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    typeof item === 'string' && item.length > 4_000 && /^(?:data:|[A-Za-z0-9+/]{200})/.test(item)
+      ? `[${item.length} characters of binary data left out]`
+      : item
+  )
 }
 
 /**
@@ -103,6 +117,9 @@ export class AgentTranscript {
 
   finish(): ChatMessage[] {
     this.endTurn()
+    // Results arrive after their call, so outputs are shortened at the end.
+    for (const { activity } of this.messages)
+      for (const step of activity ?? []) step.output &&= step.output.slice(0, MAX_STEP_OUTPUT)
     return this.messages
   }
 }

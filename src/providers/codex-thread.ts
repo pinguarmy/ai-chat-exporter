@@ -19,7 +19,7 @@ import {
   normalizeReferenceTitle,
   sanitizeReferenceUrl
 } from '../core/message-references'
-import { AgentTranscript, clipStepText } from './agent-session'
+import { AgentTranscript, clipStepText, rawSessionJson } from './agent-session'
 
 const ENDPOINT = 'wss://codex-cloud-backend.chatgpt.com/'
 const PAGE_SIZE = 100
@@ -130,7 +130,8 @@ function userInput(content: unknown): { text: string; attachments: Attachment[] 
         type: 'image',
         url: /^(?:https:|data:image\/)/.test(url) ? url : '',
         name: baseName(str(part.path)) || str(part.name) || 'Image',
-        uploaded: true
+        uploaded: true,
+        ...(url.startsWith('data:image/') ? { assetStatus: 'embedded' as const } : {})
       })
     } else if (str(part.name))
       attachments.push({ type: 'file', url: '', name: str(part.name), uploaded: true })
@@ -170,14 +171,16 @@ export function parseCodexThread(
       transcript.file({
         type: 'image',
         name: 'Generated image',
-        url: /^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(data) ? `data:image/png;base64,${data}` : ''
+        ...(/^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(data)
+          ? { url: `data:image/png;base64,${data}`, assetStatus: 'embedded' as const }
+          : { url: '' })
       })
     } else for (const step of itemSteps(item)) transcript.step(step)
   }
   const messages = transcript.finish()
   if (!messages.length) return null
   const created = Number(readPath(thread, 'createdAt'))
-  const raw = JSON.stringify({ thread, items: entries })
+  const raw = rawSessionJson({ thread, items: entries })
   return syncSourceCompleteness({
     id,
     title:
