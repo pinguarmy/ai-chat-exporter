@@ -79,12 +79,18 @@ function imageName(value: unknown): string {
     .replace(/[[\]]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return name && name.length <= 200 && !/^https?:/i.test(name) ? name : 'Generated image'
+  // Real replies carry a file name here ("watermarked_img_….jpg"), not a description.
+  const usable =
+    name &&
+    name.length <= 200 &&
+    !/^https?:/i.test(name) &&
+    !/^\S+\.(?:png|jpe?g|webp|gif)$/i.test(name)
+  return usable ? name : 'Generated image'
 }
 
 const PLACEHOLDER = String.raw`https?://googleusercontent\.com/image_generation_content/(\d+)`
 const PLACEHOLDER_FORMS = new RegExp(
-  String.raw`!?\[[^\]\n]*\]\(\s*${PLACEHOLDER}\s*\)|${PLACEHOLDER}`,
+  String.raw`!?\[([^\]\n]*)\]\(\s*${PLACEHOLDER}\s*\)|${PLACEHOLDER}`,
   'g'
 )
 
@@ -122,11 +128,19 @@ export function extractGeminiGeneratedImages(
   const placed = new Set<number>()
   const text = content.replace(
     PLACEHOLDER_FORMS,
-    (match: string, linked: string | undefined, bare: string | undefined, offset: number) => {
+    (
+      match: string,
+      alt: string | undefined,
+      linked: string | undefined,
+      bare: string | undefined,
+      offset: number
+    ) => {
       const index = Number(linked ?? bare)
       const image = images[index]
       if (!image || placed.has(index)) return ''
       placed.add(index)
+      // The text's own description says more than the attachment's.
+      if (alt?.trim() && image.name === 'Generated image') image.name = imageName(alt)
       image.inlineKey = providerImageMarker(`gemini-${index}`)
       const markdown = `![${image.name}](${image.inlineKey})`
       const ownLine =

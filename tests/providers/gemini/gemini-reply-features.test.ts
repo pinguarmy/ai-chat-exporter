@@ -142,3 +142,85 @@ describe('Gemini sources, thoughts and names', () => {
     expect(cleanDocumentTitle('Google Gemini', 'Gemini')).toBeNull()
   })
 })
+
+describe('Gemini research plans and steps', () => {
+  it('writes the plan where Gemini shows its confirmation card', () => {
+    const { messages } = detail(
+      'Here is the plan.\nhttp://googleusercontent.com/deep_research_confirmation_content/0\n',
+      candidate => {
+        candidate[12] = [
+          {
+            56: [
+              'Tea prices',
+              [
+                [1, 'Research websites', '(1) Find prices:\n   (a) Green tea\n(2) Compare'],
+                [2, 'Report']
+              ]
+            ]
+          }
+        ]
+      }
+    )
+    expect(messages[1].content).toBe(
+      [
+        'Here is the plan.',
+        '',
+        '**Tea prices**',
+        '',
+        '1. Research websites',
+        '   1. Find prices:',
+        '      - Green tea',
+        '   2. Compare',
+        '2. Report'
+      ].join('\n')
+    )
+  })
+
+  it('removes the card without printing its address when the plan is missing', () => {
+    const { messages } = detail(
+      'Plan.\nhttp://googleusercontent.com/deep_research_confirmation_content/0'
+    )
+    expect(messages[1].content).toBe('Plan.')
+  })
+
+  it('names thinking steps and lists the pages of a search', () => {
+    const { messages } = detail('Done', candidate => {
+      candidate[37] = [
+        ['**Weighing options**\n\nThink.'],
+        [
+          [
+            [''],
+            'Searched the web',
+            'Google Search',
+            'icon',
+            [],
+            'Searched the web',
+            '',
+            [['icon', 'https://a.example/', 'A']]
+          ],
+          [['x'], '', '', '', [], 'Weighing options', 'Think.']
+        ]
+      ]
+    })
+    expect(messages[1].activity).toEqual([
+      {
+        kind: 'search',
+        title: 'Searched the web',
+        results: [expect.objectContaining({ title: 'A', url: 'https://a.example/' })]
+      },
+      { kind: 'thinking', title: 'Weighing options', text: 'Think.' }
+    ])
+  })
+
+  it('describes an image by its alt text when the payload only has a file name', () => {
+    const { messages } = detail(
+      '<Image alt="A cafe" src="image_generation_content/9"/>',
+      candidate => {
+        const rich: unknown[] = []
+        rich[7] = [[[[null, null, null, [null, 1, 'watermarked_img_1.jpg', IMG]]]]]
+        candidate[12] = rich
+      }
+    )
+    expect(messages[1].attachments?.[0].name).toBe('A cafe')
+  })
+})

@@ -8,7 +8,12 @@
  * follow an open-source reverse-engineered client and are not captured by us,
  * so every value is validated and anything unexpected yields nothing.
  */
-import type { ChatMessage, ConversationArtifact, MessageReference } from '../../core/types'
+import type {
+  ActivityStep,
+  ChatMessage,
+  ConversationArtifact,
+  MessageReference
+} from '../../core/types'
 import {
   isPrivateReferenceUrl,
   normalizeReferenceTitle,
@@ -124,6 +129,71 @@ function cite(text: string, citationGroups: unknown, grounding: unknown): CitedC
 /** The reply's text with its sources. */
 export function citeGeminiReply(candidate: unknown, text: string): CitedContent {
   return cite(text, field(pick(candidate, 12), 43), pick(candidate, 2, 1))
+}
+
+/**
+ * The Deep Research plan of a reply that asks to confirm it (field 56:
+ * `[title, [[n, stage, text?], …], …]`, seen in real replies), as Markdown.
+ */
+export function extractGeminiResearchPlan(candidate: unknown): string | undefined {
+  const plan = field(pick(candidate, 12), 55)
+  const stages = pick(plan, 1)
+  if (!Array.isArray(stages)) return undefined
+  const lines: string[] = []
+  const title = normalizeReferenceTitle(pick(plan, 0), '')
+  if (title) lines.push(`**${title.replace(/[*[\]]/g, ' ')}**`)
+  stages.slice(0, 20).forEach((stage, i) => {
+    const name = normalizeReferenceTitle(pick(stage, 1), '')
+    if (!name) return
+    lines.push(`${i + 1}. ${name}`)
+    const text = pick(stage, 2)
+    if (typeof text !== 'string') return
+    // "(1) …" and "(a) …" are Gemini's own numbering of steps and sub-steps.
+    for (const line of text.split('\n')) {
+      const step = /^(\s*)\((\d{1,2}|[a-z])\)\s+(.+)$/.exec(line)
+      if (!step) {
+        if (line.trim()) lines.push(`      ${line.trim()}`)
+      } else if (/\d/.test(step[2])) lines.push(`   ${step[2]}. ${step[3].trim()}`)
+      else lines.push(`      - ${step[3].trim()}`)
+    }
+  })
+  if (lines.length < 2) return undefined
+  return title ? [lines[0], '', ...lines.slice(1)].join('\n') : lines.join('\n')
+}
+
+/**
+ * Thinking steps with their headings: `[37][1][i]` holds the heading at `[5]`
+ * and its text at `[6]`; a web search is named at `[1]` and lists its pages at
+ * `[7][k]` = `[favicon, url, title]`. Falls back to the whole text at
+ * `[37][0][0]`.
+ */
+export function extractGeminiActivity(candidate: unknown): ActivityStep[] | undefined {
+  const block = pick(candidate, 37)
+  const whole = pick(block, 0, 0)
+  const steps: ActivityStep[] = []
+  const list = pick(block, 1)
+  for (const entry of Array.isArray(list) ? list : []) {
+    const title = normalizeReferenceTitle(pick(entry, 5), '')
+    const body = pick(entry, 6)
+    const text = typeof body === 'string' ? body.trim() : ''
+    const tool = pick(entry, 1)
+    if (typeof tool === 'string' && tool.trim()) {
+      const pages = pick(entry, 7)
+      const list = new SourceList()
+      for (const page of Array.isArray(pages) ? pages : []) list.add(pick(page, 1), pick(page, 2))
+      steps.push({
+        kind: 'search',
+        title: tool.trim(),
+        ...(list.references.length ? { results: list.references } : {})
+      })
+    } else if (title || text)
+      steps.push({ kind: 'thinking', ...(title ? { title } : {}), ...(text ? { text } : {}) })
+  }
+  const text = typeof whole === 'string' ? whole.trim() : ''
+  // Never lose thinking text because its step list looked different.
+  if (text && !steps.some(step => step.text))
+    return [...steps.filter(step => step.kind !== 'thinking'), { kind: 'thinking', text }]
+  return steps.length ? steps : undefined
 }
 
 const MAX_DOCUMENTS = 20

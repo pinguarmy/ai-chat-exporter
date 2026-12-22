@@ -13,8 +13,14 @@ import type { ChatMessage, ConversationArtifact, ConversationListItem } from '..
 import { normalizeApiTimestamp as geminiTimestamp } from '../api-message-normalizer'
 import { generateId, stripProviderArtifacts } from '../../core/dom-utils'
 import { extractGeminiGeneratedImages } from './images'
-import { renderGeminiMarkup, replaceGeminiChips } from './markup'
-import { citeGeminiReply, extractGeminiDocuments, geminiModelName } from './sources'
+import { renderGeminiMarkup, replaceGeminiChips, replaceGeminiPlanChip } from './markup'
+import {
+  citeGeminiReply,
+  extractGeminiActivity,
+  extractGeminiDocuments,
+  extractGeminiResearchPlan,
+  geminiModelName
+} from './sources'
 
 // The live Gemini app currently asks for both conversation-list streams. Keep
 // the same page size and envelope shape so bulk history does not depend on the
@@ -257,11 +263,14 @@ export function extractGeminiDetail(payload: unknown): {
       const { content, attachments } = extractGeminiGeneratedImages(
         candidate,
         replaceGeminiChips(
-          renderGeminiMarkup(stripProviderArtifacts(assistantMarkdown).trim()),
+          replaceGeminiPlanChip(
+            renderGeminiMarkup(stripProviderArtifacts(assistantMarkdown).trim()),
+            extractGeminiResearchPlan(candidate)
+          ),
           documents.map(document => document?.title)
         )
       )
-      const thoughts = pick(candidate, 37, 0, 0)
+      const activity = extractGeminiActivity(candidate)
       const modelName = geminiModelName(pick(turn, 3, 21))
       messages.push({
         id: responseId,
@@ -269,9 +278,7 @@ export function extractGeminiDetail(payload: unknown): {
         ...citeGeminiReply(candidate, content),
         timestamp,
         ...(modelName ? { modelName } : {}),
-        ...(typeof thoughts === 'string' && thoughts.trim()
-          ? { activity: [{ kind: 'thinking' as const, text: thoughts.trim() }] }
-          : {}),
+        ...(activity ? { activity } : {}),
         ...(attachments.length ? { attachments } : {})
       })
     }

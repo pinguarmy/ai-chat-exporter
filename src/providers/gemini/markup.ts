@@ -8,6 +8,9 @@
  * research report opens. None of it is meant to be read as text.
  */
 
+const PLAN_CHIP =
+  /[ \t]*https?:\/\/googleusercontent\.com\/deep_research_confirmation_content\/\d+[ \t]*/g
+
 const CHIP = /https?:\/\/googleusercontent\.com\/immersive_entry_chip\/(\d+)/g
 
 function attributes(source: string): Record<string, string> {
@@ -78,6 +81,19 @@ export function renderGeminiMarkup(text: string): string {
         return /^https:\/\/[^\s()]+$/.test(src) ? `![${label}](${src})` : label
       }
     )
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/** Replace the card that asks to confirm a research plan by the plan itself. */
+export function replaceGeminiPlanChip(text: string, plan: string | undefined): string {
+  let used = false
+  return text
+    .replace(PLAN_CHIP, () => {
+      if (used || !plan) return ''
+      used = true
+      return `\n\n${plan}\n\n`
+    })
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
