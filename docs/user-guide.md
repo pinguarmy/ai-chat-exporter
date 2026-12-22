@@ -104,7 +104,8 @@ with "image could not be downloaded" notes. Background bulk exports use the
 access only if you granted it earlier; they never ask. Standalone Markdown notes
 that the image is included in PDF and ZIP exports and never contains the image
 link. Gemini's image data is undocumented and read defensively: if Google
-changes it, the images are simply left out. Neither route is live-tested.
+changes it, the images are simply left out. The Gemini and Grok routes were checked on
+real chats in December 2026.
 
 ChatGPT Intelligent UI replies can show web-search pictures from
 `images.openai.com`. The first time you export such a chat to PDF or ZIP from

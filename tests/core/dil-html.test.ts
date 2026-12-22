@@ -59,7 +59,6 @@ describe('renderDilHtml', () => {
     page.use(1, true)
     const stored = storedState(JSON.parse(JSON.stringify(page.state)) as DilState)
     expect(draw(source, stored).html).toMatch(/type="checkbox" checked data-act="1"/)
-    expect(() => new Evaluator().evaluate(parseDilExpression('({["__proto__"]:1})'))).toThrow()
   })
 
   it('draws numbered lists and single-source citations', () => {

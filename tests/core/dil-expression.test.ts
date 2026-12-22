@@ -134,3 +134,10 @@ describe('DIL expression evaluator', () => {
     expect(Date.now() - started).toBeLessThan(5000)
   })
 })
+
+describe('computed object keys', () => {
+  it('builds the object but refuses prototype keys', () => {
+    expect(run('({["a-"+n]:1})["a-2"]', { n: 2 })).toBe(1)
+    fails('({["__proto__"]:1})')
+  })
+})
