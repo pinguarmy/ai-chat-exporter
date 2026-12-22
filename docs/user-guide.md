@@ -58,7 +58,7 @@ Chinese, German, Japanese, or Korean).
 ## Export workflow
 
 The popup keeps date and quantity rules in **Quick selection**. The summary shows
-current rules; a line below it says how many archived chats a run will skip. Advanced changes apply to the current
+the current rules; a line below it says how many archived chats a run will skip. Advanced changes apply to the current
 session until **Save as defaults** is clicked; **Reset to defaults** restores saved
 preferences. Both buttons appear once something was changed. Preview inherits the current session's choices.
 
@@ -232,8 +232,8 @@ These ChatGPT formats are undocumented and may change.
 
 Gemini's interactive visualizations run in HTML exports, are stored as files in a
 ZIP, and are named with a short note in Markdown and PDF. Libraries they load from
-the web still need a connection. Claude's inline charts are redrawn as pictures,
-and pages Claude publishes during a chat are exported with their source.
+the web still need a connection. Claude's inline bar and line charts are
+redrawn as pictures (Markdown keeps their SVG source), and pages Claude publishes during a chat are exported with their source.
 
 ## SVG diagrams
 

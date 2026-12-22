@@ -222,3 +222,14 @@ function finish(parts: string[], height: number, captions: string[], input: Json
   const title = typeof input.title === 'string' ? `<title>${xml(input.title)}</title>` : ''
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${total}" width="${WIDTH}" height="${total}" font-family="system-ui, sans-serif" font-size="13">${title}<rect width="${WIDTH}" height="${total}" fill="#ffffff"/>${parts.join('')}</svg>`
 }
+
+/** The chart of a tool call as a titled diagram block, or null for any other block. */
+export function claudeChartMarkdown(block: JsonRecord): string | null {
+  if (block.type !== 'tool_use' || !/chart_display(?:_v\d+)?$/.test(String(block.name))) return null
+  const svg = isJsonRecord(block.input) ? claudeChartSvg(block.input) : null
+  if (!svg) return null
+  const title = String(readPath(block, 'input', 'title') ?? '')
+    .replace(/[\s*_`<>[\]\\]+/g, ' ')
+    .trim()
+  return `${title ? `**${title}**\n\n` : ''}\`\`\`svg\n${svg}\n\`\`\``
+}

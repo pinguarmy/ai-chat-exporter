@@ -5,7 +5,8 @@ import { conversationToMarkdown } from '../../../src/core/export-markdown'
 import {
   conversationDetails,
   formatConversationDate,
-  messageModelChange
+  messageModelChange,
+  formatModelDisplayName
 } from '../../../src/core/export-header'
 import { buildExportOptions } from '../../../src/core/export-options'
 import { selectConversationMessages } from '../../../src/core/message-selection'
@@ -224,4 +225,15 @@ describe('export header', () => {
       includeTechnicalDetails: true
     })
   })
+})
+
+describe('formatModelDisplayName', () => {
+  it.each([
+    ['claude-opus-4-5-20251101', 'Claude Opus 4.5'],
+    ['claude-3-5-sonnet-latest', 'Claude 3.5 Sonnet'],
+    ['claude-sonnet-4-20250514', 'Claude Sonnet 4'],
+    ['gpt-5-6-thinking', 'GPT-5.6 Thinking'],
+    ['claude', 'claude'],
+    ['claude-Custom name', 'claude-Custom name']
+  ])('names %s', (slug, name) => expect(formatModelDisplayName(slug)).toBe(name))
 })

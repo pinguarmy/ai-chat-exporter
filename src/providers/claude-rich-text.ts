@@ -7,6 +7,7 @@
  * it reaches the Markdown/PDF exporters.
  */
 
+import { claudeChartMarkdown } from './claude-chart'
 import { extractImage } from '../core/dom-utils'
 
 type RecordLike = Record<string, unknown>
@@ -303,6 +304,11 @@ function visibleTextBlock(value: unknown): string[] {
       continue
     }
     if (!isRecord(item)) continue
+    const chart = claudeChartMarkdown(item)
+    if (chart) {
+      chunks.push(chart)
+      continue
+    }
     const type = typeof item.type === 'string' ? item.type.toLowerCase() : ''
     if (type && NON_VISIBLE_API_BLOCK_TYPES.has(type)) continue
     if (typeof item.text === 'string' && item.text.trim()) {

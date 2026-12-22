@@ -2,7 +2,6 @@ import type { ConversationArtifact } from '../core/types'
 import { documentHeading } from '../core/artifact-document'
 import { looksLikeMarkdown } from '../core/markdown-detect'
 import { readClaudeCitations } from './claude-activity'
-import { claudeChartSvg } from './claude-chart'
 import { isJsonRecord, type JsonRecord } from '../core/provider-payload'
 
 /** Languages whose provider display source is kept as an inert artifact. */
@@ -221,14 +220,6 @@ export class ClaudeArtifactCollector {
       this.addCreateFile(input.file_path, input.content)
     } else if (name === 'edit') {
       this.editFile(input)
-    } else if (/chart_display(?:_v\d+)?$/.test(name)) {
-      const content = claudeChartSvg(input)
-      if (content)
-        this.addToolFile({
-          title: optionalString(input.title) || 'Chart',
-          content,
-          ...mapClaudeArtifactMimeType('image/svg+xml')!
-        })
     } else if (name === 'mcp__claude-artifacts__publish_files') {
       this.namePublished(input)
     } else if (name === 'mcp__claude-artifacts__publish_version') {

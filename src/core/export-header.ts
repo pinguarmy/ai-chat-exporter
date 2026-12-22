@@ -57,6 +57,13 @@ export function formatModelDisplayName(value: string): string {
     }
   }
 
+  // `claude-opus-4-5-20251101` → `Claude Opus 4.5`; a date is a build, not a name.
+  const claude = /^claude((?:-(?:[a-z]+|\d{1,2}))+?)(?:-(?:\d{8}|latest))?$/i.exec(model)
+  if (claude)
+    return `Claude${claude[1]
+      .replace(/(\d)-(?=\d)/g, '$1.')
+      .replace(/-([a-z]?)/gi, (_, letter: string) => ` ${letter.toUpperCase()}`)}`
+
   return model
 }
 

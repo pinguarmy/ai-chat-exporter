@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { extractClaudeActivity } from '../../../src/providers/claude-activity'
 import { ClaudeArtifactCollector } from '../../../src/providers/claude-artifact'
 import { claudeChartSvg } from '../../../src/providers/claude-chart'
+import { extractClaudeMessageMarkdown } from '../../../src/providers/claude-rich-text'
 
 const chart = {
   title: 'Tea <prices>',
@@ -20,11 +21,16 @@ function collect(...blocks: Array<[string, Record<string, unknown>]>) {
 }
 
 describe('Claude chart widget', () => {
-  it('becomes a drawing with every value and label', () => {
-    const [artifact, ...rest] = collect(['mcp__widgets__chart_display_v0', chart])
-    expect(rest).toEqual([])
-    expect(artifact).toMatchObject({ title: 'Tea <prices>', mimeType: 'image/svg+xml' })
-    const svg = new DOMParser().parseFromString(artifact.content, 'image/svg+xml')
+  it('becomes a drawing in its place, with every value and label', () => {
+    const content = extractClaudeMessageMarkdown({
+      content: [
+        { type: 'text', text: 'Before' },
+        { type: 'tool_use', name: 'mcp__widgets__chart_display_v0', input: chart },
+        { type: 'text', text: 'After' }
+      ]
+    })
+    const [, source] = /^Before\n\n\*\*Tea prices\*\*\n\n```svg\n(.+)\n```\n\nAfter$/.exec(content)!
+    const svg = new DOMParser().parseFromString(source, 'image/svg+xml')
     const texts = Array.from(svg.querySelectorAll('text'), node => node.textContent)
     expect(texts).toEqual(
       expect.arrayContaining(['Cloud', 'Laurel', 'Celadon', '4.2', '5.8', '7.5', 'Pounds'])
