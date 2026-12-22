@@ -87,7 +87,7 @@ Mermaid diagrams are rendered by the Mermaid library bundled with the extension
 
 The extension accesses the following AI platforms using your existing signed-in session for exports and schedules you enable. Remote image rendering is described above:
 
-- `chatgpt.com` / `chat.openai.com`
+- `chatgpt.com` / `chat.openai.com`, and `codex-cloud-backend.chatgpt.com` when you export a Codex thread
 - `gemini.google.com`
 - `claude.ai`
 - `deepseek.com` / `chat.deepseek.com`

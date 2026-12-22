@@ -4,6 +4,9 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Saves as {0}': '{0}(으)로 저장',
+  'Some external files are only linked, and links can expire.':
+    '일부 외부 파일은 링크만 저장되며, 링크는 만료될 수 있습니다.',
   'Keep this popup open until the export finishes.':
     '내보내기가 끝날 때까지 이 팝업을 열어 두세요.',
   'Interactive HTML': '대화형 HTML',
@@ -25,8 +28,6 @@ export const exportOptions = {
   'Export as HTML': 'HTML로 내보내기',
   'Download HTML': 'HTML 다운로드',
   'Web page with working charts and buttons': '차트와 버튼이 작동하는 웹 페이지',
-  'HTML for reading in a browser, with working charts, buttons and canvases.':
-    'HTML은 브라우저에서 읽기에 좋으며 차트, 버튼, 캔버스가 그대로 작동합니다.',
   Contents: '목차',
   Copied: '복사됨',
   'Source code': '소스 코드',
@@ -72,22 +73,13 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     '플랫폼의 원본 응답을 gzip으로 압축해 아카이브에 포함하여 장기 보관하거나 다시 분석할 수 있습니다. 파일이 커지며 다운로드 위치에만 저장됩니다.',
   'Progress drafts merged': '병합된 진행 중 초안',
-  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
-    'Markdown, 해시, 내장 산출물 및 다운로드 가능한 ChatGPT 이미지를 포함합니다. 기타 외부 첨부 파일은 다운로드하지 않습니다.',
-  'Download ZIP with manifest': 'ZIP 패키지 파일 다운로드',
   'Archive bundle': '패키지 다운로드(ZIP)',
-  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
-    '활성화 시 Markdown 본문, 참조 목록, 체크섬이 포함된 .zip을 다운로드하며, 비활성화 시 단일 .md 파일을 직접 다운로드합니다.',
-  'Changes here apply to this session. Save explicitly to change defaults.':
-    '변경 사항은 이번 세션에만 적용됩니다. 기본값을 바꾸려면 저장하세요.',
   'Save as defaults': '기본값으로 저장',
   'Reset to defaults': '기본값 복원',
   'Selected {0} · Will export {1} · Skip {2}': '선택 {0} · 내보낼 항목 {1} · 제외 {2}',
   'Quick selection': '빠른 선택',
   'Up to {0}': '최대 {0}개',
-  'Skip archived': '보관된 대화 제외',
-  'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    '조건을 적용해 대화를 선택합니다. 수동 선택은 한도를 초과할 수 있습니다.'
+  'Skip archived': '보관된 대화 제외'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */
@@ -109,20 +101,16 @@ export const popup = {
   'No Chat Detected': '채팅이 감지되지 않음',
   '{0} messages': '메시지 {0}개',
   Unknown: '알 수 없음',
-  'Quick Export': '빠른 내보내기',
   'Advanced Export Options': '고급 내보내기 옵션',
   'Conversation Details': '대화 세부 정보',
   'Show platform, model, date, and a link to the original chat under the title':
     '제목 아래에 플랫폼, 모델, 날짜, 원본 채팅 링크 표시',
-  'Add the number of messages to the details line': '세부 정보 줄에 메시지 수 추가',
   'Technical Details': '기술 세부 정보',
   'Add transcript source, verification, and timestamp coverage for archiving':
     '보관용으로 대화 출처, 검증 상태, 타임스탬프 범위 추가',
   'Open original chat': '원본 채팅 열기',
   'Include Code Blocks': '코드 블록 포함',
-  'Export code blocks in messages': '메시지의 코드 블록 내보내기',
   'Include Images': '이미지 포함',
-  'Export images embedded in conversations': '대화에 포함된 이미지 내보내기',
   'Include Uploaded Files': '업로드한 파일 포함',
   'Preserve references to files you uploaded to chat': '채팅에 업로드한 파일의 참조 유지',
   'Source References': '인용 출처',
@@ -136,18 +124,12 @@ export const popup = {
   'Export Content': '내보낼 콘텐츠',
   PDF: 'PDF',
   'PDF Appearance': 'PDF 모양',
-  'Use a centered, neutral reading layout': '가운데 정렬된 간결한 읽기 레이아웃 사용',
   'Minimal centered (recommended)': '간결한 가운데 정렬 (권장)',
   'Classic conversation cards': '기존 대화 카드',
   'Searchable Text': '검색 가능한 텍스트',
-  'Add a searchable and copyable text layer to PDF pages':
-    'PDF 페이지에 검색 및 복사 가능한 텍스트 레이어 추가',
   'Assistant Label': '어시스턴트 표시 이름',
-  'Use provider or model name when available': '가능한 경우 플랫폼 또는 모델 이름 사용',
   'Message Timestamps': '메시지 시간',
-  'Show input and answer times when available': '가능한 경우 입력 및 답변 시간 표시',
   'Auto (provider/model)': '자동 (플랫폼/모델)',
-  Structure: '구성',
   'Export Artifacts': '산출물 내보내기',
   'Isolate code artifacts and documents': '코드 산출물과 문서를 별도로 출력',
   Refresh: '새로고침',
@@ -169,10 +151,6 @@ export const formatSelector = {
   'Export as PDF': 'PDF로 내보내기',
   'Export as Markdown': 'Markdown으로 내보내기',
   'Export as ZIP archive': 'ZIP 아카이브로 내보내기',
-  'Will download: {0} ({1})': '다운로드 대상: {0} ({1})',
-  'Pure Markdown document': '순수 Markdown 문서',
-  'Markdown + references + tool records bundle': 'Markdown + 인용 + 도구 기록 패키지',
-  'PDF document': 'PDF 문서',
   'Exporting...': '내보내는 중...',
   'Export Successful': '내보내기 성공'
 } satisfies Partial<Record<MessageKey, string>>
@@ -182,10 +160,7 @@ export const options = {
   'Extension Settings': '확장 프로그램 설정',
   'General & Appearance': '일반 및 모양',
   'Default Format': '기본 형식',
-  'Primary format used for one-click exports': '원클릭 내보내기에 사용할 기본 형식',
   'UI Theme': 'UI 테마',
-  'Select color theme for extension popup and options':
-    '확장 프로그램과 설정 화면의 색상 테마 선택',
   'Light Mode': '라이트 모드',
   'Dark Mode': '다크 모드',
   English: '영어',
@@ -203,7 +178,6 @@ export const options = {
   'Insert {0}': '{0} 삽입',
   Preview: '미리 보기',
   'Download Folder Strategy': '다운로드 폴더',
-  'Organize downloaded exports into subfolders': '내보내기를 하위 폴더에 정리',
   'Default Downloads Folder': '기본 다운로드 폴더',
   'Organize By Platform': '플랫폼별로 정리',
   'Use Custom Subfolder': '사용자 지정 하위 폴더 사용',
@@ -312,11 +286,7 @@ export const exportScope = {
   '{0} artifacts have no captured body. Only their available labels or links are included.':
     '아티팩트 {0}개의 본문이 캡처되지 않았습니다. 사용 가능한 라벨 또는 링크만 포함됩니다.',
   '{0} images have no available URL. Their labels remain in the export.':
-    '이미지 {0}개의 URL을 사용할 수 없습니다. 라벨은 내보내기에 유지됩니다.',
-  'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.':
-    '외부 파일은 다운로드되지 않습니다. 원격 이미지는 만료될 수 있습니다. 대화형 앱, Canvas 문서 및 아티팩트 버전은 캡처가 보장되지 않습니다.',
-  'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.':
-    'ZIP 파일은 캡처된 인라인 아티팩트 텍스트만 보존합니다. 대화형 앱을 다시 실행하거나 서버 데이터를 포함하지 않습니다.'
+    '이미지 {0}개의 URL을 사용할 수 없습니다. 라벨은 내보내기에 유지됩니다.'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Export results, workspace handoff and preset copy */
@@ -325,10 +295,6 @@ export const exportFlow = {
   'Open download folder': '다운로드 폴더 열기',
   'Could not open the download folder.': '다운로드 폴더를 열 수 없습니다.',
   Cancelled: '취소됨',
-  'Per-platform subfolders': '플랫폼별 하위 폴더',
-  'Browser default download folder': '브라우저 기본 다운로드 폴더',
-  'Scope: {0} selected conversations · {1} · saved to {2}':
-    '범위: 선택한 대화 {0}개 · {1} · 저장 위치: {2}',
   'Reading PDF': '열람용 PDF',
   'Editable Markdown': '편집 가능한 Markdown',
   'Archive ZIP': '아카이브 ZIP'
@@ -350,28 +316,10 @@ export const snapshot = {
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': 'ZIP 다운로드',
-  'Quick start': '빠른 시작',
-  '1. Open your chat': '1. 대화 열기',
   'Open a conversation on a supported site, then click the extension icon again.':
     '지원되는 사이트에서 대화를 연 다음 확장 프로그램 아이콘을 다시 클릭하세요.',
-  '2. Choose a file': '2. 파일 형식 선택',
-  'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.':
-    '읽거나 인쇄할 때는 PDF, 편집할 때는 Markdown, 인라인 소스 파일이 포함된 보관용은 ZIP을 선택하세요.',
-  '3. Save and find it': '3. 저장하고 찾기',
-  'Files go to your browser download folder unless you choose another location in Settings.':
-    '설정에서 다른 위치를 선택하지 않았다면 파일은 브라우저 다운로드 폴더에 저장됩니다.',
-  'Preview lets you select messages or save only the last answer.':
-    '미리보기에서 메시지를 선택하거나 마지막 답변만 저장할 수 있습니다.',
-  'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.':
-    '계정이 필요 없습니다. 대화는 브라우저에서 처리되며 미리보기 사본과 선택적 복구 초안은 확장 프로그램 저장소를 사용합니다. 외부 이미지는 원래 사이트에서 로드될 수 있습니다.',
   'Preview & select messages': '미리보기 및 메시지 선택',
-  'PDF for reading or printing.': 'PDF는 읽기나 인쇄에 적합합니다.',
-  'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
-    'ZIP에는 Markdown, 매니페스트, 캡처된 인라인 파일이 포함됩니다. 외부 파일은 다운로드되지 않습니다.',
-  'Markdown for editing in a notes app.': 'Markdown은 노트 앱에서 편집하기에 적합합니다.',
   'Saved to: {0}': '저장 위치: {0}',
-  'Choose a location when saving': '저장 시 위치 선택',
-  'Change in Settings': '설정에서 변경',
   'Share copy is on. Common credentials are hidden, but review private content before sharing.':
     '공유 사본이 켜져 있습니다. 일반적인 인증 정보는 가려지지만 공유 전에 비공개 내용을 확인하세요.',
   'Source structure is verified, not authenticity or all external resources.':

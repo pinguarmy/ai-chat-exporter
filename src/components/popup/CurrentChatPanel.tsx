@@ -9,11 +9,7 @@ import type { PopupSettings } from './hooks/usePopupSettings'
 import type { PopupStatus } from './hooks/usePopupStatus'
 import { ConversationPendingState, NoChatDetectedState } from './CurrentChatEmptyStates'
 import { CurrentConversationView } from './CurrentConversationView'
-import {
-  getBulkFolderLabel,
-  getQuickExportFilename,
-  getQuickExportFormatDesc
-} from './popup-derived'
+import { getQuickExportFilename } from './popup-derived'
 import { getPlatformLabel, type Translate } from './popup-utils'
 
 export interface CurrentChatProps {
@@ -27,7 +23,6 @@ export interface CurrentChatProps {
   actions: CurrentExportActions
   optionsOpen: boolean
   setOptionsOpen: (open: boolean) => void
-  openOptions: () => void
 }
 
 export function CurrentChatPanel({
@@ -39,13 +34,11 @@ export function CurrentChatPanel({
   const { platform, conversation, currentReadError, noCurrentConversation } = current
   const currentError = currentReadError || status.error
   const quickExportFilename = getQuickExportFilename(conversation, format, prefs.settings)
-  const quickExportFormatDesc = getQuickExportFormatDesc(format, prefs.settings, T)
-  const bulkFolderLabel = getBulkFolderLabel(prefs.settings, T)
 
   return (
     <div className="tab-content">
       {!platform ? (
-        <NoChatDetectedState locale={locale} T={T} />
+        <NoChatDetectedState T={T} />
       ) : !conversation ? (
         <ConversationPendingState
           currentError={currentError}
@@ -66,8 +59,6 @@ export function CurrentChatPanel({
           platformLabel={getPlatformLabel(platform)}
           currentError={currentError}
           quickExportFilename={quickExportFilename}
-          quickExportFormatDesc={quickExportFormatDesc}
-          bulkFolderLabel={bulkFolderLabel}
         />
       )}
     </div>

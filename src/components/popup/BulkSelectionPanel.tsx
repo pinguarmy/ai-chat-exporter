@@ -55,9 +55,6 @@ export function BulkSelectionPanel({
           {(settings?.skipAlreadyExported ?? true) ? ` · ${T('Skip archived')}` : ''}
         </span>
       </summary>
-      <p className="text-xs text-muted">
-        {T('Apply these rules to select conversations. Manual selections can exceed this limit.')}
-      </p>
       <div className="bulk-selection-heading">
         <div>
           <span className="section-label">

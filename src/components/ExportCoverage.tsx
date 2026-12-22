@@ -45,19 +45,8 @@ export function ExportCoverage({
         </p>
       )}
       <p className="text-xs text-muted">
-        {t(
-          'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.',
-          locale
-        )}
+        {t('Some external files are only linked, and links can expire.', locale)}
       </p>
-      {options.format === 'markdown' && options.archiveBundle && (
-        <p className="text-xs text-muted">
-          {t(
-            'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.',
-            locale
-          )}
-        </p>
-      )}
     </details>
   )
 }

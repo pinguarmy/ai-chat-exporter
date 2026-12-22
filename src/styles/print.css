@@ -50,15 +50,16 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
   padding: 24px 32px;
   border-bottom: 1px solid var(--border-light);
   background: var(--bg-primary);
 }
 
 .preview-header-title {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
-  padding-right: 20px;
 }
 
 .preview-header-title h1 {
@@ -74,10 +75,16 @@ body {
 .preview-header-meta {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 8px;
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+.preview-header-meta a {
+  color: var(--primary);
+  text-underline-offset: 3px;
 }
 
 .preview-header-platform {
@@ -116,6 +123,11 @@ body {
 
 /* ===== Mode tab bar ===== */
 .preview-tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 16px 32px;
   border-bottom: 1px solid var(--border-light);
   background: var(--bg-tertiary);
@@ -135,7 +147,6 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  margin-top: 12px;
 }
 
 .preview-scope-option {
@@ -494,7 +505,16 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-shrink: 0;
+  width: 100%;
+}
+
+.preview-actions > .btn-icon {
+  order: 1;
+  margin-left: auto;
+}
+
+.preview-container .references :is(ul, ol) {
+  padding-left: 1.4em;
 }
 
 .btn-header {

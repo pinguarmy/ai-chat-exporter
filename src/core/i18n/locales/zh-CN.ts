@@ -4,6 +4,9 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Saves as {0}': '保存为 {0}',
+  'Some external files are only linked, and links can expire.':
+    '部分外部文件只保留链接，链接可能会失效。',
   'Keep this popup open until the export finishes.': '导出完成前请保持弹窗打开。',
   'Interactive HTML': '交互式 HTML',
   'Thinking process': '思考过程',
@@ -24,8 +27,6 @@ export const exportOptions = {
   'Export as HTML': '导出为 HTML',
   'Download HTML': '下载 HTML',
   'Web page with working charts and buttons': '可离线打开的网页，图表和按钮仍可操作',
-  'HTML for reading in a browser, with working charts, buttons and canvases.':
-    'HTML 适合在浏览器中阅读，图表、按钮和画布仍可操作。',
   Contents: '目录',
   Copied: '已复制',
   'Source code': '源代码',
@@ -71,22 +72,13 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     '把平台返回的原始数据一并打包（gzip 压缩），便于长期存档或日后重新解析。文件会更大，只保存在你的下载里。',
   'Progress drafts merged': '合并流式过程草稿',
-  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
-    '包含 Markdown、哈希、内嵌制品和可下载的 ChatGPT 图片，不下载其他外部附件。',
-  'Download ZIP with manifest': '下载 ZIP 打包文件',
   'Archive bundle': '打包下载（ZIP）',
-  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
-    '开启后下载的是 .zip 文件，里面含 Markdown 正文、引用清单和校验信息；不开启则直接下载单个 .md 文件。',
-  'Changes here apply to this session. Save explicitly to change defaults.':
-    '此处修改仅用于本次会话，保存后才会更改默认设置。',
   'Save as defaults': '保存为默认',
   'Reset to defaults': '恢复默认',
   'Selected {0} · Will export {1} · Skip {2}': '已选 {0} · 将导出 {1} · 跳过 {2}',
   'Quick selection': '快捷选择',
   'Up to {0}': '最多 {0} 条',
-  'Skip archived': '跳过已归档',
-  'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    '点击应用后按条件勾选。手动勾选可以超过此数量。'
+  'Skip archived': '跳过已归档'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */
@@ -106,7 +98,6 @@ export const popup = {
   'No Chat Detected': '未检测到聊天',
   '{0} messages': '{0} 条消息',
   Unknown: '未知',
-  'Quick Export': '快速导出',
   'Export failed': '导出失败',
   'Could not read this conversation.': '无法读取此对话。',
   'No conversation to export': '没有可导出的对话',
@@ -114,15 +105,12 @@ export const popup = {
   'Conversation Details': '对话详情',
   'Show platform, model, date, and a link to the original chat under the title':
     '在标题下显示平台、模型、日期和原始对话链接',
-  'Add the number of messages to the details line': '在详情行中添加消息数量',
   'Technical Details': '技术详情',
   'Add transcript source, verification, and timestamp coverage for archiving':
     '添加对话来源、验证状态和时间戳覆盖率，便于存档',
   'Open original chat': '打开原始对话',
   'Include Code Blocks': '包含代码块',
-  'Export code blocks in messages': '导出消息中的代码块',
   'Include Images': '包含图片',
-  'Export images embedded in conversations': '导出对话中嵌入的图片',
   'Include Uploaded Files': '包含已上传文件',
   'Preserve references to files you uploaded to chat': '保留您上传到聊天中的文件引用',
   'Source References': '来源引用',
@@ -153,17 +141,12 @@ export const popup = {
   'Export Content': '导出内容',
   PDF: 'PDF',
   'PDF Appearance': 'PDF 外观',
-  'Use a centered, neutral reading layout': '使用居中、黑白灰的阅读版式',
   'Minimal centered (recommended)': '极简居中（推荐）',
   'Classic conversation cards': '传统对话卡片',
   'Searchable Text': '可搜索文字',
-  'Add a searchable and copyable text layer to PDF pages': '为 PDF 页面添加可搜索、可复制的文字层',
   'Assistant Label': '助手名称',
-  'Use provider or model name when available': '优先使用平台或模型名称',
   'Message Timestamps': '消息时间',
-  'Show input and answer times when available': '有时间数据时显示提问和回答时间',
   'Auto (provider/model)': '自动（平台/模型）',
-  Structure: '结构',
   'Export Artifacts': '导出工件',
   'Isolate code artifacts and documents': '隔离代码工件和文档',
   Refresh: '刷新',
@@ -239,10 +222,6 @@ export const formatSelector = {
   'Export as PDF': '导出为 PDF',
   'Export as Markdown': '导出为 Markdown',
   'Export as ZIP archive': '下载 ZIP 归档包',
-  'Will download: {0} ({1})': '将下载：{0}（{1}）',
-  'Pure Markdown document': '纯 Markdown 文档',
-  'Markdown + references + tool records bundle': 'Markdown + 引用 + 工具记录打包',
-  'PDF document': 'PDF 文档',
   'Exporting...': '正在导出...',
   'Export Successful': '导出成功'
 } satisfies Partial<Record<MessageKey, string>>
@@ -252,9 +231,7 @@ export const options = {
   'Extension Settings': '扩展设置',
   'General & Appearance': '常规与外观',
   'Default Format': '默认格式',
-  'Primary format used for one-click exports': '用于一键导出的主要格式',
   'UI Theme': 'UI 主题',
-  'Select color theme for extension popup and options': '选择扩展弹出窗口和设置的主题',
   'Light Mode': '浅色模式',
   'Dark Mode': '深色模式',
   English: 'English',
@@ -272,7 +249,6 @@ export const options = {
   'Insert {0}': '插入 {0}',
   Preview: '预览',
   'Download Folder Strategy': '下载文件夹策略',
-  'Organize downloaded exports into subfolders': '将下载的导出文件整理到子文件夹中',
   'Default Downloads Folder': '默认下载文件夹',
   'Organize By Platform': '按平台整理',
   'Use Custom Subfolder': '使用自定义子文件夹',
@@ -433,11 +409,7 @@ export const exportScope = {
   '{0} artifacts have no captured body. Only their available labels or links are included.':
     '{0} 个 Artifact 未能捕获到正文，仅包含已有标签或链接。',
   '{0} images have no available URL. Their labels remain in the export.':
-    '{0} 张图片没有可用链接，导出中保留其标签。',
-  'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.':
-    '不会下载外部文件；远程图片可能会失效；不保证能捕获交互应用、Canvas 文档和 Artifact 历史版本。',
-  'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.':
-    'ZIP 仅保留已捕获的 Artifact 内嵌文本，无法重放交互应用，也不含其服务端数据。'
+    '{0} 张图片没有可用链接，导出中保留其标签。'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Export results, workspace handoff and preset copy */
@@ -446,10 +418,6 @@ export const exportFlow = {
   'Open download folder': '打开下载文件夹',
   'Could not open the download folder.': '无法打开下载文件夹。',
   Cancelled: '已取消',
-  'Per-platform subfolders': '按平台子文件夹',
-  'Browser default download folder': '浏览器默认下载文件夹',
-  'Scope: {0} selected conversations · {1} · saved to {2}':
-    '范围：{0} 个所选对话 · {1} · 保存至 {2}',
   'Reading PDF': '阅读版 PDF',
   'Editable Markdown': '可编辑 Markdown',
   'Archive ZIP': '归档 ZIP'
@@ -471,28 +439,10 @@ export const snapshot = {
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': '下载 ZIP',
-  'Quick start': '快速上手',
-  '1. Open your chat': '1. 打开对话',
   'Open a conversation on a supported site, then click the extension icon again.':
     '在受支持的网站打开一个对话，然后再次点击扩展图标。',
-  '2. Choose a file': '2. 选择文件格式',
-  'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.':
-    '阅读和打印选 PDF，继续编辑选 Markdown，含内嵌源文件的归档选 ZIP。',
-  '3. Save and find it': '3. 保存并找到文件',
-  'Files go to your browser download folder unless you choose another location in Settings.':
-    '文件保存到浏览器下载文件夹，除非你在“设置”中选择了其他位置。',
-  'Preview lets you select messages or save only the last answer.':
-    '预览中可以选择部分消息，或只保存最后一条回答。',
-  'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.':
-    '无需注册账号。对话在你的浏览器中处理；预览副本和可选的恢复草稿使用扩展存储。外部图片可能从原网站加载。',
   'Preview & select messages': '预览并选择消息',
-  'PDF for reading or printing.': 'PDF 适合阅读或打印。',
-  'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
-    'ZIP 包含 Markdown、清单文件和已捕获的内嵌文件；不会下载外部文件。',
-  'Markdown for editing in a notes app.': 'Markdown 适合在笔记应用中编辑。',
   'Saved to: {0}': '保存位置：{0}',
-  'Choose a location when saving': '保存时选择位置',
-  'Change in Settings': '在设置中更改',
   'Share copy is on. Common credentials are hidden, but review private content before sharing.':
     '分享副本已开启。常见凭据已隐藏，但分享前请检查私人内容。',
   'Source structure is verified, not authenticity or all external resources.':

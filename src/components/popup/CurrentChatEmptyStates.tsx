@@ -3,7 +3,6 @@
  * or a provider page whose conversation is still loading, empty or failed.
  */
 
-import { QuickStartGuide } from '../QuickStartGuide'
 import { localizeProviderError } from '../../providers/provider-errors'
 import type { Locale } from '../../core/i18n'
 import type { Translate } from './popup-utils'
@@ -11,7 +10,15 @@ import type { Translate } from './popup-utils'
 export const UNVERIFIED_COPY_HINT =
   'Saved as an unverified copy: only what the page has loaded, possibly incomplete, and not added to export history.'
 
-export function NoChatDetectedState({ locale, T }: { locale: Locale; T: Translate }) {
+const PROVIDER_LINKS = [
+  ['ChatGPT', 'https://chatgpt.com/'],
+  ['Gemini', 'https://gemini.google.com/app'],
+  ['Claude', 'https://claude.ai/'],
+  ['DeepSeek', 'https://chat.deepseek.com/'],
+  ['Grok', 'https://grok.com/']
+]
+
+export function NoChatDetectedState({ T }: { T: Translate }) {
   return (
     <div className="empty-state">
       <div style={{ background: 'var(--bg-tertiary)', padding: '12px', borderRadius: '50%' }}>
@@ -33,7 +40,16 @@ export function NoChatDetectedState({ locale, T }: { locale: Locale; T: Translat
           {T('No Chat Detected')}
         </p>
       </div>
-      <QuickStartGuide locale={locale} initialOpen />
+      <p className="text-xs text-muted" style={{ textAlign: 'center', maxWidth: '280px' }}>
+        {T('Open a conversation on a supported site, then click the extension icon again.')}
+      </p>
+      <p className="provider-links">
+        {PROVIDER_LINKS.map(([name, href]) => (
+          <a key={name} href={href} target="_blank" rel="noopener noreferrer">
+            {name}
+          </a>
+        ))}
+      </p>
     </div>
   )
 }

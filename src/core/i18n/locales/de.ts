@@ -4,6 +4,9 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Saves as {0}': 'Wird gespeichert als {0}',
+  'Some external files are only linked, and links can expire.':
+    'Einige externe Dateien sind nur verlinkt; Links können ablaufen.',
   'Keep this popup open until the export finishes.':
     'Lassen Sie dieses Popup geöffnet, bis der Export abgeschlossen ist.',
   'Interactive HTML': 'Interaktives HTML',
@@ -26,8 +29,6 @@ export const exportOptions = {
   'Download HTML': 'HTML herunterladen',
   'Web page with working charts and buttons':
     'Webseite mit funktionierenden Diagrammen und Schaltflächen',
-  'HTML for reading in a browser, with working charts, buttons and canvases.':
-    'HTML zum Lesen im Browser, mit funktionierenden Diagrammen, Schaltflächen und Canvas-Inhalten.',
   Contents: 'Inhalt',
   Copied: 'Kopiert',
   'Source code': 'Quellcode',
@@ -75,22 +76,13 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     'Packt die Originalantwort der Plattform (gzip) zur Langzeitarchivierung oder erneuten Analyse ins Archiv. Größere Datei; bleibt nur in deinem Download.',
   'Progress drafts merged': 'Zusammengeführte Fortschrittsentwürfe',
-  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
-    'Enthält Markdown, Hashes, eingebettete Artefakte und herunterladbare ChatGPT-Bilder. Andere externe Anhänge werden nicht heruntergeladen.',
-  'Download ZIP with manifest': 'ZIP-Paketdatei herunterladen',
   'Archive bundle': 'Paket-Download (ZIP)',
-  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
-    'Wenn aktiviert, wird eine .zip-Datei mit Markdown, Referenzmanifest und Prüfsummen heruntergeladen. Wenn deaktiviert, wird eine einzelne .md-Datei heruntergeladen.',
-  'Changes here apply to this session. Save explicitly to change defaults.':
-    'Änderungen gelten für diese Sitzung. Standardwerte nur durch Speichern ändern.',
   'Save as defaults': 'Als Standard speichern',
   'Reset to defaults': 'Standardwerte laden',
   'Selected {0} · Will export {1} · Skip {2}': 'Ausgewählt {0} · Export {1} · Übersprungen {2}',
   'Quick selection': 'Schnellauswahl',
   'Up to {0}': 'Bis zu {0}',
-  'Skip archived': 'Archivierte überspringen',
-  'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    'Regeln zum Auswählen anwenden. Manuelle Auswahl kann das Limit überschreiten.'
+  'Skip archived': 'Archivierte überspringen'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */
@@ -112,21 +104,16 @@ export const popup = {
   'No Chat Detected': 'Kein Chat erkannt',
   '{0} messages': '{0} Nachrichten',
   Unknown: 'Unbekannt',
-  'Quick Export': 'Schnellexport',
   'Advanced Export Options': 'Erweiterte Exportoptionen',
   'Conversation Details': 'Gesprächsdetails',
   'Show platform, model, date, and a link to the original chat under the title':
     'Plattform, Modell, Datum und einen Link zum ursprünglichen Chat unter dem Titel anzeigen',
-  'Add the number of messages to the details line':
-    'Anzahl der Nachrichten in der Detailzeile anzeigen',
   'Technical Details': 'Technische Details',
   'Add transcript source, verification, and timestamp coverage for archiving':
     'Quelle, Verifizierung und Zeitstempelabdeckung für die Archivierung hinzufügen',
   'Open original chat': 'Ursprünglichen Chat öffnen',
   'Include Code Blocks': 'Codeblöcke einbeziehen',
-  'Export code blocks in messages': 'Codeblöcke aus Nachrichten exportieren',
   'Include Images': 'Bilder einbeziehen',
-  'Export images embedded in conversations': 'In Gespräche eingebettete Bilder exportieren',
   'Include Uploaded Files': 'Hochgeladene Dateien einbeziehen',
   'Preserve references to files you uploaded to chat':
     'Verweise auf Dateien beibehalten, die du im Chat hochgeladen hast',
@@ -141,20 +128,12 @@ export const popup = {
   'Export Content': 'Exportinhalt',
   PDF: 'PDF',
   'PDF Appearance': 'PDF-Darstellung',
-  'Use a centered, neutral reading layout': 'Ein zentriertes, schlichtes Leselayout verwenden',
   'Minimal centered (recommended)': 'Schlicht und zentriert (empfohlen)',
   'Classic conversation cards': 'Klassische Gesprächskarten',
   'Searchable Text': 'Durchsuchbarer Text',
-  'Add a searchable and copyable text layer to PDF pages':
-    'PDF-Seiten um eine durchsuchbare und kopierbare Textebene ergänzen',
   'Assistant Label': 'Assistentenname',
-  'Use provider or model name when available':
-    'Falls verfügbar, Plattform- oder Modellnamen verwenden',
   'Message Timestamps': 'Nachrichtenzeitstempel',
-  'Show input and answer times when available':
-    'Zeitpunkte von Eingaben und Antworten anzeigen, sofern verfügbar',
   'Auto (provider/model)': 'Automatisch (Plattform/Modell)',
-  Structure: 'Struktur',
   'Export Artifacts': 'Artefakte exportieren',
   'Isolate code artifacts and documents': 'Codeartefakte und Dokumente separat ausgeben',
   Refresh: 'Aktualisieren',
@@ -176,11 +155,6 @@ export const formatSelector = {
   'Export as PDF': 'Als PDF exportieren',
   'Export as Markdown': 'Als Markdown exportieren',
   'Export as ZIP archive': 'Als ZIP-Archiv exportieren',
-  'Will download: {0} ({1})': 'Wird heruntergeladen: {0} ({1})',
-  'Pure Markdown document': 'Reines Markdown-Dokument',
-  'Markdown + references + tool records bundle':
-    'Markdown + Referenzen + Werkzeugaufzeichnungen im Paket',
-  'PDF document': 'PDF-Dokument',
   'Exporting...': 'Wird exportiert...',
   'Export Successful': 'Export erfolgreich'
 } satisfies Partial<Record<MessageKey, string>>
@@ -190,10 +164,7 @@ export const options = {
   'Extension Settings': 'Erweiterungseinstellungen',
   'General & Appearance': 'Allgemein & Darstellung',
   'Default Format': 'Standardformat',
-  'Primary format used for one-click exports': 'Standardformat für Exporte mit einem Klick',
   'UI Theme': 'Darstellung',
-  'Select color theme for extension popup and options':
-    'Farbschema für Erweiterung und Einstellungen wählen',
   'Light Mode': 'Heller Modus',
   'Dark Mode': 'Dunkler Modus',
   English: 'Englisch',
@@ -211,7 +182,6 @@ export const options = {
   'Insert {0}': '{0} einfügen',
   Preview: 'Vorschau',
   'Download Folder Strategy': 'Download-Ordner',
-  'Organize downloaded exports into subfolders': 'Exporte in Unterordnern organisieren',
   'Default Downloads Folder': 'Standard-Downloadordner',
   'Organize By Platform': 'Nach Plattform ordnen',
   'Use Custom Subfolder': 'Eigenen Unterordner verwenden',
@@ -323,11 +293,7 @@ export const exportScope = {
   '{0} artifacts have no captured body. Only their available labels or links are included.':
     'Für {0} Artifacts wurde kein Inhalt erfasst. Nur vorhandene Bezeichnungen oder Links sind enthalten.',
   '{0} images have no available URL. Their labels remain in the export.':
-    'Für {0} Bilder ist keine URL verfügbar. Ihre Bezeichnungen bleiben im Export.',
-  'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.':
-    'Externe Dateien werden nicht heruntergeladen. Remote-Bilder können ablaufen. Interaktive Apps, Canvas-Dokumente und Artifact-Versionen werden nicht garantiert erfasst.',
-  'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.':
-    'Die ZIP-Datei behält erfassten Inline-Artifact-Text. Interaktive Apps werden nicht abgespielt und enthalten keine Serverdaten.'
+    'Für {0} Bilder ist keine URL verfügbar. Ihre Bezeichnungen bleiben im Export.'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Export results, workspace handoff and preset copy */
@@ -336,10 +302,6 @@ export const exportFlow = {
   'Open download folder': 'Downloadordner öffnen',
   'Could not open the download folder.': 'Downloadordner konnte nicht geöffnet werden.',
   Cancelled: 'Abgebrochen',
-  'Per-platform subfolders': 'Plattform-Unterordner',
-  'Browser default download folder': 'Standard-Downloadordner des Browsers',
-  'Scope: {0} selected conversations · {1} · saved to {2}':
-    'Umfang: {0} ausgewählte Unterhaltungen · {1} · gespeichert in {2}',
   'Reading PDF': 'Lese-PDF',
   'Editable Markdown': 'Bearbeitbares Markdown',
   'Archive ZIP': 'Archiv-ZIP'
@@ -361,28 +323,10 @@ export const snapshot = {
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': 'ZIP herunterladen',
-  'Quick start': 'Schnellstart',
-  '1. Open your chat': '1. Chat öffnen',
   'Open a conversation on a supported site, then click the extension icon again.':
     'Öffnen Sie eine Unterhaltung auf einer unterstützten Seite und klicken Sie erneut auf das Erweiterungssymbol.',
-  '2. Choose a file': '2. Datei wählen',
-  'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.':
-    'PDF zum Lesen oder Drucken. Markdown zum Bearbeiten. ZIP für ein Archiv mit eingebetteten Quelldateien.',
-  '3. Save and find it': '3. Speichern und finden',
-  'Files go to your browser download folder unless you choose another location in Settings.':
-    'Dateien landen im Download-Ordner des Browsers, sofern Sie in den Einstellungen keinen anderen Ort wählen.',
-  'Preview lets you select messages or save only the last answer.':
-    'In der Vorschau können Sie Nachrichten auswählen oder nur die letzte Antwort speichern.',
-  'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.':
-    'Kein Konto nötig. Chats werden in Ihrem Browser verarbeitet; Vorschau-Kopien und optionale Wiederherstellungsentwürfe nutzen den Erweiterungsspeicher. Externe Bilder können von ihren ursprünglichen Seiten geladen werden.',
   'Preview & select messages': 'Vorschau & Nachrichten auswählen',
-  'PDF for reading or printing.': 'PDF zum Lesen oder Drucken.',
-  'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
-    'ZIP enthält Markdown, ein Manifest und erfasste Inline-Dateien. Externe Dateien werden nicht heruntergeladen.',
-  'Markdown for editing in a notes app.': 'Markdown zum Bearbeiten in einer Notiz-App.',
   'Saved to: {0}': 'Zielort: {0}',
-  'Choose a location when saving': 'Speicherort beim Speichern wählen',
-  'Change in Settings': 'In den Einstellungen ändern',
   'Share copy is on. Common credentials are hidden, but review private content before sharing.':
     'Freigabe-Kopie ist aktiv. Übliche Zugangsdaten werden verborgen, prüfen Sie private Inhalte aber vor dem Teilen.',
   'Source structure is verified, not authenticity or all external resources.':

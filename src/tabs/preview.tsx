@@ -19,7 +19,7 @@ import {
   getAssistantDisplayName,
   platformDisplayName
 } from '../core/export-html'
-import { conversationDetails } from '../core/export-header'
+import { conversationDetails, formatModelDisplayName } from '../core/export-header'
 import { preparePreviewMessage, shouldShowHeaderMetadata } from '../core/preview-message'
 import { exportConversationFile } from '../platform/export-download'
 import { requestExportImageHostAccess } from '../platform/image-host-access'
@@ -111,7 +111,9 @@ function MessageBubble({
               ? t('User', locale)
               : isSystem
                 ? t('System', locale)
-                : msg.modelName || assistantLabel)}
+                : msg.modelName
+                  ? formatModelDisplayName(msg.modelName)
+                  : assistantLabel)}
         </span>
         {hasTimestamp && timestamp && (
           <>
@@ -502,9 +504,6 @@ export default function Preview() {
 
   return (
     <div className={`preview-container pdf-style-${settings.pdfStyle || 'minimal'}`}>
-      {conversation && (
-        <ExportDiagnostics conversation={conversation} T={key => tDynamic(key, locale)} />
-      )}
       {/* Header with title, metadata, and action buttons */}
       <div className="preview-header">
         <div className="preview-header-title">
@@ -644,9 +643,6 @@ export default function Preview() {
             {integrityWarning}
           </div>
         )}
-        {displayed && (
-          <ExportCoverage conversation={displayed} options={coverageOptions} locale={locale} />
-        )}
         {!!displayed?.selection && (
           <div className="message preview-partial-notice" role="note">
             {T(
@@ -708,6 +704,14 @@ export default function Preview() {
         )}
 
         {mode === 'markdown' && <div className="markdown-panel">{markdownContent}</div>}
+        <div>
+          {displayed && (
+            <ExportCoverage conversation={displayed} options={coverageOptions} locale={locale} />
+          )}
+          {conversation && (
+            <ExportDiagnostics conversation={conversation} T={key => tDynamic(key, locale)} />
+          )}
+        </div>
       </div>
 
       {(feedback || savedFilename) && (

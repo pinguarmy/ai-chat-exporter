@@ -5,17 +5,12 @@
 
 import { useState } from 'react'
 import './styles/popup.css'
-import { QuickStartGuide } from './components/QuickStartGuide'
 import { BulkExportPanel } from './components/popup/BulkExportPanel'
 import { CurrentChatPanel } from './components/popup/CurrentChatPanel'
 import { ManualJobStatus } from './components/popup/ManualJobStatus'
 import { PopupHeader } from './components/popup/PopupHeader'
 import { BulkFooter, SupportFooter } from './components/popup/PopupFooters'
-import {
-  getBulkCounts,
-  getBulkFolderLabel,
-  getQuickExportFormatDesc
-} from './components/popup/popup-derived'
+import { getBulkCounts } from './components/popup/popup-derived'
 import type { TabMode } from './components/popup/popup-utils'
 import { useBulkExport } from './components/popup/hooks/useBulkExport'
 import { useBulkSelectionRules } from './components/popup/hooks/useBulkSelectionRules'
@@ -165,11 +160,9 @@ export default function Popup() {
             actions={actions}
             optionsOpen={optionsOpen}
             setOptionsOpen={setOptionsOpen}
-            openOptions={openOptions}
           />
         )}
 
-        {current.platform && <QuickStartGuide locale={locale} />}
         {tabMode === 'bulk' && (
           <BulkExportPanel
             platform={current.platform}
@@ -199,8 +192,6 @@ export default function Popup() {
           settings={settings}
           loading={run.loading}
           bulkEligibleCount={bulkEligibleCount}
-          quickExportFormatDesc={getQuickExportFormatDesc(format, settings, T)}
-          bulkFolderLabel={getBulkFolderLabel(settings, T)}
           handleOptionChange={handleOptionChange}
           handleBulkExport={() => bulk.handleBulkExport()}
         />

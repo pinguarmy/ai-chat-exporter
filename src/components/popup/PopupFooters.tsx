@@ -6,7 +6,7 @@
 import { ExportButton } from '../ExportButton'
 import { FormatSelector } from '../FormatSelector'
 import { SUPPORT_URL, supportLabel } from '../../platform/support'
-import { t, type Locale } from '../../core/i18n'
+import type { Locale } from '../../core/i18n'
 import type { ExportFormat, ExtensionSettings, OptionChangeHandler } from '../../core/types'
 import type { Translate } from './popup-utils'
 
@@ -28,8 +28,6 @@ interface BulkFooterProps {
   settings: ExtensionSettings | null
   loading: boolean
   bulkEligibleCount: number
-  quickExportFormatDesc: string
-  bulkFolderLabel: string
   handleOptionChange: OptionChangeHandler
   handleBulkExport: () => void
 }
@@ -42,8 +40,6 @@ export function BulkFooter({
   settings,
   loading,
   bulkEligibleCount,
-  quickExportFormatDesc,
-  bulkFolderLabel,
   handleOptionChange,
   handleBulkExport
 }: BulkFooterProps) {
@@ -57,15 +53,6 @@ export function BulkFooter({
         onArchiveChange={value => handleOptionChange('archiveBundle', value)}
         locale={locale}
       />
-      <p className="text-xs text-muted bulk-export-summary">
-        {t(
-          'Scope: {0} selected conversations · {1} · saved to {2}',
-          locale,
-          bulkEligibleCount,
-          quickExportFormatDesc,
-          bulkFolderLabel
-        )}
-      </p>
       <ExportButton
         onClick={() => handleBulkExport()}
         disabled={bulkEligibleCount === 0}

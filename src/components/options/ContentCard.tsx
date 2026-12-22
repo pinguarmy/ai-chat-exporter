@@ -3,6 +3,7 @@ import type { MessageKey } from '../../core/i18n'
  * Card 2: what an export contains (content, PDF layout, structure).
  */
 
+import { InfoTooltip } from '../InfoTooltip'
 import { Toggle } from '../Toggle'
 import { Section } from '../Section'
 import type { ExtensionSettings } from '../../core/types'
@@ -22,6 +23,11 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
 
       <Section title={T('Export Content')} className="mb-2">
         <Toggle
+          label={T('Message Timestamps')}
+          checked={settings.showMessageTimestamps ?? true}
+          onChange={val => updateSetting('showMessageTimestamps', val)}
+        />
+        <Toggle
           label={T('Conversation Details')}
           description={T(
             'Show platform, model, date, and a link to the original chat under the title'
@@ -31,7 +37,6 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
         />
         <Toggle
           label={T('Message Count')}
-          description={T('Add the number of messages to the details line')}
           checked={settings.includeMetadata && settings.includeMessageCount}
           onChange={val => updateSetting('includeMessageCount', val)}
           disabled={!settings.includeMetadata}
@@ -50,14 +55,12 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
 
         <Toggle
           label={T('Include Code Blocks')}
-          description={T('Export code blocks in messages')}
           checked={settings.includeCodeBlocks}
           onChange={val => updateSetting('includeCodeBlocks', val)}
         />
 
         <Toggle
           label={T('Include Images')}
-          description={T('Export images embedded in conversations')}
           checked={settings.includeImages}
           onChange={val => updateSetting('includeImages', val)}
         />
@@ -68,13 +71,17 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
           checked={settings.includeUploadedFiles}
           onChange={val => updateSetting('includeUploadedFiles', val)}
         />
+        <Toggle
+          label={T('Export Artifacts')}
+          description={T('Isolate code artifacts and documents')}
+          checked={settings.exportArtifacts}
+          onChange={val => updateSetting('exportArtifacts', val)}
+        />
 
         <div className="options-row">
-          <div>
-            <div className="option-label">{T('Source References')}</div>
-            <div className="option-description">
-              {T('Control citation titles and private connector links')}
-            </div>
+          <div className="option-label">
+            {T('Source References')}
+            <InfoTooltip text={T('Control citation titles and private connector links')} />
           </div>
           <select
             className="input select"
@@ -113,10 +120,7 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
 
       <Section title={T('PDF')} className="mt-2">
         <div className="options-row">
-          <div>
-            <div className="option-label">{T('PDF Appearance')}</div>
-            <div className="option-description">{T('Use a centered, neutral reading layout')}</div>
-          </div>
+          <div className="option-label">{T('PDF Appearance')}</div>
           <select
             className="input select"
             value={settings.pdfStyle ?? 'minimal'}
@@ -131,12 +135,7 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
         </div>
 
         <div className="options-row">
-          <div>
-            <div className="option-label">{T('Assistant Label')}</div>
-            <div className="option-description">
-              {T('Use provider or model name when available')}
-            </div>
-          </div>
+          <div className="option-label">{T('Assistant Label')}</div>
           <input
             className="input"
             value={settings.assistantDisplayName ?? ''}
@@ -148,24 +147,8 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
 
         <Toggle
           label={T('Searchable Text')}
-          description={T('Add a searchable and copyable text layer to PDF pages')}
           checked={settings.pdfTextLayer ?? true}
           onChange={val => updateSetting('pdfTextLayer', val)}
-        />
-        <Toggle
-          label={T('Message Timestamps')}
-          description={T('Show input and answer times when available')}
-          checked={settings.showMessageTimestamps ?? true}
-          onChange={val => updateSetting('showMessageTimestamps', val)}
-        />
-      </Section>
-
-      <Section title={T('Structure')} className="mt-2">
-        <Toggle
-          label={T('Export Artifacts')}
-          description={T('Isolate code artifacts and documents')}
-          checked={settings.exportArtifacts}
-          onChange={val => updateSetting('exportArtifacts', val)}
         />
       </Section>
     </div>

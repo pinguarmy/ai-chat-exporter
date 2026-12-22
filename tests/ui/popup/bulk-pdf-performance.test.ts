@@ -172,7 +172,7 @@ async function selectBulk(ids: string[]) {
   await screen.findByText('Current chat')
   fireEvent.click(screen.getByRole('button', { name: 'Bulk Export' }))
   for (const id of ids) fireEvent.click(await screen.findByRole('checkbox', { name: `Chat ${id}` }))
-  await screen.findByText(`Selected ${ids.length} · Will export ${ids.length} · Skip 0`)
+  await screen.findByRole('button', { name: `Export ${ids.length} Selected` })
   return () =>
     fireEvent.click(screen.getByRole('button', { name: `Export ${ids.length} Selected` }))
 }

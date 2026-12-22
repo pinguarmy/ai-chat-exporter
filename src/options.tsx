@@ -5,7 +5,7 @@
 
 import './styles/popup.css'
 import './styles/options.css'
-import { AboutCard, SaveNotification, SupportCard } from './components/options/AboutCards'
+import { AboutCard, SaveNotification } from './components/options/AboutCards'
 import { ContentCard } from './components/options/ContentCard'
 import { GeneralCard } from './components/options/GeneralCard'
 import { OptionsHero } from './components/options/OptionsHero'
@@ -87,8 +87,6 @@ export default function Options() {
         stopScheduledExport={stopScheduledExport}
         clearExportHistory={clearExportHistory}
       />
-
-      <SupportCard locale={locale} />
 
       {/* CARD 4: About & License */}
       <AboutCard locale={locale} T={T} />

@@ -4,6 +4,9 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Saves as {0}': '儲存為 {0}',
+  'Some external files are only linked, and links can expire.':
+    '部分外部檔案只保留連結，連結可能會失效。',
   'Keep this popup open until the export finishes.': '匯出完成前請保持彈出視窗開啟。',
   'Interactive HTML': '互動式 HTML',
   'Thinking process': '思考過程',
@@ -24,8 +27,6 @@ export const exportOptions = {
   'Export as HTML': '匯出為 HTML',
   'Download HTML': '下載 HTML',
   'Web page with working charts and buttons': '可離線開啟的網頁，圖表和按鈕仍可操作',
-  'HTML for reading in a browser, with working charts, buttons and canvases.':
-    'HTML 適合在瀏覽器中閱讀，圖表、按鈕和畫布仍可操作。',
   Contents: '目錄',
   Copied: '已複製',
   'Source code': '原始碼',
@@ -71,22 +72,13 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     '將平台回傳的原始資料一併打包（gzip 壓縮），便於長期存檔或日後重新解析。檔案會較大，只保存在你的下載裡。',
   'Progress drafts merged': '合併流式過程草稿',
-  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
-    '包含 Markdown、雜湊、內嵌產物與可下載的 ChatGPT 圖片，不下載其他外部附件。',
-  'Download ZIP with manifest': '下載 ZIP 打包檔案',
   'Archive bundle': '打包下載（ZIP）',
-  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
-    '開啟後下載的是 .zip 檔案，內含 Markdown 正文、引用清單和校驗資訊；未開啟則直接下載單一 .md 檔案。',
-  'Changes here apply to this session. Save explicitly to change defaults.':
-    '此處修改僅用於本次工作，儲存後才會更改預設設定。',
   'Save as defaults': '儲存為預設',
   'Reset to defaults': '恢復預設',
   'Selected {0} · Will export {1} · Skip {2}': '已選 {0} · 將匯出 {1} · 略過 {2}',
   'Quick selection': '快捷選取',
   'Up to {0}': '最多 {0} 則',
-  'Skip archived': '略過已封存',
-  'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    '點擊套用後依條件勾選。手動勾選可以超過此數量。'
+  'Skip archived': '略過已封存'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */
@@ -106,7 +98,6 @@ export const popup = {
   'No Chat Detected': '未偵測到聊天',
   '{0} messages': '{0} 則訊息',
   Unknown: '未知',
-  'Quick Export': '快速匯出',
   'Export failed': '匯出失敗',
   'Could not read this conversation.': '無法讀取此對話。',
   'No conversation to export': '沒有可匯出的對話',
@@ -114,15 +105,12 @@ export const popup = {
   'Conversation Details': '對話詳情',
   'Show platform, model, date, and a link to the original chat under the title':
     '在標題下顯示平台、模型、日期和原始對話連結',
-  'Add the number of messages to the details line': '在詳情列中加入訊息數量',
   'Technical Details': '技術詳情',
   'Add transcript source, verification, and timestamp coverage for archiving':
     '加入對話來源、驗證狀態和時間戳覆蓋率，便於封存',
   'Open original chat': '開啟原始對話',
   'Include Code Blocks': '包含程式碼區塊',
-  'Export code blocks in messages': '匯出訊息中的程式碼區塊',
   'Include Images': '包含圖片',
-  'Export images embedded in conversations': '匯出對話中嵌入的圖片',
   'Include Uploaded Files': '包含已上傳檔案',
   'Preserve references to files you uploaded to chat': '保留您上傳到聊天中的檔案引用',
   'Source References': '來源引用',
@@ -153,17 +141,12 @@ export const popup = {
   'Export Content': '匯出內容',
   PDF: 'PDF',
   'PDF Appearance': 'PDF 外觀',
-  'Use a centered, neutral reading layout': '使用置中、中性的閱讀版式',
   'Minimal centered (recommended)': '極簡置中（推薦）',
   'Classic conversation cards': '傳統對話卡片',
   'Searchable Text': '可搜尋文字',
-  'Add a searchable and copyable text layer to PDF pages': '為 PDF 頁面加入可搜尋、可複製的文字層',
   'Assistant Label': '助手名稱',
-  'Use provider or model name when available': '優先使用平台或模型名稱',
   'Message Timestamps': '訊息時間',
-  'Show input and answer times when available': '有時間資料時顯示提問和回答時間',
   'Auto (provider/model)': '自動（平台/模型）',
-  Structure: '結構',
   'Export Artifacts': '匯出工件',
   'Isolate code artifacts and documents': '隔離程式碼工件和文件',
   Refresh: '重新整理',
@@ -239,10 +222,6 @@ export const formatSelector = {
   'Export as PDF': '匯出為 PDF',
   'Export as Markdown': '匯出為 Markdown',
   'Export as ZIP archive': '下載 ZIP 封存檔',
-  'Will download: {0} ({1})': '將下載：{0}（{1}）',
-  'Pure Markdown document': '純 Markdown 文件',
-  'Markdown + references + tool records bundle': 'Markdown + 引用 + 工具記錄打包',
-  'PDF document': 'PDF 文件',
   'Exporting...': '正在匯出...',
   'Export Successful': '匯出成功'
 } satisfies Partial<Record<MessageKey, string>>
@@ -252,9 +231,7 @@ export const options = {
   'Extension Settings': '擴充功能設定',
   'General & Appearance': '一般與外觀',
   'Default Format': '預設格式',
-  'Primary format used for one-click exports': '用於一鍵匯出的主要格式',
   'UI Theme': 'UI 主題',
-  'Select color theme for extension popup and options': '選擇擴充功能彈出視窗和設定的主題',
   'Light Mode': '淺色模式',
   'Dark Mode': '深色模式',
   English: 'English',
@@ -272,7 +249,6 @@ export const options = {
   'Insert {0}': '插入 {0}',
   Preview: '預覽',
   'Download Folder Strategy': '下載資料夾策略',
-  'Organize downloaded exports into subfolders': '將下載的匯出檔案整理到子資料夾中',
   'Default Downloads Folder': '預設下載資料夾',
   'Organize By Platform': '按平台整理',
   'Use Custom Subfolder': '使用自訂子資料夾',
@@ -433,11 +409,7 @@ export const exportScope = {
   '{0} artifacts have no captured body. Only their available labels or links are included.':
     '{0} 個 Artifact 未能擷取到內文，僅包含現有標籤或連結。',
   '{0} images have no available URL. Their labels remain in the export.':
-    '{0} 張圖片沒有可用連結，匯出中保留其標籤。',
-  'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.':
-    '不會下載外部檔案；遠端圖片可能會失效；不保證能擷取互動應用程式、Canvas 文件和 Artifact 歷史版本。',
-  'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.':
-    'ZIP 僅保留已擷取的 Artifact 內嵌文字，無法重播互動應用程式，亦不含其伺服端資料。'
+    '{0} 張圖片沒有可用連結，匯出中保留其標籤。'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Export results, workspace handoff and preset copy */
@@ -446,10 +418,6 @@ export const exportFlow = {
   'Open download folder': '開啟下載資料夾',
   'Could not open the download folder.': '無法開啟下載資料夾。',
   Cancelled: '已取消',
-  'Per-platform subfolders': '按平台子資料夾',
-  'Browser default download folder': '瀏覽器預設下載資料夾',
-  'Scope: {0} selected conversations · {1} · saved to {2}':
-    '範圍：{0} 個所選對話 · {1} · 儲存至 {2}',
   'Reading PDF': '閱讀版 PDF',
   'Editable Markdown': '可編輯 Markdown',
   'Archive ZIP': '封存 ZIP'
@@ -471,28 +439,10 @@ export const snapshot = {
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': '下載 ZIP',
-  'Quick start': '快速上手',
-  '1. Open your chat': '1. 開啟對話',
   'Open a conversation on a supported site, then click the extension icon again.':
     '在支援的網站開啟一個對話，然後再次點擊擴充功能圖示。',
-  '2. Choose a file': '2. 選擇檔案格式',
-  'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.':
-    '閱讀或列印選 PDF，繼續編輯選 Markdown，含內嵌來源檔案的封存選 ZIP。',
-  '3. Save and find it': '3. 儲存並找到檔案',
-  'Files go to your browser download folder unless you choose another location in Settings.':
-    '檔案會存到瀏覽器下載資料夾，除非你在「設定」中選擇了其他位置。',
-  'Preview lets you select messages or save only the last answer.':
-    '預覽中可以選取部分訊息，或只儲存最後一則回答。',
-  'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.':
-    '無需註冊帳號。對話在你的瀏覽器中處理；預覽副本和可選的復原草稿使用擴充功能儲存空間。外部圖片可能從原網站載入。',
   'Preview & select messages': '預覽並選取訊息',
-  'PDF for reading or printing.': 'PDF 適合閱讀或列印。',
-  'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
-    'ZIP 包含 Markdown、清單檔案和已擷取的內嵌檔案；不會下載外部檔案。',
-  'Markdown for editing in a notes app.': 'Markdown 適合在筆記應用中編輯。',
   'Saved to: {0}': '儲存位置：{0}',
-  'Choose a location when saving': '儲存時選擇位置',
-  'Change in Settings': '在設定中更改',
   'Share copy is on. Common credentials are hidden, but review private content before sharing.':
     '分享副本已開啟。常見憑證已隱藏，但分享前請檢查私人內容。',
   'Source structure is verified, not authenticity or all external resources.':

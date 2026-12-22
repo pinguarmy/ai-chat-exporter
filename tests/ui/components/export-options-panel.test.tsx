@@ -80,3 +80,27 @@ describe('ExportOptionsPanel details-line extras', () => {
     expect(screen.getByRole('switch', { name: 'Message Count' })).toHaveProperty('disabled', true)
   })
 })
+
+describe('ExportOptionsPanel defaults buttons', () => {
+  const panel = (settingsDirty: boolean) => (
+    <ExportOptionsPanel
+      open
+      onToggle={vi.fn()}
+      settings={{} as ExtensionSettings}
+      settingsDirty={settingsDirty}
+      conversation={null}
+      format="pdf"
+      loading={false}
+      onOptionChange={vi.fn()}
+      T={T}
+    />
+  )
+
+  it('offers to save defaults only after a change', () => {
+    const { rerender } = render(panel(false))
+    expect(screen.queryByRole('button', { name: 'Save as defaults' })).toBeNull()
+    rerender(panel(true))
+    expect(screen.getByRole('button', { name: 'Save as defaults' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reset to defaults' })).toBeTruthy()
+  })
+})

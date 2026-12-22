@@ -26,8 +26,6 @@ interface CurrentConversationViewProps extends CurrentChatProps {
   platformLabel: string | null
   currentError: string | null
   quickExportFilename: string
-  quickExportFormatDesc: string
-  bulkFolderLabel: string
 }
 
 export function CurrentConversationView({
@@ -44,11 +42,8 @@ export function CurrentConversationView({
   actions,
   optionsOpen,
   setOptionsOpen,
-  openOptions,
   currentError,
-  quickExportFilename,
-  quickExportFormatDesc,
-  bulkFolderLabel
+  quickExportFilename
 }: CurrentConversationViewProps) {
   const { settings, settingsDirty, handleOptionChange, saveExportDefaults, resetExportDefaults } =
     prefs
@@ -67,7 +62,18 @@ export function CurrentConversationView({
           <span>
             {t('{0} messages', locale, conversation.messages.length)} ·{' '}
             {estimateSize(conversation, settings)}
-            {isTranscriptVerified(conversation) === true ? ` · ${T('Verified source')}` : ''}
+            {isTranscriptVerified(conversation) === true && (
+              <>
+                {' · '}
+                <span
+                  title={T(
+                    'Source structure is verified, not authenticity or all external resources.'
+                  )}
+                >
+                  {T('Verified source')}
+                </span>
+              </>
+            )}
           </span>
           <button
             type="button"
@@ -87,7 +93,6 @@ export function CurrentConversationView({
                 setError(T('Preview is unavailable right now.'))
               }
             }}
-            title={T('Preview lets you select messages or save only the last answer.')}
           >
             {T('Preview & select messages')}
           </button>
@@ -95,8 +100,6 @@ export function CurrentConversationView({
       </div>
 
       <div className="flex-col gap-2">
-        <span className="section-label">{T('Quick Export')}</span>
-        <ExportDiagnostics conversation={conversation} T={T} />
         <FormatSelector
           value={format}
           onChange={setFormat}
@@ -107,17 +110,6 @@ export function CurrentConversationView({
           }
           locale={locale}
         />
-        <p className="text-xs text-muted format-purpose">
-          {T(
-            format === 'pdf'
-              ? 'PDF for reading or printing.'
-              : format === 'html'
-                ? 'HTML for reading in a browser, with working charts, buttons and canvases.'
-                : verified && settings?.archiveBundle
-                  ? 'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.'
-                  : 'Markdown for editing in a notes app.'
-          )}
-        </p>
       </div>
 
       {!verified && (
@@ -171,24 +163,17 @@ export function CurrentConversationView({
             {stoppingExport ? T('Stopping…') : T('Stop Export')}
           </button>
         )}
-        <p className="text-xs text-muted mt-1" style={{ overflowWrap: 'anywhere' }}>
-          {T('Will download: {0} ({1})', quickExportFilename, quickExportFormatDesc)}
-        </p>
-        <p className="text-xs text-muted mt-1 export-destination">
-          {t(
-            'Saved to: {0}',
-            locale,
-            settings?.askForSaveLocation ? T('Choose a location when saving') : bulkFolderLabel
-          )}{' '}
-          <button type="button" className="link-btn" onClick={openOptions}>
-            {T('Change in Settings')}
-          </button>
-        </p>
-        {(format !== 'markdown' || settings?.askForSaveLocation) && (
-          <p className="text-xs text-muted mt-1">
-            {T('Keep this popup open until the export finishes.')}
-          </p>
-        )}
+        {loading
+          ? (format !== 'markdown' || settings?.askForSaveLocation) && (
+              <p className="text-xs text-muted mt-1">
+                {T('Keep this popup open until the export finishes.')}
+              </p>
+            )
+          : !(exportResult || success) && (
+              <p className="text-xs text-muted mt-1 export-filename">
+                {t('Saves as {0}', locale, quickExportFilename)}
+              </p>
+            )}
         {settings?.safeShare && (
           <p className="text-xs text-muted mt-1">
             {T(
@@ -196,19 +181,6 @@ export function CurrentConversationView({
             )}
           </p>
         )}
-        {verified && (
-          <p className="text-xs text-muted mt-1">
-            {T('Source structure is verified, not authenticity or all external resources.')}
-          </p>
-        )}
-        {/* Real coverage of what this export includes (messages,
-            citations, attachments, artifacts) — distinct from source
-            structure verification. Provided by the shared component. */}
-        <ExportCoverage
-          conversation={conversation}
-          options={buildExportOptions(format, settings ?? undefined)}
-          locale={locale}
-        />
       </div>
 
       <ExportOptionsPanel
@@ -223,7 +195,14 @@ export function CurrentConversationView({
         onSaveDefaults={saveExportDefaults}
         onResetDefaults={resetExportDefaults}
         T={T}
-      />
+      >
+        <ExportDiagnostics conversation={conversation} T={T} />
+        <ExportCoverage
+          conversation={conversation}
+          options={buildExportOptions(format, settings ?? undefined)}
+          locale={locale}
+        />
+      </ExportOptionsPanel>
     </>
   )
 }

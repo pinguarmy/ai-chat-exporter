@@ -129,28 +129,6 @@ export function getQuickExportFilename(
   return quickExportFilename
 }
 
-export function getQuickExportFormatDesc(
-  format: ExportFormat,
-  settings: ExtensionSettings | null,
-  T: Translate
-): string {
-  return format === 'pdf'
-    ? T('PDF document')
-    : format === 'html'
-      ? T('Web page with working charts and buttons')
-      : settings?.archiveBundle
-        ? T('Markdown + references + tool records bundle')
-        : T('Pure Markdown document')
-}
-
-export function getBulkFolderLabel(settings: ExtensionSettings | null, T: Translate): string {
-  return settings?.downloadFolder === 'custom'
-    ? (settings?.customFolderName ?? 'AI Chat Exports')
-    : settings?.downloadFolder === 'by-platform'
-      ? T('Per-platform subfolders')
-      : T('Browser default download folder')
-}
-
 /** Selected conversations that duplicate protection will skip, and the rest. */
 export function getBulkCounts(
   settings: ExtensionSettings | null,

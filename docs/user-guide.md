@@ -9,9 +9,23 @@ Contents: [Export the current conversation](#export-the-current-conversation) ·
 1. Open any conversation on **ChatGPT**, **Gemini**, **Claude**, **DeepSeek**, or **Grok**
 2. Click the **AI Chat Exporter** icon in your toolbar
 3. Choose **Editable Markdown**, **Interactive HTML**, **Reading PDF**, or **Archive ZIP**
-4. Check the filename, destination and output-coverage summary, then click **Export**. A completed filename appears after the browser finishes the download.
+4. Click **Export**. The filename is shown below the button; the completed filename appears after the browser finishes the download.
 
-On another website, **Quick start** links to supported providers and explains how to return and save your first file. Reopen it from the popup whenever needed. It does not require an exporter account, launch a welcome tab or change your preferences.
+On another website, the popup links to the supported providers. No exporter account is needed. **Advanced Export Options** also lists what the current export includes.
+
+## Claude Code and Codex sessions
+
+Sessions opened on the web export like any other chat:
+
+- **Claude Code**: `claude.ai/code/session_…`
+- **Codex**: `chatgpt.com/local/…`
+
+The file holds your messages and the replies. Commands, file edits and other steps
+are left out unless **Include search details** is on; thinking follows **Include
+thinking process**. Output of a step is cut after 4,000 characters, and a connector
+appears by name only, never with its data. Pictures you sent are kept in HTML, PDF
+and ZIP. These sessions are exported one at a time: they are not part of the bulk
+list or of scheduled exports.
 
 ## Export selected messages
 
@@ -44,9 +58,9 @@ Chinese, German, Japanese, or Korean).
 ## Export workflow
 
 The popup keeps date and quantity rules in **Quick selection**. The summary shows
-selected, eligible, and skipped counts. Advanced changes apply to the current
+current rules; a line below it says how many archived chats a run will skip. Advanced changes apply to the current
 session until **Save as defaults** is clicked; **Reset to defaults** restores saved
-preferences. Preview inherits the current session's choices.
+preferences. Both buttons appear once something was changed. Preview inherits the current session's choices.
 
 Markdown bulk exports run in the background when Save As is disabled. Closing the
 popup does not cancel them. Reopen the popup to stop the run or resume remaining
@@ -215,6 +229,11 @@ show them as text instead:
   description.
 
 These ChatGPT formats are undocumented and may change.
+
+Gemini's interactive visualizations run in HTML exports, are stored as files in a
+ZIP, and are named with a short note in Markdown and PDF. Libraries they load from
+the web still need a connection. Claude's inline charts are redrawn as pictures,
+and pages Claude publishes during a chat are exported with their source.
 
 ## SVG diagrams
 

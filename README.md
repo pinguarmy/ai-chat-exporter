@@ -39,9 +39,9 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 ## Supported platforms and formats
 
-- **Platforms:** ChatGPT, Gemini, Claude, DeepSeek and Grok.
+- **Platforms:** ChatGPT, Gemini, Claude, DeepSeek and Grok, plus Claude Code sessions and Codex threads opened on the web.
 - **Reading PDF:** print-ready, with headings, lists, code blocks, LaTeX, images and page breaks.
-- **Interactive HTML:** one self-contained web page, light and dark. ChatGPT Intelligent UI replies keep their sliders, buttons and charts; HTML artifacts and Canvas pages run in isolated frames.
+- **Interactive HTML:** one self-contained web page, light and dark. ChatGPT Intelligent UI replies and Gemini visualizations keep their sliders, buttons and charts; HTML artifacts and Canvas pages run in isolated frames.
 - **Editable Markdown:** structured `.md` with code blocks, LaTeX, and a title with a short details line (platform, model, date, link).
 - **Archive ZIP:** Markdown plus `references.json`, `trace.json`, a `manifest.json` that hashes each payload, and inline artifact files. External attachments are not downloaded and the manifest says so.
 
@@ -60,7 +60,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 1. Open a conversation on ChatGPT, Gemini, Claude, DeepSeek or Grok.
 2. Click the **AI Chat Exporter** toolbar icon.
-3. Choose **Editable Markdown**, **Interactive HTML**, **Reading PDF** or **Archive ZIP**, check the filename and output summary, then click **Export**.
+3. Choose **Editable Markdown**, **Interactive HTML**, **Reading PDF** or **Archive ZIP**, then click **Export**.
 4. For many chats, open the **Bulk** tab, select conversations, and click **Export Selected**.
 
 Everything else, including selection and preview, bulk and background exports, filename tokens, download folders and scheduled export, is in the [user guide](docs/user-guide.md).

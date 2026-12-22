@@ -124,11 +124,8 @@ export function BulkExportPanel({
               : T('Loading conversations...')
             : `${conversationList.length} ${T('conversations found')}`}
         </span>
-        {historyState && (
-          <p
-            className={`bulk-history-state ${historyState.warning ? 'bulk-history-state-warning' : 'bulk-history-state-success'}`}
-            role="status"
-          >
+        {historyState?.warning && (
+          <p className="bulk-history-state bulk-history-state-warning" role="status">
             {historyState.message}
           </p>
         )}
@@ -163,15 +160,17 @@ export function BulkExportPanel({
         />
       )}
 
-      <p className="text-xs text-muted" role="status">
-        {t(
-          'Selected {0} · Will export {1} · Skip {2}',
-          locale,
-          selectedIds.length,
-          selectedIds.length - skippedCount,
-          skippedCount
-        )}
-      </p>
+      {skippedCount > 0 && (
+        <p className="text-xs text-muted" role="status">
+          {t(
+            'Selected {0} · Will export {1} · Skip {2}',
+            locale,
+            selectedIds.length,
+            selectedIds.length - skippedCount,
+            skippedCount
+          )}
+        </p>
+      )}
       <ConversationList
         conversations={filteredConversations}
         totalCount={conversationList.length}
@@ -187,7 +186,7 @@ export function BulkExportPanel({
         T={T}
       />
 
-      {(format !== 'markdown' || settings?.askForSaveLocation) && (
+      {loading && (format !== 'markdown' || settings?.askForSaveLocation) && (
         <p className="text-xs text-muted">{T('Keep this popup open until the export finishes.')}</p>
       )}
       <ExportOptionsPanel

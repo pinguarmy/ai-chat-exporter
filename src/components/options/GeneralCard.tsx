@@ -37,10 +37,7 @@ export function GeneralCard({ settings, locale, T, previewPath, updateSetting }:
 
       <div className="options-row">
         <div>
-          <div className="option-label">
-            {T('Default Format')}
-            <InfoTooltip text={T('Primary format used for one-click exports')} />
-          </div>
+          <div className="option-label">{T('Default Format')}</div>
         </div>
         <select
           className="input select"
@@ -56,10 +53,7 @@ export function GeneralCard({ settings, locale, T, previewPath, updateSetting }:
 
       <div className="options-row">
         <div>
-          <div className="option-label">
-            {T('UI Theme')}
-            <InfoTooltip text={T('Select color theme for extension popup and options')} />
-          </div>
+          <div className="option-label">{T('UI Theme')}</div>
         </div>
         <select
           className="input select"
@@ -93,10 +87,7 @@ export function GeneralCard({ settings, locale, T, previewPath, updateSetting }:
 
       <div className="options-row options-row-divider">
         <div>
-          <div className="option-label">
-            {T('Download Folder Strategy')}
-            <InfoTooltip text={T('Organize downloaded exports into subfolders')} />
-          </div>
+          <div className="option-label">{T('Download Folder Strategy')}</div>
         </div>
         <select
           className="input select"

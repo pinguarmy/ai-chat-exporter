@@ -324,7 +324,7 @@ describe('current-chat orientation and receipt', () => {
       settings: { locale: 'en', filenamePattern: '{index}-{title}' }
     })
     await openPopup()
-    expect(screen.getByText(/Will download:/).textContent).toContain('000-Synthetic-chat.md')
+    expect(screen.getByText(/^Saves as/).textContent).toContain('000-Synthetic-chat.md')
   })
   it('makes message selection discoverable and reports preview failures without losing the source', async () => {
     const { storePreviewConversation } = await import('../../../src/platform/preview-handoff')
@@ -335,7 +335,7 @@ describe('current-chat orientation and receipt', () => {
     expect(screen.getByText('Synthetic chat')).toBeTruthy()
     expect(tabsCreate).not.toHaveBeenCalled()
   })
-  it('shows a redacted filename receipt and destination before exporting a share copy', async () => {
+  it('shows a redacted filename before exporting a share copy', async () => {
     const secret = 'sk-SYNTHETICONBOARDINGCREDENTIAL123456'
     tabSendMessage.mockResolvedValue({ data: { ...conversation, title: `Title ${secret}` } })
     storageGetMock().mockResolvedValue({
@@ -343,8 +343,7 @@ describe('current-chat orientation and receipt', () => {
     })
     render(<Popup />)
     await screen.findByText(`Title ${secret}`)
-    expect(screen.getByText(/Will download:/).textContent).not.toContain(secret)
-    expect(screen.getByText(/Destination: Browser default download folder/)).toBeTruthy()
+    expect(screen.getByText(/^Saves as/).textContent).not.toContain(secret)
     expect(screen.getByText(/Share copy is on/)).toBeTruthy()
     expect(exportMock).not.toHaveBeenCalled()
   })
@@ -365,7 +364,7 @@ describe('popup conversation title resolution', () => {
     // Detection already resolved the title: the heading and the filename
     // preflight show it before any export click.
     await screen.findByRole('heading', { level: 2, name: 'My Lisbon trip' })
-    expect(screen.getByText(/Will download:/).textContent).toContain('My-Lisbon-trip')
+    expect(screen.getByText(/^Saves as/).textContent).toContain('My-Lisbon-trip')
 
     // The download uses the same resolved conversation and does not re-query
     // the tab for a title at click time.
@@ -383,7 +382,7 @@ describe('popup conversation title resolution', () => {
     tabsQuery.mockResolvedValue([{ id: TAB_ID, url: TAB_URL, title: 'Something else - ChatGPT' }])
     await openPopup()
     expect(screen.getByRole('heading', { level: 2, name: 'Synthetic chat' })).toBeTruthy()
-    expect(screen.getByText(/Will download:/).textContent).toContain('Synthetic-chat')
+    expect(screen.getByText(/^Saves as/).textContent).toContain('Synthetic-chat')
   })
 })
 
@@ -392,7 +391,7 @@ describe('bulk background export outcome reset', () => {
     await openPopup()
     fireEvent.click(screen.getByRole('button', { name: 'Bulk Export' }))
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Broken chat' }))
-    await screen.findByText('Selected 1 · Will export 1 · Skip 0')
+    await screen.findByRole('button', { name: 'Export 1 Selected' })
 
     const baseRuntimeSend = runtimeSendMessage.getMockImplementation()!
     let failNextStart = true

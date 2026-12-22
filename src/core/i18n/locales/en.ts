@@ -3,6 +3,9 @@
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Saves as {0}': 'Saves as {0}',
+  'Some external files are only linked, and links can expire.':
+    'Some external files are only linked, and links can expire.',
   'Keep this popup open until the export finishes.':
     'Keep this popup open until the export finishes.',
   'Interactive HTML': 'Interactive HTML',
@@ -24,8 +27,6 @@ export const exportOptions = {
   'Export as HTML': 'Export as HTML',
   'Download HTML': 'Download HTML',
   'Web page with working charts and buttons': 'Web page with working charts and buttons',
-  'HTML for reading in a browser, with working charts, buttons and canvases.':
-    'HTML for reading in a browser, with working charts, buttons and canvases.',
   Contents: 'Contents',
   Copied: 'Copied',
   'Source code': 'Source code',
@@ -71,22 +72,13 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.',
   'Progress drafts merged': 'Progress drafts merged',
-  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
-    'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.',
-  'Download ZIP with manifest': 'Download ZIP package',
   'Archive bundle': 'Package download (ZIP)',
-  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
-    'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.',
-  'Changes here apply to this session. Save explicitly to change defaults.':
-    'Changes here apply to this session. Save explicitly to change defaults.',
   'Save as defaults': 'Save as defaults',
   'Reset to defaults': 'Reset to defaults',
   'Selected {0} · Will export {1} · Skip {2}': 'Selected {0} · Will export {1} · Skip {2}',
   'Quick selection': 'Quick selection',
   'Up to {0}': 'Up to {0}',
-  'Skip archived': 'Skip archived',
-  'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    'Apply these rules to select conversations. Manual selections can exceed this limit.'
+  'Skip archived': 'Skip archived'
 }
 
 /** Popup */
@@ -107,7 +99,6 @@ export const popup = {
   'No Chat Detected': 'No Chat Detected',
   '{0} messages': '{0} messages',
   Unknown: 'Unknown',
-  'Quick Export': 'Quick Export',
   'Export failed': 'Export failed',
   'Could not read this conversation.': 'Could not read this conversation.',
   'No conversation to export': 'No conversation to export',
@@ -115,16 +106,12 @@ export const popup = {
   'Conversation Details': 'Conversation Details',
   'Show platform, model, date, and a link to the original chat under the title':
     'Show platform, model, date, and a link to the original chat under the title',
-  'Add the number of messages to the details line':
-    'Add the number of messages to the details line',
   'Technical Details': 'Technical Details',
   'Add transcript source, verification, and timestamp coverage for archiving':
     'Add transcript source, verification, and timestamp coverage for archiving',
   'Open original chat': 'Open original chat',
   'Include Code Blocks': 'Include Code Blocks',
-  'Export code blocks in messages': 'Export code blocks in messages',
   'Include Images': 'Include Images',
-  'Export images embedded in conversations': 'Export images embedded in conversations',
   'Include Uploaded Files': 'Include Uploaded Files',
   'Preserve references to files you uploaded to chat':
     'Preserve references to files you uploaded to chat',
@@ -156,18 +143,12 @@ export const popup = {
   'Export Content': 'Export Content',
   PDF: 'PDF',
   'PDF Appearance': 'PDF Appearance',
-  'Use a centered, neutral reading layout': 'Use a centered, neutral reading layout',
   'Minimal centered (recommended)': 'Minimal centered (recommended)',
   'Classic conversation cards': 'Classic conversation cards',
   'Searchable Text': 'Searchable Text',
-  'Add a searchable and copyable text layer to PDF pages':
-    'Add a searchable and copyable text layer to PDF pages',
   'Assistant Label': 'Assistant Label',
-  'Use provider or model name when available': 'Use provider or model name when available',
   'Message Timestamps': 'Message Timestamps',
-  'Show input and answer times when available': 'Show input and answer times when available',
   'Auto (provider/model)': 'Auto (provider/model)',
-  Structure: 'Structure',
   'Export Artifacts': 'Export Artifacts',
   'Isolate code artifacts and documents': 'Isolate code artifacts and documents',
   Refresh: 'Refresh',
@@ -245,10 +226,6 @@ export const formatSelector = {
   'Export as PDF': 'Export as PDF',
   'Export as Markdown': 'Export as Markdown',
   'Export as ZIP archive': 'Export as ZIP archive',
-  'Will download: {0} ({1})': 'Will download: {0} ({1})',
-  'Pure Markdown document': 'Pure Markdown document',
-  'Markdown + references + tool records bundle': 'Markdown + references + tool records bundle',
-  'PDF document': 'PDF document',
   'Exporting...': 'Exporting...',
   'Export Successful': 'Export Successful'
 }
@@ -258,10 +235,7 @@ export const options = {
   'Extension Settings': 'Extension Settings',
   'General & Appearance': 'General & Appearance',
   'Default Format': 'Default Format',
-  'Primary format used for one-click exports': 'Primary format used for one-click exports',
   'UI Theme': 'UI Theme',
-  'Select color theme for extension popup and options':
-    'Select color theme for extension popup and options',
   'Light Mode': 'Light Mode',
   'Dark Mode': 'Dark Mode',
   English: 'English',
@@ -279,7 +253,6 @@ export const options = {
   'Insert {0}': 'Insert {0}',
   Preview: 'Preview',
   'Download Folder Strategy': 'Download Folder Strategy',
-  'Organize downloaded exports into subfolders': 'Organize downloaded exports into subfolders',
   'Default Downloads Folder': 'Default Downloads Folder',
   'Organize By Platform': 'Organize By Platform',
   'Use Custom Subfolder': 'Use Custom Subfolder',
@@ -443,11 +416,7 @@ export const exportScope = {
   '{0} artifacts have no captured body. Only their available labels or links are included.':
     '{0} artifacts have no captured body. Only their available labels or links are included.',
   '{0} images have no available URL. Their labels remain in the export.':
-    '{0} images have no available URL. Their labels remain in the export.',
-  'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.':
-    'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.',
-  'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.':
-    'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.'
+    '{0} images have no available URL. Their labels remain in the export.'
 }
 
 /** Export results, workspace handoff and preset copy */
@@ -456,10 +425,6 @@ export const exportFlow = {
   'Open download folder': 'Open download folder',
   'Could not open the download folder.': 'Could not open the download folder.',
   Cancelled: 'Cancelled',
-  'Per-platform subfolders': 'Per-platform subfolders',
-  'Browser default download folder': 'Browser default download folder',
-  'Scope: {0} selected conversations · {1} · saved to {2}':
-    'Scope: {0} selected conversations · {1} · saved to {2}',
   'Reading PDF': 'Reading PDF',
   'Editable Markdown': 'Editable Markdown',
   'Archive ZIP': 'Archive ZIP'
@@ -481,28 +446,10 @@ export const snapshot = {
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': 'Download ZIP',
-  'Quick start': 'Quick start',
-  '1. Open your chat': '1. Open your chat',
   'Open a conversation on a supported site, then click the extension icon again.':
     'Open a conversation on a supported site, then click the extension icon again.',
-  '2. Choose a file': '2. Choose a file',
-  'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.':
-    'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.',
-  '3. Save and find it': '3. Save and find it',
-  'Files go to your browser download folder unless you choose another location in Settings.':
-    'Files go to your browser download folder unless you choose another location in Settings.',
-  'Preview lets you select messages or save only the last answer.':
-    'Preview lets you select messages or save only the last answer.',
-  'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.':
-    'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.',
   'Preview & select messages': 'Preview & select messages',
-  'PDF for reading or printing.': 'PDF for reading or printing.',
-  'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
-    'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.',
-  'Markdown for editing in a notes app.': 'Markdown for editing in a notes app.',
   'Saved to: {0}': 'Destination: {0}',
-  'Choose a location when saving': 'Choose a location when saving',
-  'Change in Settings': 'Change in Settings',
   'Share copy is on. Common credentials are hidden, but review private content before sharing.':
     'Share copy is on. Common credentials are hidden, but review private content before sharing.',
   'Source structure is verified, not authenticity or all external resources.':

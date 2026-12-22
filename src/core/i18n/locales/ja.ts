@@ -4,6 +4,9 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Saves as {0}': '{0} として保存',
+  'Some external files are only linked, and links can expire.':
+    '一部の外部ファイルはリンクのみで、リンクは失効することがあります。',
   'Keep this popup open until the export finishes.':
     'エクスポートが終わるまでこのポップアップを開いたままにしてください。',
   'Interactive HTML': 'インタラクティブ HTML',
@@ -25,8 +28,6 @@ export const exportOptions = {
   'Export as HTML': 'HTML でエクスポート',
   'Download HTML': 'HTML をダウンロード',
   'Web page with working charts and buttons': 'グラフやボタンが動くウェブページ',
-  'HTML for reading in a browser, with working charts, buttons and canvases.':
-    'HTML はブラウザーでの閲覧向けです。グラフ、ボタン、キャンバスはそのまま動きます。',
   Contents: '目次',
   Copied: 'コピーしました',
   'Source code': 'ソースコード',
@@ -73,22 +74,13 @@ export const exportOptions = {
   'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.':
     'プラットフォームの元の応答を gzip 圧縮でアーカイブに同梱し、長期保存や再解析に使えます。ファイルは大きくなり、ダウンロード先にのみ保存されます。',
   'Progress drafts merged': '結合された途中下書き',
-  'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.':
-    'Markdown、ハッシュ、内蔵成果物、ダウンロード可能な ChatGPT 画像を含みます。その他の外部添付ファイルはダウンロードしません。',
-  'Download ZIP with manifest': 'ZIP パッケージファイルをダウンロード',
   'Archive bundle': 'パッケージダウンロード（ZIP）',
-  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.':
-    '有効時は Markdown 本文・参照マニフェスト・検証情報を含む .zip をダウンロードし、無効時は単一の .md ファイルを直接ダウンロードします。',
-  'Changes here apply to this session. Save explicitly to change defaults.':
-    '変更は今回のみ適用されます。既定値を変えるには保存してください。',
   'Save as defaults': '既定値として保存',
   'Reset to defaults': '既定値に戻す',
   'Selected {0} · Will export {1} · Skip {2}': '選択 {0} · エクスポート {1} · 除外 {2}',
   'Quick selection': 'クイック選択',
   'Up to {0}': '最大 {0} 件',
-  'Skip archived': '保存済みを除外',
-  'Apply these rules to select conversations. Manual selections can exceed this limit.':
-    '適用すると条件に合う会話を選択します。手動選択は上限を超えられます。'
+  'Skip archived': '保存済みを除外'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Popup */
@@ -110,20 +102,16 @@ export const popup = {
   'No Chat Detected': 'チャットが検出されません',
   '{0} messages': '{0} 件のメッセージ',
   Unknown: '不明',
-  'Quick Export': 'クイックエクスポート',
   'Advanced Export Options': '詳細なエクスポート設定',
   'Conversation Details': '会話の詳細',
   'Show platform, model, date, and a link to the original chat under the title':
     'タイトルの下にプラットフォーム、モデル、日付、元のチャットへのリンクを表示',
-  'Add the number of messages to the details line': '詳細行にメッセージ数を追加',
   'Technical Details': '技術的な詳細',
   'Add transcript source, verification, and timestamp coverage for archiving':
     'アーカイブ用に取得元、検証状態、タイムスタンプの網羅率を追加',
   'Open original chat': '元のチャットを開く',
   'Include Code Blocks': 'コードブロックを含める',
-  'Export code blocks in messages': 'メッセージ内のコードブロックを書き出す',
   'Include Images': '画像を含める',
-  'Export images embedded in conversations': '会話に埋め込まれた画像を書き出す',
   'Include Uploaded Files': 'アップロードしたファイルを含める',
   'Preserve references to files you uploaded to chat':
     'チャットにアップロードしたファイルへの参照を保持',
@@ -138,19 +126,12 @@ export const popup = {
   'Export Content': 'エクスポート内容',
   PDF: 'PDF',
   'PDF Appearance': 'PDF の表示',
-  'Use a centered, neutral reading layout': '中央配置のシンプルで読みやすいレイアウトを使用',
   'Minimal centered (recommended)': 'シンプルな中央配置（推奨）',
   'Classic conversation cards': '従来の会話カード',
   'Searchable Text': '検索可能なテキスト',
-  'Add a searchable and copyable text layer to PDF pages':
-    'PDF ページに検索・コピー可能なテキスト層を追加',
   'Assistant Label': 'アシスタントの表示名',
-  'Use provider or model name when available':
-    '取得できる場合はプラットフォーム名またはモデル名を使用',
   'Message Timestamps': 'メッセージの時刻',
-  'Show input and answer times when available': '取得できる場合は入力と回答の時刻を表示',
   'Auto (provider/model)': '自動（プラットフォーム／モデル）',
-  Structure: '構成',
   'Export Artifacts': '成果物を書き出す',
   'Isolate code artifacts and documents': 'コードの成果物やドキュメントを分けて出力',
   Refresh: '更新',
@@ -184,10 +165,6 @@ export const formatSelector = {
   'Export as PDF': 'PDF でエクスポート',
   'Export as Markdown': 'Markdown でエクスポート',
   'Export as ZIP archive': 'ZIP アーカイブとして書き出す',
-  'Will download: {0} ({1})': 'ダウンロード予定: {0}（{1}）',
-  'Pure Markdown document': 'プレーン Markdown ドキュメント',
-  'Markdown + references + tool records bundle': 'Markdown・参照・ツール記録パッケージ',
-  'PDF document': 'PDF ドキュメント',
   'Exporting...': 'エクスポート中...',
   'Export Successful': 'エクスポート成功'
 } satisfies Partial<Record<MessageKey, string>>
@@ -197,9 +174,7 @@ export const options = {
   'Extension Settings': '拡張機能の設定',
   'General & Appearance': '一般・表示',
   'Default Format': '既定の形式',
-  'Primary format used for one-click exports': 'ワンクリックエクスポートに使う既定の形式',
   'UI Theme': 'UI テーマ',
-  'Select color theme for extension popup and options': '拡張機能と設定画面の配色を選択',
   'Light Mode': 'ライトモード',
   'Dark Mode': 'ダークモード',
   English: '英語',
@@ -217,7 +192,6 @@ export const options = {
   'Insert {0}': '{0} を挿入',
   Preview: 'プレビュー',
   'Download Folder Strategy': 'ダウンロード先',
-  'Organize downloaded exports into subfolders': 'エクスポートをサブフォルダーに整理',
   'Default Downloads Folder': '既定のダウンロードフォルダー',
   'Organize By Platform': 'プラットフォームごとに整理',
   'Use Custom Subfolder': 'カスタムサブフォルダーを使用',
@@ -327,11 +301,7 @@ export const exportScope = {
   '{0} artifacts have no captured body. Only their available labels or links are included.':
     '{0} 件のアーティファクトで本文が取得できませんでした。ラベルまたはリンクのみ含まれます。',
   '{0} images have no available URL. Their labels remain in the export.':
-    '{0} 件の画像に有効な URL がありません。ラベルのみエクスポートに残ります。',
-  'External files are not downloaded. Remote images may expire. Interactive apps, Canvas documents and artifact versions are not guaranteed to be captured.':
-    '外部ファイルはダウンロードされません。外部画像はリンク切れになる場合があります。インタラクティブアプリ、Canvas ドキュメント、アーティファクトのバージョン履歴の取得は保証されません。',
-  'The ZIP preserves captured inline artifact text. It does not replay interactive apps or include their server data.':
-    'ZIP は取得できたインラインのアーティファクト本文を保持します。対話型アプリの再現やサーバーデータの保存は行いません。'
+    '{0} 件の画像に有効な URL がありません。ラベルのみエクスポートに残ります。'
 } satisfies Partial<Record<MessageKey, string>>
 
 /** Export results, workspace handoff and preset copy */
@@ -340,10 +310,6 @@ export const exportFlow = {
   'Open download folder': 'ダウンロードフォルダーを開く',
   'Could not open the download folder.': 'ダウンロードフォルダーを開けませんでした。',
   Cancelled: 'キャンセル済み',
-  'Per-platform subfolders': 'プラットフォーム別サブフォルダー',
-  'Browser default download folder': 'ブラウザーの標準ダウンロードフォルダー',
-  'Scope: {0} selected conversations · {1} · saved to {2}':
-    '範囲: 選択した会話 {0} 件 · {1} · 保存先: {2}',
   'Reading PDF': '閲覧用 PDF',
   'Editable Markdown': '編集可能 Markdown',
   'Archive ZIP': 'アーカイブ ZIP'
@@ -365,28 +331,10 @@ export const snapshot = {
 /** Quick start, onboarding and popup main flow */
 export const onboarding = {
   'Download ZIP': 'ZIP をダウンロード',
-  'Quick start': 'クイックスタート',
-  '1. Open your chat': '1. チャットを開く',
   'Open a conversation on a supported site, then click the extension icon again.':
     '対応サイトで会話を開き、もう一度拡張機能のアイコンをクリックします。',
-  '2. Choose a file': '2. ファイル形式を選ぶ',
-  'PDF for reading or printing. Markdown for editing. ZIP for an archive with inline source files.':
-    '読む・印刷するには PDF、編集には Markdown、ソースファイル付きのアーカイブには ZIP を選びます。',
-  '3. Save and find it': '3. 保存して確認',
-  'Files go to your browser download folder unless you choose another location in Settings.':
-    'ファイルはブラウザーのダウンロードフォルダーに保存されます。設定で別の場所を選ぶこともできます。',
-  'Preview lets you select messages or save only the last answer.':
-    'プレビューではメッセージを選んだり、最後の回答だけを保存したりできます。',
-  'No exporter account. Chats are processed in your browser; preview copies and optional recovery drafts use extension storage. External images may load from their original sites.':
-    'アカウントは不要です。チャットはブラウザー内で処理され、プレビューコピーと任意の復元用下書きは拡張機能のストレージを使います。外部画像は元サイトから読み込まれる場合があります。',
   'Preview & select messages': 'プレビューとメッセージ選択',
-  'PDF for reading or printing.': 'PDF は閲覧や印刷に。',
-  'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.':
-    'ZIP には Markdown、マニフェスト、取得したインラインファイルが含まれます。外部ファイルはダウンロードされません。',
-  'Markdown for editing in a notes app.': 'Markdown はメモアプリでの編集に。',
   'Saved to: {0}': '保存先: {0}',
-  'Choose a location when saving': '保存時に場所を選択',
-  'Change in Settings': '設定で変更',
   'Share copy is on. Common credentials are hidden, but review private content before sharing.':
     '共有コピーが有効です。一般的な認証情報は隠されますが、共有前に非公開内容を確認してください。',
   'Source structure is verified, not authenticity or all external resources.':

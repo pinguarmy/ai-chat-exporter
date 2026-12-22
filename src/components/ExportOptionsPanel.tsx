@@ -5,8 +5,9 @@
  */
 
 import type { MessageKey } from '../core/i18n'
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { FilenameEditor } from './FilenameEditor'
+import { InfoTooltip } from './InfoTooltip'
 import { Toggle } from './Toggle'
 import { Section } from './Section'
 import type {
@@ -47,6 +48,8 @@ interface ExportOptionsPanelProps {
   loading: boolean
   onOptionChange: OptionChangeHandler
   T: (key: MessageKey) => string
+  /** Shown below the options, e.g. what the current export covers. */
+  children?: ReactNode
 }
 
 /**
@@ -64,7 +67,8 @@ export function ExportOptionsPanel({
   format,
   loading,
   onOptionChange,
-  T
+  T,
+  children
 }: ExportOptionsPanelProps) {
   const panelId = useId()
   return (
@@ -82,27 +86,26 @@ export function ExportOptionsPanel({
 
       <div id={panelId} hidden={!open} className={`options-panel-container ${open ? 'open' : ''}`}>
         <div className="flex-col gap-3 mt-2 pb-2">
-          <p className="text-xs text-muted">
-            {T('Changes here apply to this session. Save explicitly to change defaults.')}
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-outline btn-compact"
-              disabled={!settingsDirty || loading}
-              onClick={onSaveDefaults}
-            >
-              {T('Save as defaults')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline btn-compact"
-              disabled={!settingsDirty || loading}
-              onClick={onResetDefaults}
-            >
-              {T('Reset to defaults')}
-            </button>
-          </div>
+          {settingsDirty && (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-outline btn-compact"
+                disabled={loading}
+                onClick={onSaveDefaults}
+              >
+                {T('Save as defaults')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-compact"
+                disabled={loading}
+                onClick={onResetDefaults}
+              >
+                {T('Reset to defaults')}
+              </button>
+            </div>
+          )}
           <FilenameEditor
             value={settings?.filenamePattern || '{date}-{title}'}
             onChange={pattern => {
@@ -118,7 +121,6 @@ export function ExportOptionsPanel({
           <Section title={T('Export Content')}>
             <Toggle
               label={T('Message Timestamps')}
-              description={T('Show input and answer times when available')}
               checked={settings?.showMessageTimestamps ?? true}
               onChange={val => onOptionChange('showMessageTimestamps', val)}
               disabled={loading}
@@ -134,7 +136,6 @@ export function ExportOptionsPanel({
             />
             <Toggle
               label={T('Message Count')}
-              description={T('Add the number of messages to the details line')}
               checked={
                 (settings?.includeMetadata ?? true) && (settings?.includeMessageCount ?? false)
               }
@@ -156,14 +157,12 @@ export function ExportOptionsPanel({
             />
             <Toggle
               label={T('Include Code Blocks')}
-              description={T('Export code blocks in messages')}
               checked={settings?.includeCodeBlocks ?? true}
               onChange={val => onOptionChange('includeCodeBlocks', val)}
               disabled={loading}
             />
             <Toggle
               label={T('Include Images')}
-              description={T('Export images embedded in conversations')}
               checked={settings?.includeImages ?? true}
               onChange={val => onOptionChange('includeImages', val)}
               disabled={loading}
@@ -175,12 +174,17 @@ export function ExportOptionsPanel({
               onChange={val => onOptionChange('includeUploadedFiles', val)}
               disabled={loading}
             />
+            <Toggle
+              label={T('Export Artifacts')}
+              description={T('Isolate code artifacts and documents')}
+              checked={settings?.exportArtifacts ?? true}
+              onChange={val => onOptionChange('exportArtifacts', val)}
+              disabled={loading}
+            />
             <div className="options-row">
-              <div>
-                <div className="option-label">{T('Source References')}</div>
-                <div className="option-description">
-                  {T('Control citation titles and private connector links')}
-                </div>
+              <div className="option-label">
+                {T('Source References')}
+                <InfoTooltip text={T('Control citation titles and private connector links')} />
               </div>
               <select
                 className="select"
@@ -233,12 +237,7 @@ export function ExportOptionsPanel({
           {format === 'pdf' && (
             <Section title={T('PDF')}>
               <div className="options-row">
-                <div>
-                  <div className="option-label">{T('PDF Appearance')}</div>
-                  <div className="option-description">
-                    {T('Use a centered, neutral reading layout')}
-                  </div>
-                </div>
+                <div className="option-label">{T('PDF Appearance')}</div>
                 <select
                   className="select"
                   value={settings?.pdfStyle ?? 'minimal'}
@@ -253,12 +252,7 @@ export function ExportOptionsPanel({
                 </select>
               </div>
               <div className="options-row">
-                <div>
-                  <div className="option-label">{T('Assistant Label')}</div>
-                  <div className="option-description">
-                    {T('Use provider or model name when available')}
-                  </div>
-                </div>
+                <div className="option-label">{T('Assistant Label')}</div>
                 <input
                   className="input"
                   value={settings?.assistantDisplayName ?? ''}
@@ -270,7 +264,6 @@ export function ExportOptionsPanel({
               </div>
               <Toggle
                 label={T('Searchable Text')}
-                description={T('Add a searchable and copyable text layer to PDF pages')}
                 checked={settings?.pdfTextLayer ?? true}
                 onChange={val => onOptionChange('pdfTextLayer', val)}
                 disabled={loading}
@@ -278,60 +271,29 @@ export function ExportOptionsPanel({
             </Section>
           )}
 
-          {format === 'markdown' && (
+          {format === 'markdown' && settings?.archiveBundle && (
             <Section title={T('Archive bundle')}>
-              <p
-                className="text-muted"
-                style={{ fontSize: '12px', lineHeight: 1.45, margin: '2px 0 6px' }}
-              >
-                {T(
-                  'When enabled, downloads a .zip containing Markdown, a manifest of references, and checksums. When disabled, downloads a single .md file.'
-                )}
-              </p>
               <Toggle
-                label={T('Download ZIP with manifest')}
-                checked={settings?.archiveBundle ?? false}
-                onChange={val => onOptionChange('archiveBundle', val)}
+                label={T('Include tool trace')}
+                description={T(
+                  'Tool arguments and results may contain private data. Only provider-exposed events are available.'
+                )}
+                checked={settings?.includeToolTrace ?? false}
+                onChange={val => onOptionChange('includeToolTrace', val)}
                 disabled={loading}
               />
-              {settings?.archiveBundle && (
-                <>
-                  <p className="text-xs text-muted">
-                    {T(
-                      'Includes Markdown, hashes, inline artifacts and downloadable ChatGPT images. Other external attachments are not downloaded.'
-                    )}
-                  </p>
-                  <Toggle
-                    label={T('Include tool trace')}
-                    description={T(
-                      'Tool arguments and results may contain private data. Only provider-exposed events are available.'
-                    )}
-                    checked={settings?.includeToolTrace ?? false}
-                    onChange={val => onOptionChange('includeToolTrace', val)}
-                    disabled={loading}
-                  />
-                  <Toggle
-                    label={T('Include raw provider data')}
-                    description={T(
-                      'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.'
-                    )}
-                    checked={settings?.includeRawPayload ?? false}
-                    onChange={val => onOptionChange('includeRawPayload', val)}
-                    disabled={loading}
-                  />
-                </>
-              )}
+              <Toggle
+                label={T('Include raw provider data')}
+                description={T(
+                  'Packs the original platform response (gzip) into the archive for long-term preservation or re-parsing. Larger file; stays only in your download.'
+                )}
+                checked={settings?.includeRawPayload ?? false}
+                onChange={val => onOptionChange('includeRawPayload', val)}
+                disabled={loading}
+              />
             </Section>
           )}
-          <Section title={T('Structure')}>
-            <Toggle
-              label={T('Export Artifacts')}
-              description={T('Isolate code artifacts and documents')}
-              checked={settings?.exportArtifacts ?? true}
-              onChange={val => onOptionChange('exportArtifacts', val)}
-              disabled={loading}
-            />
-          </Section>
+          {children}
         </div>
       </div>
     </div>
