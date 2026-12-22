@@ -226,16 +226,31 @@ class HtmlFile {
         const own = this.artifacts.filter(
           artifact => artifact.messageId && artifact.messageId === message.id
         )
-        const html = generateMessageHtml(message, this.conversation, this.options, this.diagrams, {
+        let html = generateMessageHtml(message, this.conversation, this.options, this.diagrams, {
           id,
           continued: continuesReply(messages[i - 1], message),
           foldable: true,
           body: this.controls(message),
-          after: own.map(artifact => this.artifact(artifact)).join('')
+          after: own
+            .filter(artifact => !artifact.inline)
+            .map(artifact => this.artifact(artifact))
+            .join('')
         })
+        for (const artifact of own) if (artifact.inline) html = this.placeInline(html, artifact)
         return this.placeFrames(html)
       })
       .join('\n')
+  }
+
+  /** An interactive figure takes the place of the quote that stands for it. */
+  private placeInline(html: string, artifact: ConversationArtifact): string {
+    const mark = `<strong>${escapeHtml(artifact.title || '')}</strong> (interactive)`
+    const at = html.indexOf(mark)
+    const start = html.lastIndexOf('<blockquote', at)
+    const end = html.indexOf('</blockquote>', at)
+    // A changed text keeps its quote; the figure then follows the conversation.
+    if (at < 0 || start < 0 || end < 0) return html
+    return html.slice(0, start) + this.artifact(artifact) + html.slice(end + '</blockquote>'.length)
   }
 
   outline(): string {

@@ -204,6 +204,12 @@ export interface ConversationArtifact {
   uploaded?: boolean
   /** The message this artifact belongs to, when the provider tells. */
   messageId?: string
+  /**
+   * An interactive figure shown inside the message, where the text holds a quote
+   * starting with `**title** (interactive)`. The HTML export runs it in place and
+   * an archive stores it as a file; text formats keep only the quote.
+   */
+  inline?: boolean
   /** Sources a research report cites, and where, as on a message. */
   references?: MessageReference[]
   citationSpans?: ChatMessage['citationSpans']

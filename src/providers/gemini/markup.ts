@@ -27,10 +27,18 @@ function attributes(source: string): Record<string, string> {
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+/** What a reply shows in place of one `<GenerateWidget>`. */
+export interface GeminiWidget {
+  /** `component_placeholder_id`, which the page of the widget is stored under. */
+  id: string
+  title: string
+}
+
 /** One line of what the visualization shows: the idea Gemini noted for it. */
-function widgetNote(body: string): string {
+function widgetNote(body: string, title: string | undefined): string {
   const idea = /\*\*Idea:\*\*\s*(.+)/.exec(body)?.[1] ?? ''
   const text = oneLine(idea).slice(0, 400)
+  if (title) return `\n\n> **${title}** (interactive)${text ? ` — ${text}` : ''}\n\n`
   return `\n\n> **Interactive chart (only on Gemini)**${text ? ` — ${text}` : ''}\n\n`
 }
 
@@ -46,7 +54,7 @@ function followUps(attrs: string, body: string): string {
 const ATTRS = String.raw`((?:"[^"]*"|'[^']*'|[^"'>])*)`
 
 /** Replace Gemini components by what they mean to a reader; code stays as is. */
-export function renderGeminiMarkup(text: string): string {
+export function renderGeminiMarkup(text: string, widgets: GeminiWidget[] = []): string {
   if (!/<(?:Image|GenerateWidget|ElicitationsGroup|Elicitation)\b/.test(text)) return text
   // The widget instructions may hold fences of their own, so they go first.
   const withoutBlocks = text
@@ -55,7 +63,10 @@ export function renderGeminiMarkup(text: string): string {
         String.raw`^[ \t]*<GenerateWidget\b${ATTRS}>([\s\S]*?)^[ \t]*</GenerateWidget>`,
         'gm'
       ),
-      (_match, _attrs: string, body: string) => widgetNote(body)
+      (_match, attrs: string, body: string) => {
+        const id = attributes(attrs).component_placeholder_id
+        return widgetNote(body, widgets.find(widget => id && widget.id === id)?.title)
+      }
     )
     .replace(
       new RegExp(

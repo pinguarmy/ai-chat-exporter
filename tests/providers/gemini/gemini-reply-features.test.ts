@@ -1,6 +1,10 @@
+// @vitest-environment jsdom
 // Synthetic payloads. Grounding groups follow our capture; documents and `[cite: N]`
 // groups follow an open-source client and were not captured by us.
 import { describe, expect, it } from 'vitest'
+import { conversationToHtmlFile } from '../../../src/core/export-html-file'
+import { conversationToMarkdown } from '../../../src/core/export-markdown'
+import type { Conversation, ExportOptions } from '../../../src/core/types'
 import { extractGeminiDetail } from '../../../src/providers/gemini/batchexecute'
 import { renderGeminiMarkup } from '../../../src/providers/gemini/markup'
 import { cleanDocumentTitle } from '../../../src/providers/page-metadata'
@@ -54,6 +58,36 @@ describe('Gemini markup', () => {
     ].join('\n')
     expect(renderGeminiMarkup(text)).toBe(
       'Report.\n\n> **Interactive chart (only on Gemini)** — A budget dashboard\n\nNext:\n\n- Compare > cities'
+    )
+  })
+
+  it('exports the page of an inline visualization where the reply shows it', () => {
+    const page = '<!DOCTYPE html>\n<html><title>Budget board</title><body>x</body></html>'
+    const { messages, artifacts } = detail(
+      'Before\n\n<GenerateWidget component_placeholder_id="im_1">\n**Idea:** A board\n</GenerateWidget>\n\nAfter',
+      candidate => {
+        candidate[41] = [['im_1', null, null, null, `\`\`\`html\n${page}\n\`\`\``]]
+      }
+    )
+    expect(messages[1].content).toBe(
+      'Before\n\n> **Budget board** (interactive) — A board\n\nAfter'
+    )
+    expect(artifacts[0]).toMatchObject({ content: page, inline: true, title: 'Budget board' })
+    const conversation: Conversation = {
+      id: 'c',
+      title: 'T',
+      url: 'https://gemini.google.com/app/c',
+      platform: 'gemini',
+      messages,
+      artifacts
+    }
+    const options = { exportArtifacts: true, includeMetadata: false } as ExportOptions
+    const html = conversationToHtmlFile(conversation, { ...options, format: 'html' })
+    expect(html).toMatch(/Before[\s\S]*<iframe sandbox="allow-scripts[\s\S]*After/)
+    expect(html).not.toContain('(interactive)')
+    // The source of a chart is no reading text.
+    expect(conversationToMarkdown(conversation, { ...options, format: 'markdown' })).not.toContain(
+      '<!DOCTYPE'
     )
   })
 

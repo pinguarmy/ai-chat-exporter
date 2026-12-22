@@ -66,6 +66,7 @@ export function collectInlineArtifacts(
   return (conversation.artifacts || []).filter(
     artifact =>
       shouldIncludeArtifact(artifact, options) &&
+      !(artifact.inline && options.format !== 'html') &&
       !(artifact.type === 'code' && options.includeCodeBlocks === false) &&
       Boolean(artifact.content || artifact.title || artifact.url)
   )

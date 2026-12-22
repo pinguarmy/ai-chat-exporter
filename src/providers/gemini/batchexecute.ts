@@ -18,6 +18,7 @@ import {
   citeGeminiReply,
   extractGeminiActivity,
   extractGeminiDocuments,
+  extractGeminiWidgets,
   extractGeminiResearchPlan,
   geminiModelName
 } from './sources'
@@ -260,11 +261,16 @@ export function extractGeminiDetail(payload: unknown): {
       const documents = extractGeminiDocuments(candidate)
       for (const document of documents)
         if (document) artifacts.push({ ...document, messageId: responseId })
+      const widgets = extractGeminiWidgets(candidate)
+      for (const { artifact } of widgets) artifacts.push({ ...artifact, messageId: responseId })
       const { content, attachments } = extractGeminiGeneratedImages(
         candidate,
         replaceGeminiChips(
           replaceGeminiPlanChip(
-            renderGeminiMarkup(stripProviderArtifacts(assistantMarkdown).trim()),
+            renderGeminiMarkup(
+              stripProviderArtifacts(assistantMarkdown).trim(),
+              widgets.map(({ id, artifact }) => ({ id, title: artifact.title }))
+            ),
             extractGeminiResearchPlan(candidate)
           ),
           documents.map(document => document?.title)

@@ -234,6 +234,40 @@ export function extractGeminiDocuments(candidate: unknown): Array<ConversationAr
   })
 }
 
+/** The pages of a reply's inline visualizations, under the id its text names. */
+export function extractGeminiWidgets(
+  candidate: unknown
+): Array<{ id: string; artifact: ConversationArtifact & { title: string } }> {
+  const list = pick(candidate, 41)
+  if (!Array.isArray(list)) return []
+  const titles = new Set<string>()
+  return list.slice(0, MAX_DOCUMENTS).flatMap(entry => {
+    const id = pick(entry, 0)
+    const raw = pick(entry, 4) ?? pick(entry, 14, 0)
+    if (typeof id !== 'string' || typeof raw !== 'string') return []
+    const content = /^\s*(`{3,})[^\n`]*\n([\s\S]*?)\n\1\s*$/.exec(raw)?.[2] ?? raw
+    if (!HTML_DOCUMENT.test(content)) return []
+    const named = /<title>([^<]{1,200})<\/title>/i.exec(content)?.[1] ?? ''
+    const base = normalizeReferenceTitle(named.replace(/[*[\]&]/g, ' '), '') || 'Interactive chart'
+    let title = base
+    for (let n = 2; titles.has(title); n++) title = `${base} ${n}`
+    titles.add(title)
+    return [
+      {
+        id,
+        artifact: {
+          type: 'html' as const,
+          title,
+          content,
+          language: 'html',
+          mimeType: 'text/html',
+          inline: true
+        }
+      }
+    ]
+  })
+}
+
 const MODEL_NAME =
   /^(?:Gemini\s+)?\d(?:\.\d)?\s+(?:Flash|Pro|Ultra|Nano|Deep Think|Thinking)\b[\w .-]{0,40}$/i
 
