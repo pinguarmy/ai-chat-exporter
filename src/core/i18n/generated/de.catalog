@@ -1,4 +1,6 @@
 [
+"Lassen Sie dieses Popup geöffnet, bis der Export abgeschlossen ist.",
+"Interaktives HTML",
 "Denkprozess",
 "Suche und Tools",
 "Gesucht: {0}",
@@ -38,7 +40,6 @@
 "Werkzeugaufrufe ohne beobachtetes Ergebnis",
 "Fehlgeschlagen: {0}",
 "Gesprächs-ID",
-"Für PDF oder Speichern unter dieses Popup offen lassen.",
 "Rest fortsetzen",
 "Unterbrochen",
 "Beendet",

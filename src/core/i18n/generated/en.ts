@@ -2,6 +2,8 @@
 // Run `npm run i18n:generate` after changing a locale source file.
 
 export const KEYS: readonly string[] = [
+  "Keep this popup open until the export finishes.",
+  "Interactive HTML",
   "Thinking process",
   "Search and tools",
   "Searched: {0}",
@@ -41,7 +43,6 @@ export const KEYS: readonly string[] = [
   "tool_calls_without_observed_result",
   "Failed: {0}",
   "Conversation ID",
-  "Keep this popup open for PDF or Save As exports.",
   "Resume remaining",
   "Interrupted",
   "Finished",
@@ -409,6 +410,7 @@ export const KEYS: readonly string[] = [
 
 /** English copy by key index; '' means the copy equals the key. */
 export const VALUES: readonly string[] = [
+  "",
   "",
   "",
   "",

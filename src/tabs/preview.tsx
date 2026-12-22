@@ -4,7 +4,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import '../styles/popup.css'
 import '../styles/print.css'
-import type { Conversation, ChatMessage, ExtensionSettings, SettingsStorage } from '../core/types'
+import type {
+  Conversation,
+  ChatMessage,
+  ExportFormat,
+  ExtensionSettings,
+  SettingsStorage
+} from '../core/types'
 import { DEFAULT_SETTINGS, mergeExtensionSettings } from '../core/types'
 import { conversationToMarkdown } from '../core/export-markdown'
 import {
@@ -55,6 +61,8 @@ function MessageBubble({
   includeUploadedFiles,
   showMessageTimestamps,
   referenceExportMode,
+  includeThinking,
+  includeSearchDetails,
   renderedDiagrams,
   locale
 }: {
@@ -67,6 +75,8 @@ function MessageBubble({
   includeUploadedFiles?: boolean
   showMessageTimestamps: boolean
   referenceExportMode: ExtensionSettings['referenceExportMode']
+  includeThinking?: boolean
+  includeSearchDetails?: boolean
   renderedDiagrams?: RenderedDiagrams
   locale: Locale
 }) {
@@ -80,6 +90,8 @@ function MessageBubble({
     includeUploadedFiles,
     showMessageTimestamps,
     referenceExportMode,
+    includeThinking,
+    includeSearchDetails,
     renderedDiagrams,
     locale
   })
@@ -88,6 +100,7 @@ function MessageBubble({
   const timestamp = prepared.timestamp
   const hasTimestamp = prepared.hasTimestamp
   const otherAttachments = prepared.otherAttachments
+  const SourceList = prepared.numberedReferences ? 'ol' : 'ul'
 
   return (
     <div className={`chat-bubble ${isUser ? 'user' : isSystem ? 'system' : 'ai'}`}>
@@ -112,6 +125,8 @@ function MessageBubble({
         )}
       </div>
 
+      {prepared.activityHtml && <div dangerouslySetInnerHTML={{ __html: prepared.activityHtml }} />}
+
       {/* Render the same safe Markdown structure used by PDF export. */}
       {renderedContent && (
         <div className="message-content" dangerouslySetInnerHTML={{ __html: renderedContent }} />
@@ -120,7 +135,7 @@ function MessageBubble({
       {references.length > 0 && (
         <div className="attachments references">
           <strong>{t('Sources', locale)}:</strong>
-          <ul>
+          <SourceList>
             {references.map((reference, index) => (
               <li key={`${reference.title}-${index}`}>
                 {reference.url ? (
@@ -132,7 +147,7 @@ function MessageBubble({
                 )}
               </li>
             ))}
-          </ul>
+          </SourceList>
         </div>
       )}
 
@@ -378,7 +393,7 @@ export default function Preview() {
   /**
    * Download markdown content as file
    */
-  const downloadContent = async (format: 'markdown' | 'pdf' = 'markdown') => {
+  const downloadContent = async (format: ExportFormat = 'markdown') => {
     if (downloading) return
     if (!displayed) {
       setFeedback(T('Conversation is unavailable'))
@@ -552,6 +567,14 @@ export default function Preview() {
           <button
             className="btn btn-outline btn-header"
             disabled={downloading || noSelection}
+            title={T('Web page with working charts and buttons')}
+            onClick={() => void downloadContent('html')}
+          >
+            {T('Download HTML')}
+          </button>
+          <button
+            className="btn btn-outline btn-header"
+            disabled={downloading || noSelection}
             onClick={() => void downloadContent('pdf')}
           >
             {T('Download PDF')}
@@ -667,6 +690,8 @@ export default function Preview() {
                     includeUploadedFiles={settings.includeUploadedFiles}
                     showMessageTimestamps={settings.showMessageTimestamps}
                     referenceExportMode={settings.referenceExportMode}
+                    includeThinking={settings.includeThinking}
+                    includeSearchDetails={settings.includeSearchDetails}
                     renderedDiagrams={renderedDiagrams}
                     locale={locale}
                   />

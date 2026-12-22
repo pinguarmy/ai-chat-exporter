@@ -1,13 +1,12 @@
-import { buildArchive } from '../core/export-archive'
-import { sanitizeSvg } from '../core/svg-sanitize'
-import type { ExportOptions } from '../core/types'
 /**
  * Shared helpers for the interactive export download flow: turn rendered
  * Markdown into a completed browser download, then record the finished
  * export with the background worker.
  */
 
-import type { Conversation, ExportFormat } from '../core/types'
+import type { Conversation, ExportFormat, ExportOptions } from '../core/types'
+import { buildArchive } from '../core/export-archive'
+import { sanitizeSvg } from '../core/svg-sanitize'
 import { sendBackgroundMessage } from './background-messages'
 import { downloadAndWait, resolveDownloadedFilename } from './download-completion'
 import { throwIfExportCancelled } from '../core/export-cancel'
@@ -20,7 +19,7 @@ import { buildDownloadFilename } from '../core/download-path'
 import { prepareExportAssets } from './asset-resolution'
 import type { ExtensionSettings } from '../core/types'
 
-export interface MarkdownDownloadOptions {
+export interface TextDownloadOptions {
   /** Full download path (including any subfolder prefix) passed to the browser. */
   filename: string
   saveAs: boolean
@@ -34,11 +33,19 @@ export interface MarkdownDownloadOptions {
  * rename duplicates or honor a custom Save As location). The temporary
  * object URL is always revoked.
  */
-export async function downloadMarkdownFile(
+export function downloadMarkdownFile(
   markdown: string,
-  { filename, saveAs, signal }: MarkdownDownloadOptions
+  options: TextDownloadOptions
 ): Promise<string> {
-  const blob = new Blob([markdown], { type: 'text/markdown' })
+  return downloadTextFile(markdown, 'text/markdown', options)
+}
+
+async function downloadTextFile(
+  text: string,
+  type: string,
+  { filename, saveAs, signal }: TextDownloadOptions
+): Promise<string> {
+  const blob = new Blob([text], { type })
   const url = URL.createObjectURL(blob)
   try {
     const downloadId = await downloadAndWait(
@@ -84,7 +91,7 @@ export async function finalizeExport(
 export async function downloadArchiveFile(
   conversation: Conversation,
   options: ExportOptions,
-  download: MarkdownDownloadOptions
+  download: TextDownloadOptions
 ): Promise<string> {
   // Exported documents use the requested locale's copy; load it first.
   await loadLocale(options.locale)
@@ -130,7 +137,7 @@ export async function exportConversationFile(
   const partial = isPartialExport(conversation)
   if (partial && (options.archiveBundle || options.includeRawPayload)) {
     throw new Error(
-      'Selected messages support PDF or Markdown only, not complete archives or raw provider data'
+      'Selected messages cannot be saved as complete archives or with raw provider data'
     )
   }
   throwIfExportCancelled(control.signal)
@@ -142,7 +149,8 @@ export async function exportConversationFile(
       ? generateFilename(settings.filenamePattern, filenameConversation, control.index)
       : sanitizeFilename(filenameConversation.title || 'conversation') || 'conversation') +
     partialFilenameSuffix(conversation)
-  const extension = options.format === 'pdf' ? '.pdf' : options.archiveBundle ? '.zip' : '.md'
+  const extension =
+    options.format !== 'markdown' ? `.${options.format}` : options.archiveBundle ? '.zip' : '.md'
   const filename = buildDownloadFilename(
     base,
     conversation.platform,
@@ -165,6 +173,12 @@ export async function exportConversationFile(
     const rendered = await prepareExportAssets(conversation, options, { signal: control.signal })
     throwIfExportCancelled(control.signal)
     actualFilename = await exportToPdf(rendered, options, filename, download)
+  } else if (options.format === 'html') {
+    const { buildHtmlFile } = await import('./export-html-download')
+    const rendered = await prepareExportAssets(conversation, options, { signal: control.signal })
+    const html = await buildHtmlFile(rendered, options, control.signal)
+    throwIfExportCancelled(control.signal)
+    actualFilename = await downloadTextFile(html, 'text/html', download)
   } else if (options.archiveBundle) {
     const rendered = await prepareExportAssets(conversation, options, { signal: control.signal })
     throwIfExportCancelled(control.signal)

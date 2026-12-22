@@ -93,6 +93,22 @@ export function ContentCard({ settings, T, updateSetting }: ContentCardProps) {
             <option value="all-links">{T('All sanitized links')}</option>
           </select>
         </div>
+        <Toggle
+          label={T('Include thinking process')}
+          description={T(
+            'Adds the thinking the provider shows for each answer. HTML files keep it folded.'
+          )}
+          checked={settings.includeThinking ?? false}
+          onChange={val => updateSetting('includeThinking', val)}
+        />
+        <Toggle
+          label={T('Include search details')}
+          description={T(
+            'Adds what the assistant searched for, the pages it found or opened, and the code it ran.'
+          )}
+          checked={settings.includeSearchDetails ?? false}
+          onChange={val => updateSetting('includeSearchDetails', val)}
+        />
       </Section>
 
       <Section title={T('PDF')} className="mt-2">

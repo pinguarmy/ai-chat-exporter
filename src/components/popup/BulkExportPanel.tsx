@@ -187,10 +187,8 @@ export function BulkExportPanel({
         T={T}
       />
 
-      {(format === 'pdf' || settings?.askForSaveLocation) && (
-        <p className="text-xs text-muted">
-          {T('Keep this popup open for PDF or Save As exports.')}
-        </p>
+      {(format !== 'markdown' || settings?.askForSaveLocation) && (
+        <p className="text-xs text-muted">{T('Keep this popup open until the export finishes.')}</p>
       )}
       <ExportOptionsPanel
         open={bulkOptionsOpen}

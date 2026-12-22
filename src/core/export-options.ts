@@ -13,9 +13,10 @@ export function buildExportOptions(
   const resolved = mergeExtensionSettings(settings)
   return {
     format,
-    archiveBundle: resolved.archiveBundle,
+    // An HTML file is its own bundle; the archive switch belongs to Markdown.
+    archiveBundle: format !== 'html' && resolved.archiveBundle,
     includeToolTrace: resolved.includeToolTrace,
-    includeRawPayload: resolved.includeRawPayload,
+    includeRawPayload: format !== 'html' && resolved.includeRawPayload,
     safeShare: resolved.safeShare,
     includeThinking: resolved.includeThinking,
     includeSearchDetails: resolved.includeSearchDetails,

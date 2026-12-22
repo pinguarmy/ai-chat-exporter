@@ -3,6 +3,9 @@
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Keep this popup open until the export finishes.':
+    'Keep this popup open until the export finishes.',
+  'Interactive HTML': 'Interactive HTML',
   'Thinking process': 'Thinking process',
   'Search and tools': 'Search and tools',
   'Searched: {0}': 'Searched: {0}',
@@ -48,8 +51,6 @@ export const exportOptions = {
   tool_calls_without_observed_result: 'tool_calls_without_observed_result',
   'Failed: {0}': 'Failed: {0}',
   'Conversation ID': 'Conversation ID',
-  'Keep this popup open for PDF or Save As exports.':
-    'Keep this popup open for PDF or Save As exports.',
   'Resume remaining': 'Resume remaining',
   Interrupted: 'Interrupted',
   Finished: 'Finished',

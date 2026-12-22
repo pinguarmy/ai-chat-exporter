@@ -49,6 +49,7 @@ export function GeneralCard({ settings, locale, T, previewPath, updateSetting }:
           aria-label={T('Default Format')}
         >
           <option value="markdown">{T('Markdown (.md)')}</option>
+          <option value="html">{T('HTML (.html)')}</option>
           <option value="pdf">{T('PDF Document')}</option>
         </select>
       </div>

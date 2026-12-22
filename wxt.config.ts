@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'wxt'
 import pkg from './package.json'
+import { htmlRuntime } from './scripts/html-runtime-plugin.mts'
 
 /**
  * WXT build configuration.
@@ -47,7 +48,7 @@ export default defineConfig({
   srcDir: 'src',
   outDir: 'build',
   modules: ['@wxt-dev/module-react'],
-  vite: () => ({ plugins: [mermaidWithoutElk()] }),
+  vite: () => ({ plugins: [mermaidWithoutElk(), htmlRuntime()] }),
   // Imports stay explicit (see src/README.md); no auto-import globals.
   imports: false,
   // WXT defaults Firefox to MV2; this extension ships MV3 everywhere.

@@ -106,7 +106,8 @@ export function getQuickExportFilename(
   format: ExportFormat,
   settings: ExtensionSettings | null
 ): string {
-  const quickExportExt = format === 'markdown' ? (settings?.archiveBundle ? '.zip' : '.md') : '.pdf'
+  const quickExportExt =
+    format === 'markdown' ? (settings?.archiveBundle ? '.zip' : '.md') : `.${format}`
   const filenameConversation =
     conversation && settings?.safeShare ? prepareShareCopy(conversation) : conversation
   const quickExportBaseFilename = filenameConversation
@@ -135,9 +136,11 @@ export function getQuickExportFormatDesc(
 ): string {
   return format === 'pdf'
     ? T('PDF document')
-    : settings?.archiveBundle
-      ? T('Markdown + references + tool records bundle')
-      : T('Pure Markdown document')
+    : format === 'html'
+      ? T('Web page with working charts and buttons')
+      : settings?.archiveBundle
+        ? T('Markdown + references + tool records bundle')
+        : T('Pure Markdown document')
 }
 
 export function getBulkFolderLabel(settings: ExtensionSettings | null, T: Translate): string {

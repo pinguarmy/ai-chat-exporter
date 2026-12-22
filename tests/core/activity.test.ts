@@ -21,7 +21,10 @@ const steps: ActivityStep[] = [
       { type: 'file', title: 'notes.pdf', private: true }
     ]
   },
-  { kind: 'open', results: [{ type: 'web', title: 'Harvest', url: 'https://example.com/b', private: false }] },
+  {
+    kind: 'open',
+    results: [{ type: 'web', title: 'Harvest', url: 'https://example.com/b', private: false }]
+  },
   { kind: 'tool', title: 'Python', text: 'print("```")', output: 'ok' }
 ]
 const conversation: Conversation = {

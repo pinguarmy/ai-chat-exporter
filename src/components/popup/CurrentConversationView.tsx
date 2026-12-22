@@ -111,9 +111,11 @@ export function CurrentConversationView({
           {T(
             format === 'pdf'
               ? 'PDF for reading or printing.'
-              : verified && settings?.archiveBundle
-                ? 'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.'
-                : 'Markdown for editing in a notes app.'
+              : format === 'html'
+                ? 'HTML for reading in a browser, with working charts, buttons and canvases.'
+                : verified && settings?.archiveBundle
+                  ? 'ZIP contains Markdown, a manifest and captured inline files. External files are not downloaded.'
+                  : 'Markdown for editing in a notes app.'
           )}
         </p>
       </div>
@@ -182,9 +184,9 @@ export function CurrentConversationView({
             {T('Change in Settings')}
           </button>
         </p>
-        {(format === 'pdf' || settings?.askForSaveLocation) && (
+        {(format !== 'markdown' || settings?.askForSaveLocation) && (
           <p className="text-xs text-muted mt-1">
-            {T('Keep this popup open for PDF or Save As exports.')}
+            {T('Keep this popup open until the export finishes.')}
           </p>
         )}
         {settings?.safeShare && (

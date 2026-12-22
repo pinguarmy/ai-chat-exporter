@@ -200,6 +200,24 @@ export function ExportOptionsPanel({
                 <option value="all-links">{T('All sanitized links')}</option>
               </select>
             </div>
+            <Toggle
+              label={T('Include thinking process')}
+              description={T(
+                'Adds the thinking the provider shows for each answer. HTML files keep it folded.'
+              )}
+              checked={settings?.includeThinking ?? false}
+              onChange={val => onOptionChange('includeThinking', val)}
+              disabled={loading}
+            />
+            <Toggle
+              label={T('Include search details')}
+              description={T(
+                'Adds what the assistant searched for, the pages it found or opened, and the code it ran.'
+              )}
+              checked={settings?.includeSearchDetails ?? false}
+              onChange={val => onOptionChange('includeSearchDetails', val)}
+              disabled={loading}
+            />
             {/* Share redaction applies to every format (Markdown body, PDF/HTML
                 output, and download filenames), so the switch must stay
                 reachable no matter which format or bundle mode is selected. */}

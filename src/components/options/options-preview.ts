@@ -58,6 +58,6 @@ export function buildFilenamePreview(settings: ExtensionSettings): {
       : settings.downloadFolder === 'custom'
         ? `${sanitizeDownloadFolderName(settings.customFolderName || 'AI Chat Exports')}/`
         : ''
-  const previewPath = `Downloads/${previewFolder}${previewFilename}.${settings.defaultFormat === 'pdf' ? 'pdf' : 'md'}`
+  const previewPath = `Downloads/${previewFolder}${previewFilename}.${settings.defaultFormat === 'markdown' ? 'md' : settings.defaultFormat}`
   return { previewFolder, previewPath }
 }

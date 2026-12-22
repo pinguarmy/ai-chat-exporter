@@ -4,6 +4,9 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Keep this popup open until the export finishes.':
+    'エクスポートが終わるまでこのポップアップを開いたままにしてください。',
+  'Interactive HTML': 'インタラクティブ HTML',
   'Thinking process': '思考プロセス',
   'Search and tools': '検索とツール',
   'Searched: {0}': '検索：{0}',
@@ -55,8 +58,6 @@ export const exportOptions = {
   '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
     '{0} がリクエストを制限しています。「残りを再開」で続行できます。完了したファイルは保持されます。',
   'Conversation ID': '会話 ID',
-  'Keep this popup open for PDF or Save As exports.':
-    'PDF や名前を付けて保存では、このポップアップを開いたままにしてください。',
   'Resume remaining': '残りを再開',
   Interrupted: '中断',
   Finished: '終了',

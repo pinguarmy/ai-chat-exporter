@@ -318,7 +318,7 @@ export interface Conversation {
 /**
  * Supported export formats
  */
-export type ExportFormat = 'pdf' | 'markdown'
+export type ExportFormat = 'pdf' | 'markdown' | 'html'
 
 /** Visual treatment for PDF and rendered preview output. */
 export type PdfStyle = 'minimal' | 'classic'

@@ -20,11 +20,12 @@ import {
   removeInlineMarkdownImages
 } from './inline-media'
 import {
+  hasNumberedSources,
   isPrivateReferenceUrl,
   renderableExportUrl,
   renderableMessageReferences
 } from './message-references'
-import { formatHtmlContent } from './export-html'
+import { activityHtml, formatHtmlContent } from './export-html'
 import { diagramFenceMatcher, fenceBareSvgBlocks, type RenderedDiagrams } from './svg-diagram'
 import { t, type Locale } from './i18n'
 
@@ -110,17 +111,23 @@ export interface PreviewMessageOptions {
   showMessageTimestamps?: boolean
   includeMetadata?: boolean
   referenceExportMode?: ExtensionSettings['referenceExportMode']
+  includeThinking?: boolean
+  includeSearchDetails?: boolean
   locale?: Locale
   /** Pre-rendered diagram SVG keyed by `diagramFenceKey` (see svg-diagram.ts). */
   renderedDiagrams?: RenderedDiagrams
 }
 
 export interface PreparedPreviewMessage {
+  /** Folded thinking and search steps, or ''. */
+  activityHtml: string
   contentHtml: string
   hasEmbeddedCodeBlocks: boolean
   hasTimestamp: boolean
   timestamp: Date | null
   references: ReturnType<typeof renderableMessageReferences>
+  /** The text cites sources by their number in the list. */
+  numberedReferences: boolean
   imageAttachments: Attachment[]
   otherAttachments: RenderableAttachmentItem[]
   shouldRenderStandaloneCodeBlocks: boolean
@@ -202,11 +209,18 @@ export function preparePreviewMessage(
     Boolean(msg.codeBlocks && msg.codeBlocks.length > 0)
 
   return {
+    activityHtml: activityHtml(
+      msg,
+      { ...options, referenceExportMode: options.referenceExportMode ?? 'titles' },
+      locale,
+      true
+    ),
     contentHtml,
     hasEmbeddedCodeBlocks,
     hasTimestamp,
     timestamp,
     references,
+    numberedReferences: hasNumberedSources(msg),
     imageAttachments,
     otherAttachments,
     shouldRenderStandaloneCodeBlocks,

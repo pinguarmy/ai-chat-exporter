@@ -5,13 +5,14 @@
 
 import React from 'react'
 import { DownloadIcon } from './icons'
+import type { ExportFormat } from '../core/types'
 import { t, type Locale } from '../core/i18n'
 
 interface ExportButtonProps {
   onClick: () => void
   disabled?: boolean
   loading?: boolean
-  format: 'pdf' | 'markdown'
+  format: ExportFormat
   className?: string
   text?: string
   isSuccess?: boolean
@@ -52,9 +53,11 @@ export function ExportButton({
   const formatLabelKey =
     format === 'pdf'
       ? 'Export as PDF'
-      : archiveBundle
-        ? 'Export as ZIP archive'
-        : 'Export as Markdown'
+      : format === 'html'
+        ? 'Export as HTML'
+        : archiveBundle
+          ? 'Export as ZIP archive'
+          : 'Export as Markdown'
   const defaultText = text || t(formatLabelKey, locale)
 
   let content: React.ReactNode

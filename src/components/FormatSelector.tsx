@@ -19,9 +19,10 @@ export function FormatSelector({
   locale = 'en',
   disabled = false
 }: FormatSelectorProps) {
-  const selected = value === 'pdf' ? 'pdf' : archiveBundle ? 'zip' : 'markdown'
+  const selected = value !== 'markdown' ? value : archiveBundle ? 'zip' : 'markdown'
   const choices: Array<{ id: string; label: MessageKey }> = [
     { id: 'markdown', label: 'Editable Markdown' },
+    { id: 'html', label: 'Interactive HTML' },
     { id: 'pdf', label: 'Reading PDF' },
     ...(onArchiveChange ? [{ id: 'zip', label: 'Archive ZIP' as const }] : [])
   ]
@@ -34,7 +35,7 @@ export function FormatSelector({
           className={`format-btn ${selected === choice.id ? 'active' : ''}`}
           onClick={() => {
             onArchiveChange?.(choice.id === 'zip')
-            onChange(choice.id === 'pdf' ? 'pdf' : 'markdown')
+            onChange(choice.id === 'zip' ? 'markdown' : (choice.id as ExportFormat))
           }}
           disabled={disabled}
           aria-pressed={selected === choice.id}

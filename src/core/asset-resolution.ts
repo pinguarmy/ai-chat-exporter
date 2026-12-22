@@ -79,7 +79,7 @@ export function shouldResolveExportAssets(
   return (
     options.includeImages !== false &&
     !options.safeShare &&
-    (options.format === 'pdf' || options.archiveBundle === true)
+    (options.format !== 'markdown' || options.archiveBundle === true)
   )
 }
 

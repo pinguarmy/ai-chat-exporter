@@ -4,6 +4,8 @@ import type { MessageKey } from './en'
 
 /** Export options, diagnostics, share copy, ZIP package and bulk-selection rules */
 export const exportOptions = {
+  'Keep this popup open until the export finishes.': '匯出完成前請保持彈出視窗開啟。',
+  'Interactive HTML': '互動式 HTML',
   'Thinking process': '思考過程',
   'Search and tools': '搜尋與工具',
   'Searched: {0}': '搜尋：{0}',
@@ -54,7 +56,6 @@ export const exportOptions = {
   '{0} is limiting requests. Resume remaining to continue. Completed files are kept.':
     '{0} 正在限制請求。可按「繼續剩餘」繼續。已完成的檔案會保留。',
   'Conversation ID': '對話 ID',
-  'Keep this popup open for PDF or Save As exports.': 'PDF 或另存新檔匯出需保持彈出視窗開啟。',
   'Resume remaining': '繼續剩餘項',
   Interrupted: '已中斷',
   Finished: '已結束',

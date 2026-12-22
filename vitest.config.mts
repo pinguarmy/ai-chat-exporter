@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { htmlRuntime } from './scripts/html-runtime-plugin.mts'
 
 // Core contract modules carry the export-integrity invariants and keep a
 // stricter per-file gate; a lower global floor over all of src/ prevents
@@ -11,6 +12,7 @@ const CORE_CONTRACT_PATTERNS = [
 ]
 
 export default defineConfig({
+  plugins: [htmlRuntime()],
   oxc: { jsx: { runtime: 'automatic' } },
   test: {
     globals: true,
