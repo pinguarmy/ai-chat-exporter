@@ -15,7 +15,8 @@ const PROVIDER_LINKS = [
   ['Gemini', 'https://gemini.google.com/app'],
   ['Claude', 'https://claude.ai/'],
   ['DeepSeek', 'https://chat.deepseek.com/'],
-  ['Grok', 'https://grok.com/']
+  ['Grok', 'https://grok.com/'],
+  ['Google AI Mode', 'https://www.google.com/search?udm=50']
 ]
 
 export function NoChatDetectedState({ T }: { T: Translate }) {

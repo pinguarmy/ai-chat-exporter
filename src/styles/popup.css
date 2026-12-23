@@ -374,6 +374,12 @@ textarea {
   color: var(--text-primary);
 }
 
+.badge.google-ai-mode {
+  background: rgba(19, 94, 115, 0.1);
+  border-color: rgba(19, 94, 115, 0.3);
+  color: var(--primary);
+}
+
 .badge.claude {
   background: rgba(184, 105, 33, 0.1);
   border-color: rgba(184, 105, 33, 0.32);

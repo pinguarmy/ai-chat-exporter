@@ -22,6 +22,8 @@ export function platformDisplayName(platform: Conversation['platform']): string 
       return 'DeepSeek'
     case 'grok':
       return 'Grok'
+    case 'google-ai-mode':
+      return 'Google AI Mode'
     default:
       return platform
   }

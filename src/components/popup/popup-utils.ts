@@ -8,7 +8,13 @@ import { t, type Locale } from '../../core/i18n'
 import type { BackgroundResponse } from '../../platform/background-messages'
 import type { ManualExportJob } from '../../platform/manual-export-job'
 import type { BulkFailureCategory } from '../../core/bulk-selection'
-import type { Conversation, ExportFormat, ExtensionSettings } from '../../core/types'
+import type {
+  Conversation,
+  ConversationPlatform,
+  ExportFormat,
+  ExtensionSettings
+} from '../../core/types'
+import { isGoogleAiModeUrl } from '../../providers/google-ai-mode/url'
 
 /** Tab mode type */
 export type TabMode = 'current' | 'bulk'
@@ -58,7 +64,7 @@ export function getConversationListLoadMeta(value: unknown): ConversationListLoa
  */
 export function detectPlatformFromUrl(
   url: string
-): 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'grok' | null {
+): ConversationPlatform | null {
   try {
     const parsed = new URL(url)
     if (parsed.hostname === 'chatgpt.com' || parsed.hostname === 'chat.openai.com') return 'chatgpt'
@@ -67,6 +73,7 @@ export function detectPlatformFromUrl(
     if (parsed.hostname === 'deepseek.com' || parsed.hostname === 'chat.deepseek.com')
       return 'deepseek'
     if (parsed.hostname === 'grok.com' || parsed.hostname === 'www.grok.com') return 'grok'
+    if (isGoogleAiModeUrl(url)) return 'google-ai-mode'
   } catch {
     /* an unparseable URL is simply not a supported provider page */
   }
@@ -102,7 +109,9 @@ export function getPlatformLabel(platform: string | null): string | null {
           ? 'DeepSeek'
           : platform === 'grok'
             ? 'Grok'
-            : null
+            : platform === 'google-ai-mode'
+              ? 'Google AI Mode'
+              : null
 }
 
 export const getCategoryLabel = (category: BulkFailureCategory, loc: Locale): string => {

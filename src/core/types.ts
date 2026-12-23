@@ -216,7 +216,8 @@ export interface ConversationArtifact {
 }
 
 /** Supported chat platforms. */
-export type ConversationPlatform = 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'grok'
+export type ConversationPlatform =
+  'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'grok' | 'google-ai-mode'
 
 /** Where the exported conversation body came from. */
 export type ConversationSource = 'api' | 'dom' | 'mixed'
@@ -396,7 +397,8 @@ export interface ConversationListItem {
   id: string
   title: string
   url: string
-  platform: 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'grok'
+  /** Only providers whose account history can be listed and fetched by id. */
+  platform: ExportablePlatform
   /** Optional: number of messages */
   messageCount?: number
   /** Optional: creation timestamp */

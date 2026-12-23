@@ -54,7 +54,8 @@ const platformLabels: Record<string, string> = {
   gemini: 'Google Gemini',
   claude: 'Claude',
   deepseek: 'DeepSeek',
-  grok: 'Grok'
+  grok: 'Grok',
+  'google-ai-mode': 'Google AI Mode'
 }
 
 /**

@@ -35,7 +35,8 @@ export function buildDownloadFilename(
         gemini: 'Gemini',
         claude: 'Claude',
         deepseek: 'DeepSeek',
-        grok: 'Grok'
+        grok: 'Grok',
+        'google-ai-mode': 'Google AI Mode'
       }
       // An unrecognized platform value still becomes a path segment, so it
       // must go through the same sanitization as a custom folder name.

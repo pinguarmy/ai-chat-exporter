@@ -83,7 +83,8 @@
       "storage",
       "activeTab",
       "downloads",
-      "alarms"
+      "alarms",
+      "scripting"
     ],
     "host_permissions": [
       "https://chatgpt.com/*",

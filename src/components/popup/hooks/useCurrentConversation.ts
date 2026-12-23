@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { withReadTimeout } from '../../../providers/provider-read'
 import { resolveConversationTitle } from '../../../core/conversation-title'
 import type { Conversation } from '../../../core/types'
+import { ensureParserLoaded } from '../../../platform/on-demand-parser'
 import { detectPlatformFromUrl, targetTabs, type Translate } from '../popup-utils'
 
 interface Options {
@@ -74,6 +75,9 @@ export function useCurrentConversation({
         setCurrentReadError(null)
         return
       }
+
+      await ensureParserLoaded(tab.id, detected)
+      if (!isLatestRequest()) return
 
       // Popup reads are user-facing verification attempts. Bypass the short
       // background cooldown so Refresh actually retries the provider API.
