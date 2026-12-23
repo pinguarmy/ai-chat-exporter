@@ -57,6 +57,19 @@ for (const page of ['popup.html', 'options.html', 'tabs/preview.html']) {
 // not bundle the UI message catalogue (src/core/i18n).
 const contentScripts = (manifest.content_scripts || []).flatMap(script => script.js || [])
 assert(contentScripts.length > 0, 'no content scripts')
+
+// Google AI Mode is injected with activeTab + scripting when the popup opens. A
+// declared script would run on every Google search and need a new required host.
+const onDemandScript = 'google-ai-mode.js'
+assert(fs.existsSync(path.join(buildDir, onDemandScript)), `missing ${onDemandScript}`)
+assert(manifest.permissions?.includes('scripting'), 'missing the scripting permission')
+assert(
+  !(manifest.content_scripts || []).some(script =>
+    script.matches?.some(match => /\/\/(?:\*\.|www\.)?google\./.test(match))
+  ),
+  'no content script may run on Google Search'
+)
+contentScripts.push(onDemandScript)
 for (const file of contentScripts) {
   const source = fs.readFileSync(path.join(buildDir, file), 'utf8')
   assert(!source.includes('Export diagnostics'), `${file} bundles the UI message catalogue`)
