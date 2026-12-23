@@ -192,6 +192,7 @@ export default function Popup() {
           settings={settings}
           loading={run.loading}
           bulkEligibleCount={bulkEligibleCount}
+          allowArchive={current.platform !== 'google-ai-mode'}
           handleOptionChange={handleOptionChange}
           handleBulkExport={() => bulk.handleBulkExport()}
         />

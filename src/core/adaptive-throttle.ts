@@ -20,17 +20,19 @@
  * The state is a plain object so the background job can persist it across an
  * MV3 worker restart. No provider text, URL or identifier is ever stored.
  */
-import type { ExportablePlatform } from './types'
+import type { ConversationPlatform } from './types'
 import { EXPORT_CANCELLED_MESSAGE, throwIfExportCancelled } from './export-cancel'
 import { normalizeRetryAfterMs } from './provider-rate-limit'
 
 /** Minimum spacing between provider reads before any throttling is seen. */
-export const BASE_REQUEST_INTERVAL_MS: Readonly<Record<ExportablePlatform, number>> = {
+export const BASE_REQUEST_INTERVAL_MS: Readonly<Record<ConversationPlatform, number>> = {
   claude: 2000,
   chatgpt: 1200,
   gemini: 1500,
   deepseek: 1200,
-  grok: 1500
+  grok: 1500,
+  // Each read opens a whole page in the user's tab.
+  'google-ai-mode': 3000
 }
 
 export const MAX_INTERVAL_MS = 20_000
@@ -102,7 +104,7 @@ export interface AdaptiveThrottleOptions {
 }
 
 export function createThrottleState(
-  platform: ExportablePlatform | number,
+  platform: ConversationPlatform | number,
   now: number = Date.now()
 ): AdaptiveThrottleState {
   const base =
@@ -123,7 +125,7 @@ export function createThrottleState(
 /** Validate persisted state; anything malformed starts fresh for the platform. */
 export function restoreThrottleState(
   value: unknown,
-  platform: ExportablePlatform | number,
+  platform: ConversationPlatform | number,
   now: number = Date.now()
 ): AdaptiveThrottleState {
   const fresh = createThrottleState(platform, now)
@@ -184,7 +186,7 @@ export class AdaptiveThrottle {
   private turn: Promise<void> = Promise.resolve()
 
   constructor(
-    platformOrState: ExportablePlatform | number | AdaptiveThrottleState,
+    platformOrState: ConversationPlatform | number | AdaptiveThrottleState,
     options: AdaptiveThrottleOptions = {}
   ) {
     this.now = options.now ?? (() => Date.now())

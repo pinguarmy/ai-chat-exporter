@@ -62,9 +62,7 @@ export function getConversationListLoadMeta(value: unknown): ConversationListLoa
 /**
  * Detect platform from URL
  */
-export function detectPlatformFromUrl(
-  url: string
-): ConversationPlatform | null {
+export function detectPlatformFromUrl(url: string): ConversationPlatform | null {
   try {
     const parsed = new URL(url)
     if (parsed.hostname === 'chatgpt.com' || parsed.hostname === 'chat.openai.com') return 'chatgpt'

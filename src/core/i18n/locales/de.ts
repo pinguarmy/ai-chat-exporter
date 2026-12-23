@@ -101,6 +101,10 @@ export const popup = {
   'Toggle Theme': 'Darstellung wechseln',
   'Current Chat': 'Aktueller Chat',
   'Bulk Export': 'Sammel-Export',
+  'Open the AI Mode history panel, then refresh the list.':
+    'Öffnen Sie den Verlauf im KI-Modus und aktualisieren Sie dann die Liste.',
+  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
+    'Chats im KI-Modus werden nacheinander in diesem Tab geöffnet und als unbestätigte Kopien gespeichert. Lassen Sie dieses Popup geöffnet und den Tab unberührt, bis der Export fertig ist.',
   'No Chat Detected': 'Kein Chat erkannt',
   '{0} messages': '{0} Nachrichten',
   Unknown: 'Unbekannt',

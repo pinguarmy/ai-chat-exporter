@@ -393,12 +393,11 @@ export interface ExportOptions {
 /**
  * Represents an item in the conversation list for bulk export
  */
-export interface ConversationListItem {
+export interface ConversationListItem<P extends ConversationPlatform = ConversationPlatform> {
   id: string
   title: string
   url: string
-  /** Only providers whose account history can be listed and fetched by id. */
-  platform: ExportablePlatform
+  platform: P
   /** Optional: number of messages */
   messageCount?: number
   /** Optional: creation timestamp */
@@ -585,8 +584,15 @@ export function mergeExtensionSettings(settings?: Partial<ExtensionSettings>): E
   return { ...DEFAULT_SETTINGS, ...(settings || {}) }
 }
 
-/** Supported platforms for scheduled export */
-export type ExportablePlatform = 'chatgpt' | 'claude' | 'gemini' | 'deepseek' | 'grok'
+/**
+ * Platforms the background worker can read in a tab of its own: scheduled
+ * exports, background queues and export history. Google AI Mode is not one, its
+ * page is only reachable in the tab where the user opened the popup.
+ */
+export type ExportablePlatform = Exclude<ConversationPlatform, 'google-ai-mode'>
+
+/** A listed conversation the background worker may be asked to read. */
+export type BackgroundListItem = ConversationListItem<ExportablePlatform>
 
 /** Scheduled export configuration for a single platform */
 export interface PlatformScheduleConfig {

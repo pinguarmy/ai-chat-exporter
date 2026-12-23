@@ -1,6 +1,6 @@
 import type {
   Conversation,
-  ConversationListItem,
+  BackgroundListItem,
   ExportablePlatform,
   ExtensionSettings,
   ExportOptions
@@ -36,13 +36,13 @@ export interface ManualExportJob {
   providerTabIds?: number[]
   /** 1 once a rate-limit pause has been granted its single automatic resume. */
   autoResumes?: number
-  items: ConversationListItem[]
+  items: BackgroundListItem[]
   settings: ExtensionSettings
   completedIds: string[]
   failed: BulkFailedItem[]
   diagnosticCount?: number
   activeTabId?: number
-  activeDownload?: { id: number; item: ConversationListItem; filename: string }
+  activeDownload?: { id: number; item: BackgroundListItem; filename: string }
   updatedAt: number
 }
 

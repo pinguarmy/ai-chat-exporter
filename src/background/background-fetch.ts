@@ -3,7 +3,7 @@
  * readiness helpers shared with the scheduled-export runner.
  */
 import type { BackgroundConversationDetailRequest } from '../platform/background-messages'
-import type { Conversation, ConversationListItem, ExportablePlatform } from '../core/types'
+import type { Conversation, BackgroundListItem, ExportablePlatform } from '../core/types'
 import { hasUsableConversation } from '../core/bulk-conversation'
 import { rateLimitedResponse, readRateLimit } from '../core/provider-rate-limit'
 import { delay, isExportCancelledError, throwIfExportCancelled } from '../core/scheduled-export'
@@ -47,7 +47,7 @@ const foregroundDetailFetchControllers = new Map<string, AbortController>()
  * loaded conversation DOM.
  */
 export async function handleFetchConversationDetailInBackgroundTab(
-  item: ConversationListItem,
+  item: BackgroundListItem,
   signal?: AbortSignal,
   onManualTab?: (id?: number) => Promise<void>
 ): Promise<{
@@ -114,10 +114,10 @@ export async function handleFetchConversationDetailInBackgroundTab(
  * jobs call the underlying function directly with their own AbortSignal.
  */
 export async function handleForegroundConversationDetailRequest(
-  request: ConversationListItem | BackgroundConversationDetailRequest
+  request: BackgroundListItem | BackgroundConversationDetailRequest
 ): Promise<{ data?: Conversation; error?: string }> {
   const wrapped = request as BackgroundConversationDetailRequest
-  const item = wrapped.item ?? (request as ConversationListItem)
+  const item = wrapped.item ?? (request as BackgroundListItem)
   const requestId = typeof wrapped.requestId === 'string' ? wrapped.requestId : undefined
   if (!requestId) return handleFetchConversationDetailInBackgroundTab(item)
 

@@ -17,6 +17,7 @@ import { EXPORT_CANCELLED_MESSAGE } from '../../../src/core/export-cancel'
 import { MANUAL_JOB_KEY, type ManualExportJob } from '../../../src/platform/manual-export-job'
 import {
   mergeExtensionSettings,
+  type BackgroundListItem,
   type Conversation,
   type ConversationListItem
 } from '../../../src/core/types'
@@ -64,9 +65,9 @@ function makeJob(overrides: Partial<ManualExportJob> = {}): ManualExportJob {
     id: 'job-1',
     status: 'done',
     items: [
-      { id: 'a', title: 'Archived chat', platform: 'chatgpt' } as ConversationListItem,
-      { id: 'b', title: 'Broken chat', platform: 'chatgpt' } as ConversationListItem,
-      { id: 'c', title: 'Pending chat', platform: 'chatgpt' } as ConversationListItem
+      { id: 'a', title: 'Archived chat', platform: 'chatgpt' } as BackgroundListItem,
+      { id: 'b', title: 'Broken chat', platform: 'chatgpt' } as BackgroundListItem,
+      { id: 'c', title: 'Pending chat', platform: 'chatgpt' } as BackgroundListItem
     ],
     settings: mergeExtensionSettings({}),
     completedIds: ['a'],

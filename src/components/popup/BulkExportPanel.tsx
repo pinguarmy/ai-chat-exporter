@@ -131,6 +131,14 @@ export function BulkExportPanel({
         )}
       </div>
 
+      {platform === 'google-ai-mode' && (
+        <p className="message notice" role="note">
+          {T(
+            'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.'
+          )}
+        </p>
+      )}
+
       <BulkSelectionPanel
         locale={locale}
         T={T}

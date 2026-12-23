@@ -17,7 +17,7 @@ import { hasUsableConversation } from '../core/bulk-conversation'
 import { isExportCancelledError, throwIfExportCancelled } from '../core/export-cancel'
 import { readRateLimit, rateLimitedResponse } from '../core/provider-rate-limit'
 import { isLikelyProviderLoginUrl, PLATFORM_URLS } from '../core/scheduled-export'
-import type { Conversation, ConversationListItem, ExportablePlatform } from '../core/types'
+import type { Conversation, BackgroundListItem, ExportablePlatform } from '../core/types'
 
 const log = createLogger('Manual Export')
 
@@ -120,7 +120,7 @@ export function createManualProviderReader() {
   }
 
   async function read(
-    item: ConversationListItem,
+    item: BackgroundListItem,
     signal: AbortSignal,
     context: ManualReadContext
   ): Promise<ReadResult> {

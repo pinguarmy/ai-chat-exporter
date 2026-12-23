@@ -8,7 +8,7 @@
  */
 import type {
   Conversation,
-  ConversationListItem,
+  BackgroundListItem,
   ExportablePlatform,
   ExtensionSettings,
   ScheduledExportPlatformState,
@@ -326,7 +326,7 @@ async function fetchConversationList(
   tabId: number,
   signal: AbortSignal
 ): Promise<
-  { data?: ConversationListItem[]; error?: string; meta?: Record<string, unknown> } | undefined
+  { data?: BackgroundListItem[]; error?: string; meta?: Record<string, unknown> } | undefined
 > {
   let response
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -349,7 +349,7 @@ async function fetchConversationList(
 /** API detail first; an incomplete answer falls back to the conversation's own page. */
 async function readConversation(
   tabId: number,
-  item: ConversationListItem,
+  item: BackgroundListItem,
   signal: AbortSignal
 ): Promise<DetailResult> {
   const direct: DetailResult =

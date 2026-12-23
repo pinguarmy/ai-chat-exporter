@@ -96,6 +96,10 @@ export const popup = {
   'Toggle Theme': 'Toggle Theme',
   'Current Chat': 'Current Chat',
   'Bulk Export': 'Bulk Export',
+  'Open the AI Mode history panel, then refresh the list.':
+    'Open the AI Mode history panel, then refresh the list.',
+  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
+    'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.',
   'No Chat Detected': 'No Chat Detected',
   '{0} messages': '{0} messages',
   Unknown: 'Unknown',

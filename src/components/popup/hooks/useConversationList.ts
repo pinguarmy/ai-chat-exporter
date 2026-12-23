@@ -7,13 +7,16 @@
 import { useRef, useState } from 'react'
 import { readConversationHistory, withReadTimeout } from '../../../providers/provider-read'
 import { dedupeSelectionIds } from '../../../core/bulk-selection'
+import { isExportablePlatform } from '../../../core/scheduled-export'
 import type { MessageKey } from '../../../core/i18n'
 import type { ConversationListItem } from '../../../core/types'
 import {
+  detectPlatformFromUrl,
   getConversationListLoadMeta,
   targetTabs,
   type ConversationListLoadMeta
 } from '../popup-utils'
+import { ensureParserLoaded } from '../../../platform/on-demand-parser'
 import { sendBackgroundMessage } from '../../../platform/background-messages'
 
 export function useConversationList() {
@@ -48,6 +51,8 @@ export function useConversationList() {
       const [tab] = await targetTabs()
       if (!tab?.id) return
       const tabId = tab.id
+      const platform = detectPlatformFromUrl(tab.url ?? '')
+      if (platform) await ensureParserLoaded(tabId, platform)
 
       const applyList = async (
         list: ConversationListItem[],
@@ -73,6 +78,8 @@ export function useConversationList() {
           'History loading timed out. Showing only visible sidebar conversations; refresh to retry.'
         )
       }
+      if (platform === 'google-ai-mode' && !(response.data as unknown[] | undefined)?.length)
+        setConversationListNotice('Open the AI Mode history panel, then refresh the list.')
       await applyList(
         response.data as ConversationListItem[],
         getConversationListLoadMeta(response.meta)
@@ -96,7 +103,7 @@ export function useConversationList() {
     isLatest = () => true
   ) => {
     const sourcePlatform = list[0]?.platform
-    if (!sourcePlatform) {
+    if (!sourcePlatform || !isExportablePlatform(sourcePlatform)) {
       setExportedConversationIds([])
       return
     }

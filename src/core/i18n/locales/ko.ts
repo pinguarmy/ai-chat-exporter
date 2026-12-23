@@ -98,6 +98,10 @@ export const popup = {
   'Toggle Theme': '테마 전환',
   'Current Chat': '현재 채팅',
   'Bulk Export': '일괄 내보내기',
+  'Open the AI Mode history panel, then refresh the list.':
+    'AI 모드 기록 패널을 연 다음 목록을 새로고침하세요.',
+  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
+    'AI 모드 대화는 이 탭에서 하나씩 열리며 검증되지 않은 사본으로 저장됩니다. 내보내기가 끝날 때까지 이 팝업을 열어 두고 탭을 조작하지 마세요.',
   'No Chat Detected': '채팅이 감지되지 않음',
   '{0} messages': '메시지 {0}개',
   Unknown: '알 수 없음',

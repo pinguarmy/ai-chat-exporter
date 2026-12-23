@@ -8,6 +8,8 @@ import { hasUsableConversation } from '../../core/bulk-conversation'
 import { throwIfExportCancelled } from '../../core/export-cancel'
 import { ProviderRateLimitError, readRateLimit } from '../../core/provider-rate-limit'
 import type { Conversation, ConversationListItem } from '../../core/types'
+import { isExportablePlatform } from '../../core/scheduled-export'
+import { fetchConversationInPage } from './in-page-fetch'
 import { sendBackgroundMessage } from '../../platform/background-messages'
 
 interface FetcherOptions {
@@ -25,6 +27,8 @@ export function createConversationFetcher({
 }: FetcherOptions) {
   return async (convItem: ConversationListItem): Promise<Conversation> => {
     throwIfExportCancelled(signal)
+    const { platform } = convItem
+    if (!isExportablePlatform(platform)) return fetchConversationInPage(tabId, convItem, signal)
     let directError: string | null
     let directRateLimit: ReturnType<typeof readRateLimit>
     try {
@@ -63,7 +67,7 @@ export function createConversationFetcher({
     try {
       const backgroundResponse = await sendBackgroundMessage({
         type: 'FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB',
-        data: { item: convItem, requestId }
+        data: { item: { ...convItem, platform }, requestId }
       })
       throwIfExportCancelled(signal)
       const backgroundRateLimit = readRateLimit(backgroundResponse)

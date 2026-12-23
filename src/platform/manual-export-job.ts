@@ -1,6 +1,6 @@
 import type {
   Conversation,
-  ConversationListItem,
+  BackgroundListItem,
   ExportablePlatform,
   ExtensionSettings,
   ExportOptions,
@@ -45,7 +45,7 @@ export interface ManualReadContext {
 }
 interface JobDependencies {
   read: (
-    item: ConversationListItem,
+    item: BackgroundListItem,
     signal: AbortSignal,
     context: ManualReadContext
   ) => Promise<{ data?: Conversation; error?: string; meta?: unknown }>
@@ -184,7 +184,7 @@ export async function resumeManualJobFromAlarm(): Promise<void> {
 }
 
 export async function startManualJob(
-  items: ConversationListItem[],
+  items: BackgroundListItem[],
   settings: ExtensionSettings,
   resume = false
 ): Promise<ManualExportJob> {
@@ -327,7 +327,7 @@ async function run(
     await persist()
   }
   /** Read one item, backing off and retrying it on throttles. `null` = paused. */
-  const readWithBackoff = async (item: ConversationListItem): Promise<Conversation | null> => {
+  const readWithBackoff = async (item: BackgroundListItem): Promise<Conversation | null> => {
     const throttle = throttleFor(item.platform)
     const context: ManualReadContext = {
       onTab: async id => {
@@ -422,7 +422,7 @@ async function run(
       await dependencies.record({
         id: conversation.id,
         title: conversation.title,
-        platform: conversation.platform,
+        platform: item.platform,
         filename: actualFilename,
         exportedAt: Date.now()
       })

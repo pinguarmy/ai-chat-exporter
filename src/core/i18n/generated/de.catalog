@@ -73,6 +73,8 @@
 "Darstellung wechseln",
 "Aktueller Chat",
 "Sammel-Export",
+"Öffnen Sie den Verlauf im KI-Modus und aktualisieren Sie dann die Liste.",
+"Chats im KI-Modus werden nacheinander in diesem Tab geöffnet und als unbestätigte Kopien gespeichert. Lassen Sie dieses Popup geöffnet und den Tab unberührt, bis der Export fertig ist.",
 "Kein Chat erkannt",
 "{0} Nachrichten",
 "Unbekannt",

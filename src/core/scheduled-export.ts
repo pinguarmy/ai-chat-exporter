@@ -20,6 +20,11 @@ export const ALL_PLATFORMS: ExportablePlatform[] = [
   'grok'
 ]
 
+/** Whether the background worker can read this platform in a tab of its own. */
+export function isExportablePlatform(platform: unknown): platform is ExportablePlatform {
+  return ALL_PLATFORMS.includes(platform as ExportablePlatform)
+}
+
 /** Platform home pages opened in an inactive tab for a scheduled run. */
 export const PLATFORM_URLS: Record<ExportablePlatform, string> = {
   chatgpt: 'https://chatgpt.com/',

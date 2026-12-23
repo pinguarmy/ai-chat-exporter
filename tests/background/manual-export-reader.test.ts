@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest'
-import type { ConversationListItem } from '../../src/core/types'
+import type { BackgroundListItem } from '../../src/core/types'
 
 interface TabsApi {
   query: Mock
@@ -24,7 +24,7 @@ const conversation = (id: string) => ({
   sourceCompleteness: 'verified',
   messages: [{ id: 'm', role: 'assistant', content: 'answer' }]
 })
-const itemFor = (id: string, platform: ConversationListItem['platform'] = 'chatgpt') => ({
+const itemFor = (id: string, platform: BackgroundListItem['platform'] = 'chatgpt') => ({
   id,
   title: `Chat ${id}`,
   platform,

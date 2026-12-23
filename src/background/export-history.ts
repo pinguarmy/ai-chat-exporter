@@ -5,7 +5,7 @@
 import type { Conversation, ExportablePlatform } from '../core/types'
 import { isConversationComplete } from '../core/conversation-integrity'
 import { clearPlatformHistory, getExportedIds, markAsExported } from '../platform/export-history'
-import { ALL_PLATFORMS } from '../core/scheduled-export'
+import { ALL_PLATFORMS, isExportablePlatform } from '../core/scheduled-export'
 import { SCHEDULED_STATUS_KEY, lastRunKey } from './scheduled-export'
 import { createLogger, errorName } from '../core/logger'
 
@@ -28,12 +28,13 @@ export async function handleExportRequest(data: {
       return { error: 'No conversation data provided' }
     }
 
-    const conversationId = data.conversation.id
+    const { id: conversationId, platform } = data.conversation
+    if (!isExportablePlatform(platform)) return { error: 'Unsupported platform' }
 
     // Track this completed export so scheduled scans can deduplicate it.
     await markAsExported({
       id: conversationId,
-      platform: data.conversation.platform,
+      platform,
       title: data.conversation.title,
       exportedAt: Date.now(),
       filename: data.filename || ''

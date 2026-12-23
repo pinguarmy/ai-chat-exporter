@@ -17,6 +17,7 @@ import {
   type RateLimitSignal
 } from '../../../core/provider-rate-limit'
 import { exportConversationFile } from '../../../platform/export-download'
+import { isExportablePlatform } from '../../../core/scheduled-export'
 import { buildExportOptions } from '../../../core/export-options'
 import { isExportCancelledError } from '../../../core/export-cancel'
 import {
@@ -27,6 +28,7 @@ import {
 import { mergeExtensionSettings } from '../../../core/types'
 import type { ManualExportJob } from '../../../platform/manual-export-job'
 import type {
+  BackgroundListItem,
   BulkExportProgress,
   Conversation,
   ConversationListItem,
@@ -145,12 +147,18 @@ export function useBulkExport({
         setBulkFailedItems([])
       }
 
-      if (format === 'markdown' && !settings?.askForSaveLocation) {
+      const backgroundItems = eligibleConversations.filter((item): item is BackgroundListItem =>
+        isExportablePlatform(item.platform)
+      )
+      // Chats read in the user's tab cannot be verified: they are saved as
+      // labelled copies and never enter the export history.
+      const readInPage = backgroundItems.length < eligibleConversations.length
+      if (format === 'markdown' && !settings?.askForSaveLocation && !readInPage) {
         setLoading(true)
         try {
           const result = await sendBackgroundMessage({
             type: 'START_MANUAL_EXPORT',
-            data: { items: eligibleConversations, settings: mergeExtensionSettings(settings || {}) }
+            data: { items: backgroundItems, settings: mergeExtensionSettings(settings || {}) }
           })
           if (result?.error) throw new Error(result.error)
           setManualJob(requireManualJob(result))
@@ -180,6 +188,10 @@ export function useBulkExport({
 
         const exportOptions = buildExportOptions(format, settings ?? undefined)
         if (format === 'pdf') exportOptions.pdfRenderMode = 'bulk'
+        if (readInPage) {
+          exportOptions.archiveBundle = false
+          exportOptions.includeRawPayload = false
+        }
 
         const fetchConversation = createConversationFetcher({
           tabId: tab.id,
@@ -300,7 +312,7 @@ export function useBulkExport({
 
             const conv = result.conversation
             const integrity = analyzeConversationIntegrity(conv)
-            if (!isConversationExportable(conv))
+            if (!readInPage && !isConversationExportable(conv))
               throw new Error(conversationIntegrityError(integrity))
 
             await exportConversationFile(conv, exportOptions, settings ?? undefined, {
@@ -312,9 +324,10 @@ export function useBulkExport({
             completed++
             consecutiveFailures = 0
             newlyCompletedIds.push(conv.id)
-            setExportedConversationIds(previous =>
-              previous.includes(conv.id) ? previous : [...previous, conv.id]
-            )
+            if (!readInPage)
+              setExportedConversationIds(previous =>
+                previous.includes(conv.id) ? previous : [...previous, conv.id]
+              )
             currentConversationFetch = nextConversationFetch ?? currentConversationFetch
           } catch (err) {
             if (controller.signal.aborted || isExportCancelledError(err)) {

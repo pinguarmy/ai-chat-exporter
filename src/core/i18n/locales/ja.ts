@@ -99,6 +99,10 @@ export const popup = {
   'Toggle Theme': 'テーマを切り替え',
   'Current Chat': '現在のチャット',
   'Bulk Export': '一括エクスポート',
+  'Open the AI Mode history panel, then refresh the list.':
+    'AI モードの履歴パネルを開いてから、一覧を更新してください。',
+  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
+    'AI モードのチャットはこのタブで順番に開かれ、未検証のコピーとして保存されます。エクスポートが終わるまでこのポップアップを開いたままにし、タブを操作しないでください。',
   'No Chat Detected': 'チャットが検出されません',
   '{0} messages': '{0} 件のメッセージ',
   Unknown: '不明',

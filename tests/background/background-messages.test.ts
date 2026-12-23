@@ -8,7 +8,7 @@ import {
   type BackgroundRequestOf,
   type BackgroundRequestType
 } from '../../src/platform/background-messages'
-import { DEFAULT_SETTINGS, type ConversationListItem } from '../../src/core/types'
+import { DEFAULT_SETTINGS, type BackgroundListItem } from '../../src/core/types'
 import {
   createStorageArea,
   type RuntimeMessageListener,
@@ -16,7 +16,7 @@ import {
   type StorageData
 } from '../helpers/chrome-mock'
 
-const item: ConversationListItem = {
+const item: BackgroundListItem = {
   id: 'c1',
   title: 'Synthetic',
   url: 'https://chatgpt.com/c/c1',

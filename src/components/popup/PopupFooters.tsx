@@ -28,6 +28,8 @@ interface BulkFooterProps {
   settings: ExtensionSettings | null
   loading: boolean
   bulkEligibleCount: number
+  /** Unverified copies cannot be packed as archives. */
+  allowArchive: boolean
   handleOptionChange: OptionChangeHandler
   handleBulkExport: () => void
 }
@@ -40,6 +42,7 @@ export function BulkFooter({
   settings,
   loading,
   bulkEligibleCount,
+  allowArchive,
   handleOptionChange,
   handleBulkExport
 }: BulkFooterProps) {
@@ -49,8 +52,10 @@ export function BulkFooter({
         value={format}
         onChange={setFormat}
         disabled={loading}
-        archiveBundle={settings?.archiveBundle}
-        onArchiveChange={value => handleOptionChange('archiveBundle', value)}
+        archiveBundle={allowArchive && settings?.archiveBundle}
+        onArchiveChange={
+          allowArchive ? value => handleOptionChange('archiveBundle', value) : undefined
+        }
         locale={locale}
       />
       <ExportButton

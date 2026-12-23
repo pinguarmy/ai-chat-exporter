@@ -95,6 +95,10 @@ export const popup = {
   'Toggle Theme': '切換主題',
   'Current Chat': '目前聊天',
   'Bulk Export': '批次匯出',
+  'Open the AI Mode history panel, then refresh the list.':
+    '請先開啟 AI Mode 的歷史記錄面板，再重新整理清單。',
+  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
+    'AI Mode 的對話會在目前分頁中逐一開啟，並儲存為未驗證副本。匯出完成前請保持此彈出視窗開啟，不要操作該分頁。',
   'No Chat Detected': '未偵測到聊天',
   '{0} messages': '{0} 則訊息',
   Unknown: '未知',

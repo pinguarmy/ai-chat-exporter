@@ -17,7 +17,7 @@
  */
 import type {
   Conversation,
-  ConversationListItem,
+  BackgroundListItem,
   ExportablePlatform,
   ExtensionSettings,
   BackgroundAssetRef
@@ -29,12 +29,12 @@ import type { ManualExportJob } from './manual-export-job'
 export type TransferableConversation = Omit<Conversation, 'rawProviderPayload'>
 
 export interface BackgroundConversationDetailRequest {
-  item: ConversationListItem
+  item: BackgroundListItem
   requestId?: string
 }
 
 export interface StartManualExportData {
-  items?: ConversationListItem[]
+  items?: BackgroundListItem[]
   settings?: ExtensionSettings
   /** Resume the persisted job; `items` and `settings` are then ignored. */
   resume?: boolean
@@ -62,7 +62,7 @@ export interface BackgroundMessageSpec {
   PATCH_SETTINGS: Spec<Partial<ExtensionSettings>, ExtensionSettings>
   EXPORT_REQUEST: Spec<ExportRequestData, string>
   FETCH_CONVERSATION_DETAIL_IN_BACKGROUND_TAB: Spec<
-    ConversationListItem | BackgroundConversationDetailRequest,
+    BackgroundListItem | BackgroundConversationDetailRequest,
     Conversation
   >
   CANCEL_BACKGROUND_CONVERSATION_FETCH: Spec<{ requestId?: string }, boolean>
