@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:browser": "node scripts/extension-smoke.mjs && node scripts/pdf-multilingual-regression.mjs && node scripts/pdf-diagram-regression.mjs",
+    "test:browser": "node scripts/extension-smoke.mjs && node scripts/google-ai-mode-regression.mjs && node scripts/pdf-multilingual-regression.mjs && node scripts/pdf-diagram-regression.mjs",
     "test:services": "node --test services/feedback/backend.test.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:tests": "tsc -p tsconfig.tests.json",

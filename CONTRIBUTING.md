@@ -16,7 +16,7 @@ npm run test:coverage  # tests with coverage floors
 npm run test:services  # feedback Worker tests (Node 22.5+)
 npm run build          # Chrome/Edge, Firefox and source packages
 npm run lint:firefox   # web-ext lint of the Firefox package (after build)
-npm run test:browser   # Chromium smoke and multilingual PDF check (after build)
+npm run test:browser   # Chromium smoke, AI Mode and PDF checks (after build)
 ```
 
 Source code is layered; ESLint enforces the boundaries described in [src/README.md](src/README.md). Tests mirror that layout ([tests/README.md](tests/README.md)).

@@ -168,6 +168,19 @@ it('stops at Google’s human check instead of retrying into it', async () => {
   expect(hook.result.current.bulkProgress.failed).toBe(1)
 })
 
+it('pauses when the parser meets the human check', async () => {
+  reply = () => ({
+    error: 'AI_CHAT_EXPORTER_RATE_LIMITED',
+    meta: { rateLimited: true, retryAfterMs: 1_800_000 }
+  })
+  const { start, hook } = setup()
+  const finished = start()
+  await advance(5_000)
+  await finished
+  expect(sent).toEqual(['thread-a'])
+  expect(hook.result.current.bulkProgress.failed).toBe(1)
+})
+
 it('stops while a chat is still opening', async () => {
   reply = () => new Promise(() => {})
   const { start, run } = setup()

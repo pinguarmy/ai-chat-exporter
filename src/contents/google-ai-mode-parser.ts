@@ -4,11 +4,27 @@
  */
 import type { Conversation, ConversationListItem } from '../core/types'
 import type { ProviderParser } from '../providers/provider-parser'
+import { isProviderRateLimitError } from '../core/provider-rate-limit'
+import {
+  fetchHistory,
+  historyListItem,
+  type HistoryThread
+} from '../providers/google-ai-mode/history'
 import { parseGoogleAiModePage, turnElements } from '../providers/google-ai-mode/page'
+import {
+  readThreadInFrame,
+  ThreadReadReplacedError
+} from '../providers/google-ai-mode/thread-frame'
 import { listThreads, loadAllThreads, openThread } from '../providers/google-ai-mode/threads'
 import { registerParserMessageHandler } from '../providers/parser-runtime'
 
 export class GoogleAiModeParser implements ProviderParser {
+  /** Threads with the token that opens each one; memory of this page only. */
+  private history = new Map<string, HistoryThread>()
+  private listSource: 'api' | 'sidebar' = 'sidebar'
+  /** No history, or clicking worked where the frame had failed: click from now on. */
+  private frameUnusable = false
+
   isConversationPage(): boolean {
     return turnElements().length > 0
   }
@@ -25,20 +41,62 @@ export class GoogleAiModeParser implements ProviderParser {
     return listThreads()
   }
 
-  fetchAllConversations(): Promise<ConversationListItem[]> {
-    return loadAllThreads()
+  async fetchAllConversations(): Promise<ConversationListItem[]> {
+    try {
+      await this.loadHistory()
+    } catch {
+      this.history.clear()
+    }
+    this.frameUnusable = !this.history.size
+    this.listSource = this.history.size ? 'api' : 'sidebar'
+    if (!this.history.size) return loadAllThreads()
+    // The panel can already show a chat started after the list was made.
+    const extra = listThreads().filter(item => !this.history.has(item.id))
+    return [...extra, ...Array.from(this.history.values(), thread => historyListItem(thread))]
   }
 
-  /** The panel does not say whether older threads exist. */
+  /** Neither the request nor the panel says whether older threads exist. */
   getConversationListMeta(): Record<string, unknown> {
-    return { source: 'sidebar', complete: false }
+    return { source: this.listSource, complete: false }
   }
 
-  /** Opens the thread in this tab, then reads it; never answers with another thread. */
+  private async loadHistory(): Promise<void> {
+    this.history = new Map((await fetchHistory()).map(thread => [thread.id, thread]))
+  }
+
+  /**
+   * Reads the thread in a hidden frame, or by opening it in this tab when that
+   * does not work; never answers with another thread.
+   */
   async fetchConversationDetail(id: string): Promise<Conversation | null> {
-    await openThread(id)
-    const conversation = parseGoogleAiModePage()
-    return conversation?.id === id ? conversation : null
+    // A reload of the page loses the tokens that the list request returned.
+    if (!this.history.size && !this.frameUnusable)
+      await this.loadHistory().catch(error => {
+        if (isProviderRateLimitError(error)) throw error
+        this.frameUnusable = true
+      })
+    const thread = this.history.get(id)
+    const accept = (conversation: Conversation | null) =>
+      conversation?.id === id ? conversation : null
+
+    let frameError: unknown
+    if (thread && !this.frameUnusable) {
+      try {
+        return accept(
+          await readThreadInFrame(thread, (root, url) => parseGoogleAiModePage(root, url, thread))
+        )
+      } catch (error) {
+        if (isProviderRateLimitError(error) || error instanceof ThreadReadReplacedError) throw error
+        frameError = error
+      }
+    }
+    try {
+      await openThread(id, thread?.firstQuestion)
+    } catch (error) {
+      throw frameError ?? error
+    }
+    if (frameError) this.frameUnusable = true
+    return accept(parseGoogleAiModePage(document, location.href, thread))
   }
 
   /** Threads stay readable without an account; there is only no history then. */

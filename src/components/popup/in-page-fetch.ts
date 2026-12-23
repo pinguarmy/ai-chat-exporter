@@ -1,12 +1,12 @@
 /**
- * Bulk reads for a provider whose chats can only be opened in the user's own
- * tab (Google AI Mode): there is no detail request and no host permission for a
- * background tab, so the page's parser opens each chat and reads it.
+ * Bulk reads for a provider whose chats can only be read inside the user's own
+ * tab (Google AI Mode): there is no transcript request and no host permission
+ * for a background tab, so the page's parser loads each chat and reads it.
  */
 import { ensureParserLoaded } from '../../platform/on-demand-parser'
 import { asUnverifiedCopy } from '../../core/export-scope'
 import { throwIfExportCancelled } from '../../core/export-cancel'
-import { ProviderRateLimitError } from '../../core/provider-rate-limit'
+import { ProviderRateLimitError, readRateLimit } from '../../core/provider-rate-limit'
 import type { Conversation, ConversationListItem } from '../../core/types'
 import { detectPlatformFromUrl } from './popup-utils'
 
@@ -85,6 +85,8 @@ export async function fetchConversationInPage(
       await abortable(delay(POLL_MS), signal)
       continue
     }
+    const limit = readRateLimit(response)
+    if (limit.rateLimited) throw new ProviderRateLimitError(limit.retryAfterMs)
     if (response?.error) throw new Error(response.error)
     const conversation = response?.data
     if (conversation?.id !== item.id || !conversation.messages.some(m => m.content.trim()))

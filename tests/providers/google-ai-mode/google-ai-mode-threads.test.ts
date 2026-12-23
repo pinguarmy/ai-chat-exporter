@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Opening AI Mode history threads: a simulated page that switches chats (jsdom, fake timers). */
+/** Opening AI Mode threads without the history request: a simulated page that switches chats (jsdom, fake timers). */
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -41,6 +41,10 @@ beforeEach(async () => {
   vi.stubGlobal('chrome', {
     runtime: { onMessage: { addListener: (l: Listener) => listeners.push(l) } }
   })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('', { status: 404 }))
+  )
   vi.resetModules()
   await import('../../../src/contents/google-ai-mode-parser')
 })

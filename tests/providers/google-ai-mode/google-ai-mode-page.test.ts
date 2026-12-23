@@ -39,12 +39,11 @@ describe('AI Mode addresses', () => {
     ['not a url', false]
   ])('%s -> %s', (url, expected) => expect(isGoogleAiModeUrl(url)).toBe(expected))
 
-  it('keeps no session parameter or query in the exported address', () => {
-    expect(conversationUrl(URL_WITH_SESSION, 'thread-synthetic-1')).toBe(
-      'https://www.google.com/search?udm=50&mtid=thread-synthetic-1'
-    )
+  it('offers only an address that opens the chat, without session or query', () => {
+    // Google ignores an own thread's id without its state token.
+    expect(conversationUrl(URL_WITH_SESSION)).toBe('')
     expect(
-      conversationUrl('https://www.google.com/search?smstk=s&smstidx=0&q=p&udm=50&ved=1', null)
+      conversationUrl('https://www.google.com/search?smstk=s&smstidx=0&q=p&udm=50&ved=1')
     ).toBe('https://www.google.com/search?udm=50&smstk=s&smstidx=0')
   })
 

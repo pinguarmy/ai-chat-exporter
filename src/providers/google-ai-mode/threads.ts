@@ -1,17 +1,23 @@
 /**
- * The history panel, and opening a thread from it.
- *
- * Threads are buttons without an address, and Google documents no request for
- * them, so a bulk export opens each one in the user's tab, as a click would,
- * and reads the page once it provably shows that thread.
+ * The history panel, and opening a thread from it as a click would. This is the
+ * fallback for when the history request (history.ts) or the hidden frame
+ * (thread-frame.ts) does not work.
  */
 import type { ConversationListItem } from '../../core/types'
-import { conversationUrl, currentThreadId, openThreadIds, threadTitle, turnElements } from './page'
+import {
+  currentThreadId,
+  openThreadIds,
+  startsWithQuestion,
+  threadTitle,
+  turnElements
+} from './page'
 
 const LIST = '[data-xid="threads-list-root"]'
 const POLL_MS = 250
 /** The conversation must not change for this long before it is read. */
 const SETTLED_MS = 1500
+/** Extra patience while the oldest turns are not on the page yet. */
+const OLDER_TURNS_MS = 6_000
 const OPEN_TIMEOUT_MS = 25_000
 const MAX_SCROLLS = 40
 
@@ -32,7 +38,7 @@ export function listThreads(): ConversationListItem[] {
     items.set(id, {
       id,
       title: threadTitle(id) ?? 'Untitled Conversation',
-      url: conversationUrl(location.href, id),
+      url: new URL('/search?udm=50', location.href).href,
       platform: 'google-ai-mode'
     })
   }
@@ -53,15 +59,48 @@ export async function loadAllThreads(): Promise<ConversationListItem[]> {
 }
 
 /** Changes whenever a turn is added or its text grows. */
-function pageState(): string {
-  const turns = turnElements()
+function pageState(root: ParentNode): string {
+  const turns = turnElements(root)
   // The page marks the newest turn; without it older or newer turns are pending.
   if (!turns.length || !turns.at(-1)?.hasAttribute('data-last-turn')) return ''
   return turns.map(turn => turn.textContent?.length ?? 0).join()
 }
 
-/** Resolve once the page shows exactly thread `id` and has stopped changing. */
-export async function openThread(id: string, timeoutMs = OPEN_TIMEOUT_MS): Promise<void> {
+/**
+ * Wait until `find` returns the page showing the thread and that page has
+ * stopped changing. Long threads load their oldest turns on scrolling up; while
+ * the first one is not the thread's opening question, more time is allowed.
+ */
+export async function waitForThread(
+  find: () => ParentNode | null,
+  timeoutMs: number,
+  openingQuestion?: string
+): Promise<ParentNode> {
+  const deadline = Date.now() + timeoutMs
+  let state = ''
+  let since = Date.now()
+  while (Date.now() < deadline) {
+    await wait(POLL_MS)
+    const root = find()
+    const next = root ? pageState(root) : ''
+    if (next !== state) {
+      state = next
+      since = Date.now()
+    } else if (root && state) {
+      const settled = startsWithQuestion(root, openingQuestion) ? SETTLED_MS : OLDER_TURNS_MS
+      if (Date.now() - since >= settled) return root
+    }
+    if (root && state) turnElements(root)[0].scrollIntoView?.({ block: 'start' })
+  }
+  throw new ThreadOpenError('Provider read timed out')
+}
+
+/** Click thread `id` in the panel; resolve once the page shows exactly that thread. */
+export async function openThread(
+  id: string,
+  openingQuestion?: string,
+  timeoutMs = OPEN_TIMEOUT_MS
+): Promise<void> {
   const showsThread = () => {
     const ids = openThreadIds()
     return ids.length ? ids.length === 1 && ids[0] === id : currentThreadId() === id
@@ -73,18 +112,10 @@ export async function openThread(id: string, timeoutMs = OPEN_TIMEOUT_MS): Promi
     previousTurns = turnElements()
     button.click()
   }
-  const deadline = Date.now() + timeoutMs
-  let state = ''
-  let since = Date.now()
-  while (Date.now() < deadline) {
-    await wait(POLL_MS)
+  await waitForThread(
     // The id can change before the old conversation has left the page.
-    const ready = showsThread() && !previousTurns.some(turn => turn.isConnected)
-    const next = ready ? pageState() : ''
-    if (next !== state) {
-      state = next
-      since = Date.now()
-    } else if (state && Date.now() - since >= SETTLED_MS) return
-  }
-  throw new ThreadOpenError('Provider read timed out')
+    () => (showsThread() && !previousTurns.some(turn => turn.isConnected) ? document : null),
+    timeoutMs,
+    openingQuestion
+  )
 }

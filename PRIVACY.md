@@ -95,8 +95,11 @@ The extension accesses the following AI platforms using your existing signed-in 
 
 On Google Search the extension has no standing access. Only when you open the
 popup on an AI Mode page does it read that tab: the chat shown there and the
-titles in its history panel. A bulk export of AI Mode chats opens the chats you
-selected in the same tab. It sends no requests of its own to Google.
+titles in its history panel. When you open the **Bulk** tab there, it asks Google
+for your list of AI Mode chats, and a bulk export loads the chats you selected in
+an invisible frame of the same tab, both with your existing signed-in session. The
+tokens Google returns for opening those chats stay in that page's memory and are
+never exported, stored or logged.
 
 No export data is sent to extension-operated servers. No analytics, telemetry, or tracking.
 
@@ -138,7 +141,7 @@ computer; delete those files separately if you no longer want them.
 |------------|---------|
 | `storage` | Store export preferences, export records and progress, and the conversation opened in preview |
 | `activeTab` | Access the current tab when you open the popup or click export |
-| `scripting` | Read a Google Search AI Mode chat in the current tab after you open the popup there |
+| `scripting` | Read Google Search AI Mode chats in the current tab after you open the popup there |
 | `downloads` | Save exported files to your computer |
 | `alarms` | Check enabled export schedules and resume a paused background export |
 | `lh3.googleusercontent.com`, `lh3.google.com` (optional) | Download Gemini generated images into PDF, HTML and ZIP exports; requested from the export click only when needed |

@@ -101,8 +101,10 @@ export const popup = {
   'Bulk Export': '一括エクスポート',
   'Open the AI Mode history panel, then refresh the list.':
     'AI モードの履歴パネルを開いてから、一覧を更新してください。',
-  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
-    'AI モードのチャットはこのタブで順番に開かれ、未検証のコピーとして保存されます。エクスポートが終わるまでこのポップアップを開いたままにし、タブを操作しないでください。',
+  'AI Mode chats are read one after another inside this tab and saved as unverified copies. Keep this popup and the tab open until the export finishes.':
+    'AI モードのチャットはこのタブ内で 1 件ずつ読み取られ、未検証のコピーとして保存されます。書き出しが終わるまで、このポップアップとタブを開いたままにしてください。',
+  'These are the chats Google lists in your AI Mode history. Google does not say whether older ones exist.':
+    'Google が AI モードの履歴に表示しているチャットです。これより古いチャットがあるかどうかは Google から示されません。',
   'No Chat Detected': 'チャットが検出されません',
   '{0} messages': '{0} 件のメッセージ',
   Unknown: '不明',

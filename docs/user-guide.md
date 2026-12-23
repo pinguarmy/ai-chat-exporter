@@ -33,20 +33,27 @@ Open a chat in Google Search **AI Mode** (your own or a shared link), then open 
 popup and export it. Questions, quoted selections, headings, lists, tables, code,
 formulas and sources are kept. Google offers no data to check a chat against, so the
 file is always an [unverified copy](#chats-that-cannot-be-verified) of what the page
-shows. The page gives no dates, and lists only the main page of a citation such as
-"Example +2". The extension runs on Google Search only when you open its popup there.
+shows. Messages have no dates, and only the main page is listed for a citation such as
+"Example +2". Google offers no address that reopens one of your own chats, so the file
+has no "Open original chat" link; shared chats keep theirs. The extension runs on
+Google Search only when you open its popup there.
 
-To export several chats, open the AI Mode history panel, then the **Bulk** tab. The
-page has no address for a single chat, so the exporter opens the selected chats one
-after another in that tab, waits until each has finished loading, and saves it. Keep
-the popup open and leave the tab alone meanwhile. The list holds only what the panel
-shows and may not be your whole history. If Google asks you to confirm that you are
-human, the run stops; confirm it, then use **Retry failed**. ZIP archives, background
-runs and scheduled exports are not available for AI Mode, and these chats are not
-counted as archived.
+To export several chats, open the popup on any AI Mode page and choose the **Bulk** tab.
+The list comes from the same request that fills Google's own history panel, with the
+date of each chat, so the panel need not be open. Google does not say whether older
+chats exist beyond it. The selected chats are loaded one after another in an invisible
+frame of that page and saved; the chat you are looking at stays as it is. Keep the
+popup and the tab open meanwhile.
 
-This was built from one saved AI Mode page. Opening chats from the panel was tested on
-a simulated page only, not yet with a signed-in Google account.
+If the list request fails, the list shows what the history panel shows. If the frame
+fails, the chats are opened in the tab itself, one after another. If Google asks you to
+confirm that you are human, the run stops; confirm it, then use **Retry failed**. ZIP
+archives, background runs and scheduled exports are not available for AI Mode, and
+these chats are not counted as archived.
+
+This was built from one saved AI Mode page and from published descriptions of Google's
+history request. Bulk export was tested on simulated pages only, not yet with a
+signed-in Google account.
 
 ## Export selected messages
 

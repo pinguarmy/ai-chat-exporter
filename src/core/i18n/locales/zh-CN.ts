@@ -97,8 +97,10 @@ export const popup = {
   'Bulk Export': '批量导出',
   'Open the AI Mode history panel, then refresh the list.':
     '请先打开 AI Mode 的历史记录面板，再刷新列表。',
-  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
-    'AI Mode 的对话会在当前标签页里逐条打开，并保存为未验证副本。导出完成前请保持此弹窗打开，不要操作该标签页。',
+  'AI Mode chats are read one after another inside this tab and saved as unverified copies. Keep this popup and the tab open until the export finishes.':
+    'AI Mode 的对话会在当前标签页内逐条读取，并保存为未验证副本。导出完成前请保持此弹窗和该标签页打开。',
+  'These are the chats Google lists in your AI Mode history. Google does not say whether older ones exist.':
+    '这些是谷歌在 AI Mode 历史记录中列出的对话。谷歌没有说明是否还有更早的对话。',
   'No Chat Detected': '未检测到聊天',
   '{0} messages': '{0} 条消息',
   Unknown: '未知',

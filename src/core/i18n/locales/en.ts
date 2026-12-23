@@ -98,8 +98,10 @@ export const popup = {
   'Bulk Export': 'Bulk Export',
   'Open the AI Mode history panel, then refresh the list.':
     'Open the AI Mode history panel, then refresh the list.',
-  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
-    'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.',
+  'AI Mode chats are read one after another inside this tab and saved as unverified copies. Keep this popup and the tab open until the export finishes.':
+    'AI Mode chats are read one after another inside this tab and saved as unverified copies. Keep this popup and the tab open until the export finishes.',
+  'These are the chats Google lists in your AI Mode history. Google does not say whether older ones exist.':
+    'These are the chats Google lists in your AI Mode history. Google does not say whether older ones exist.',
   'No Chat Detected': 'No Chat Detected',
   '{0} messages': '{0} messages',
   Unknown: 'Unknown',

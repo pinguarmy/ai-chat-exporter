@@ -17,7 +17,7 @@ const THREAD_ID = /^[\w-]{8,64}$/
 
 export const turnElements = (root: ParentNode = document) => Array.from(root.querySelectorAll(TURN))
 
-const validThreadId = (value: string | null | undefined) =>
+export const validThreadId = (value: string | null | undefined) =>
   value && THREAD_ID.test(value) ? value : null
 
 /** Every place where the page names the open thread; they can disagree while it switches. */
@@ -44,20 +44,37 @@ export function currentThreadId(root: ParentNode = document, url = location.href
   }
 }
 
-/** Address of the conversation without the page's session and tracking parameters. */
-export function conversationUrl(url: string, threadId: string | null): string {
+/**
+ * Address that opens the conversation again, without session and tracking
+ * parameters. An own thread has none to offer: Google ignores its id without the
+ * account's state token, which does not belong in a file.
+ */
+export function conversationUrl(url: string): string {
   try {
     const parsed = new URL(url)
-    const clean = new URL('/search?udm=50', parsed.origin)
-    // A shared page is opened by its own token, an own thread by its id.
-    const shared = ['smstk', 'smstidx'].filter(key => parsed.searchParams.has(key))
-    if (shared.length)
-      for (const key of shared) clean.searchParams.set(key, parsed.searchParams.get(key)!)
-    else if (threadId) clean.searchParams.set('mtid', threadId)
-    return clean.href
+    if (!parsed.searchParams.has('smstk')) return ''
+    const shared = new URL('/search?udm=50', parsed.origin)
+    for (const key of ['smstk', 'smstidx']) {
+      const value = parsed.searchParams.get(key)
+      if (value) shared.searchParams.set(key, value)
+    }
+    return shared.href
   } catch {
-    return url
+    return ''
   }
+}
+
+const plainText = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim()
+
+const firstQuestion = (root: ParentNode) =>
+  plainText(turnElements(root)[0]?.querySelector(QUESTION)?.textContent)
+
+/** False only when the first turn on the page is provably not the opening question. */
+export function startsWithQuestion(root: ParentNode, opening: string | undefined): boolean {
+  // Google may shorten the question in the history.
+  const expected = plainText(opening).replace(/(?:…|\.{3})$/, '')
+  const shown = firstQuestion(root)
+  return !expected || shown.startsWith(expected) || (!!shown && expected.startsWith(shown))
 }
 
 /** The question, with whatever the user attached or quoted above it. */
@@ -110,19 +127,20 @@ export function threadTitle(id: string, root: ParentNode = document): string | n
 
 export function parseGoogleAiModePage(
   root: ParentNode = document,
-  url = location.href
+  url = location.href,
+  /** What the account's history says about this thread, when it is known. */
+  known: { title?: string; firstQuestion?: string; createdAt?: number } = {}
 ): Conversation | null {
   const turns = turnElements(root)
   const threadId = currentThreadId(root, url)
   const key = threadId ?? 'google-ai-mode-page'
   const reasons = new Set(['rendered_page_only'])
   const messages: ChatMessage[] = []
-  let firstQuestion = ''
+  if (!startsWithQuestion(root, known.firstQuestion)) reasons.add('opening_question_not_found')
   turns.forEach((turn, index) => {
     const question = questionMarkdown(turn)
     if (question) messages.push({ id: `${key}-${index + 1}-user`, role: 'user', content: question })
     else reasons.add('question_not_found')
-    if (index === 0) firstQuestion = turn.querySelector(QUESTION)?.textContent?.trim() ?? ''
     const reply = replyMessage(turn)
     if (reply) messages.push({ id: `${key}-${index + 1}-assistant`, ...reply })
     else reasons.add('reply_not_found')
@@ -131,10 +149,12 @@ export function parseGoogleAiModePage(
   return syncSourceCompleteness({
     id: key,
     title:
+      known.title ||
       (threadId && threadTitle(threadId, root)) ||
-      titleFromMessageText(firstQuestion.replace(/\s+/g, ' ')) ||
+      titleFromMessageText(firstQuestion(root)) ||
       'Google AI Mode',
-    url: conversationUrl(url, threadId),
+    url: conversationUrl(url),
+    ...(known.createdAt ? { createdAt: known.createdAt } : {}),
     messages,
     platform: 'google-ai-mode',
     source: 'dom',

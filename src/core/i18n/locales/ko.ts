@@ -100,8 +100,10 @@ export const popup = {
   'Bulk Export': '일괄 내보내기',
   'Open the AI Mode history panel, then refresh the list.':
     'AI 모드 기록 패널을 연 다음 목록을 새로고침하세요.',
-  'AI Mode chats open one after another in this tab and are saved as unverified copies. Keep this popup open and leave the tab alone until the export finishes.':
-    'AI 모드 대화는 이 탭에서 하나씩 열리며 검증되지 않은 사본으로 저장됩니다. 내보내기가 끝날 때까지 이 팝업을 열어 두고 탭을 조작하지 마세요.',
+  'AI Mode chats are read one after another inside this tab and saved as unverified copies. Keep this popup and the tab open until the export finishes.':
+    'AI 모드 채팅은 이 탭 안에서 하나씩 읽혀 확인되지 않은 사본으로 저장됩니다. 내보내기가 끝날 때까지 이 팝업과 탭을 열어 두세요.',
+  'These are the chats Google lists in your AI Mode history. Google does not say whether older ones exist.':
+    'Google이 AI 모드 기록에 표시하는 채팅입니다. 더 오래된 채팅이 있는지는 Google이 알려 주지 않습니다.',
   'No Chat Detected': '채팅이 감지되지 않음',
   '{0} messages': '메시지 {0}개',
   Unknown: '알 수 없음',

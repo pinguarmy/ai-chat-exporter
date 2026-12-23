@@ -60,44 +60,51 @@ export function getHistoryState(options: {
                 warning: true
               }
             : null
-        : conversationListMeta && platformLabel
-          ? conversationListMeta.source === 'api'
-            ? conversationListMeta.complete
-              ? {
-                  message: conversationListMeta.pagesFetched
-                    ? t(
-                        '{0} account history loaded ({1} pages).',
-                        locale,
-                        platformLabel,
-                        conversationListMeta.pagesFetched
-                      )
-                    : t('{0} account history loaded.', locale, platformLabel),
-                  warning: false
-                }
+        : platform === 'google-ai-mode' && conversationListMeta?.source === 'api'
+          ? {
+              message: T(
+                'These are the chats Google lists in your AI Mode history. Google does not say whether older ones exist.'
+              ),
+              warning: true
+            }
+          : conversationListMeta && platformLabel
+            ? conversationListMeta.source === 'api'
+              ? conversationListMeta.complete
+                ? {
+                    message: conversationListMeta.pagesFetched
+                      ? t(
+                          '{0} account history loaded ({1} pages).',
+                          locale,
+                          platformLabel,
+                          conversationListMeta.pagesFetched
+                        )
+                      : t('{0} account history loaded.', locale, platformLabel),
+                    warning: false
+                  }
+                : {
+                    message: conversationListMeta.pagesFetched
+                      ? t(
+                          '{0} returned a partial history after {1} pages. The count shown is not complete; refresh to retry.',
+                          locale,
+                          platformLabel,
+                          conversationListMeta.pagesFetched
+                        )
+                      : t(
+                          '{0} returned a partial history. The count shown is not complete; refresh to retry.',
+                          locale,
+                          platformLabel
+                        ),
+                    warning: true
+                  }
               : {
-                  message: conversationListMeta.pagesFetched
-                    ? t(
-                        '{0} returned a partial history after {1} pages. The count shown is not complete; refresh to retry.',
-                        locale,
-                        platformLabel,
-                        conversationListMeta.pagesFetched
-                      )
-                    : t(
-                        '{0} returned a partial history. The count shown is not complete; refresh to retry.',
-                        locale,
-                        platformLabel
-                      ),
+                  message: t(
+                    '{0} full history could not be loaded. Showing only currently visible sidebar items; refresh to retry.',
+                    locale,
+                    platformLabel
+                  ),
                   warning: true
                 }
-            : {
-                message: t(
-                  '{0} full history could not be loaded. Showing only currently visible sidebar items; refresh to retry.',
-                  locale,
-                  platformLabel
-                ),
-                warning: true
-              }
-          : null
+            : null
 }
 
 /** Filename the quick export will download, shown before the user clicks. */
