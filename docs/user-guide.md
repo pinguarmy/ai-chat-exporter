@@ -2,7 +2,7 @@
 
 The detailed, task-by-task manual. For a quick overview and install links, see the [README](../README.md) ([简体中文](../README.zh-CN.md)). For how the exporter proves a transcript is complete, see the [architecture guide](../GUIDE.md). To report a problem, see [Support](../README.md#support).
 
-Contents: [Export the current conversation](#export-the-current-conversation) · [Export selected messages](#export-selected-messages) · [Chats that cannot be verified](#chats-that-cannot-be-verified) · [Bulk export](#bulk-export) · [Export workflow](#export-workflow) · [Custom filenames](#custom-filenames) · [Download folders](#download-folders) · [Scheduled auto-export](#scheduled-auto-export)
+Contents: [Export the current conversation](#export-the-current-conversation) · [Export selected messages](#export-selected-messages) · [Google Search AI Mode](#google-search-ai-mode) · [Chats that cannot be verified](#chats-that-cannot-be-verified) · [Bulk export](#bulk-export) · [Export workflow](#export-workflow) · [Custom filenames](#custom-filenames) · [Download folders](#download-folders) · [Scheduled auto-export](#scheduled-auto-export)
 
 ## Export the current conversation
 
@@ -26,6 +26,27 @@ thinking process**. Output of a step is cut after 4,000 characters, and a connec
 appears by name only, never with its data. Pictures you sent are kept in HTML, PDF
 and ZIP. These sessions are exported one at a time: they are not part of the bulk
 list or of scheduled exports.
+
+## Google Search AI Mode
+
+Open a chat in Google Search **AI Mode** (your own or a shared link), then open the
+popup and export it. Questions, quoted selections, headings, lists, tables, code,
+formulas and sources are kept. Google offers no data to check a chat against, so the
+file is always an [unverified copy](#chats-that-cannot-be-verified) of what the page
+shows. The page gives no dates, and lists only the main page of a citation such as
+"Example +2". The extension runs on Google Search only when you open its popup there.
+
+To export several chats, open the AI Mode history panel, then the **Bulk** tab. The
+page has no address for a single chat, so the exporter opens the selected chats one
+after another in that tab, waits until each has finished loading, and saves it. Keep
+the popup open and leave the tab alone meanwhile. The list holds only what the panel
+shows and may not be your whole history. If Google asks you to confirm that you are
+human, the run stops; confirm it, then use **Retry failed**. ZIP archives, background
+runs and scheduled exports are not available for AI Mode, and these chats are not
+counted as archived.
+
+This was built from one saved AI Mode page. Opening chats from the panel was tested on
+a simulated page only, not yet with a signed-in Google account.
 
 ## Export selected messages
 

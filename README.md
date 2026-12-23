@@ -39,7 +39,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 ## Supported platforms and formats
 
-- **Platforms:** ChatGPT, Gemini, Claude, DeepSeek and Grok, plus Claude Code sessions and Codex threads opened on the web.
+- **Platforms:** ChatGPT, Gemini, Claude, DeepSeek and Grok, plus Claude Code sessions and Codex threads opened on the web. Google Search **AI Mode** chats are saved as unverified copies; see the [user guide](docs/user-guide.md#google-search-ai-mode).
 - **Reading PDF:** print-ready, with headings, lists, code blocks, LaTeX, images and page breaks.
 - **Interactive HTML:** one self-contained web page, light and dark. ChatGPT Intelligent UI replies and Gemini visualizations keep their sliders, buttons and charts; HTML artifacts and Canvas pages run in isolated frames.
 - **Editable Markdown:** structured `.md` with code blocks, LaTeX, and a title with a short details line (platform, model, date, link).
@@ -58,7 +58,7 @@ The interface is available in English, 简体中文, 繁體中文, Deutsch, 日�
 
 ## Usage
 
-1. Open a conversation on ChatGPT, Gemini, Claude, DeepSeek or Grok.
+1. Open a conversation on ChatGPT, Gemini, Claude, DeepSeek, Grok or Google AI Mode.
 2. Click the **AI Chat Exporter** toolbar icon.
 3. Choose **Editable Markdown**, **Interactive HTML**, **Reading PDF** or **Archive ZIP**, then click **Export**.
 4. For many chats, open the **Bulk** tab, select conversations, and click **Export Selected**.

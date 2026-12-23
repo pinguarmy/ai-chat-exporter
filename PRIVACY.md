@@ -15,7 +15,7 @@ as described below. We do not sell your data.
 
 The extension accesses the following data solely to perform exports:
 
-- **Conversation content**: The text, code blocks, and metadata of conversations you choose to export from ChatGPT, Gemini, Claude, DeepSeek, and Grok.
+- **Conversation content**: The text, code blocks, and metadata of conversations you choose to export from ChatGPT, Gemini, Claude, DeepSeek, Grok, and Google Search AI Mode.
 - **Authentication tokens**: Session tokens from AI platforms (stored locally) to access conversation APIs for user-initiated exports. These tokens are used only with the platform you are already signed in to and are never sent to extension-operated servers.
 - **User preferences**: Your export settings (filename format, download folder, format preferences) stored in your browser's local storage.
 
@@ -93,6 +93,11 @@ The extension accesses the following AI platforms using your existing signed-in 
 - `deepseek.com` / `chat.deepseek.com`
 - `grok.com` / `www.grok.com`
 
+On Google Search the extension has no standing access. Only when you open the
+popup on an AI Mode page does it read that tab: the chat shown there and the
+titles in its history panel. A bulk export of AI Mode chats opens the chats you
+selected in the same tab. It sends no requests of its own to Google.
+
 No export data is sent to extension-operated servers. No analytics, telemetry, or tracking.
 
 ## Third-Party Services
@@ -132,7 +137,8 @@ computer; delete those files separately if you no longer want them.
 | Permission | Purpose |
 |------------|---------|
 | `storage` | Store export preferences, export records and progress, and the conversation opened in preview |
-| `activeTab` | Access the current tab when you click export |
+| `activeTab` | Access the current tab when you open the popup or click export |
+| `scripting` | Read a Google Search AI Mode chat in the current tab after you open the popup there |
 | `downloads` | Save exported files to your computer |
 | `alarms` | Check enabled export schedules and resume a paused background export |
 | `lh3.googleusercontent.com`, `lh3.google.com` (optional) | Download Gemini generated images into PDF, HTML and ZIP exports; requested from the export click only when needed |

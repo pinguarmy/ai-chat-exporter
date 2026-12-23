@@ -39,7 +39,7 @@
 
 ## 支持的平台与格式
 
-- **平台：** ChatGPT、Gemini、Claude、DeepSeek、Grok。
+- **平台：** ChatGPT、Gemini、Claude、DeepSeek、Grok。谷歌搜索 **AI Mode（AI 模式）** 的对话会存为“未验证副本”，详见[使用指南](docs/user-guide.md#google-search-ai-mode)（英文）。
 - **阅读版 PDF：** 适合打印，保留标题、列表、代码块、LaTeX 公式、图片和分页。
 - **交互式 HTML：** 一个独立的网页文件，支持深浅色。ChatGPT Intelligent UI 回复里的滑块、按钮和图表仍可操作，HTML 类 Artifact 和 Canvas 网页在隔离框架中运行。
 - **可编辑 Markdown：** 结构清晰的 `.md`，保留代码块和 LaTeX，标题下附一行简短详情（平台、模型、日期、原始对话链接）。
@@ -58,7 +58,7 @@
 
 ## 使用方法
 
-1. 在 ChatGPT、Gemini、Claude、DeepSeek 或 Grok 中打开一个对话。
+1. 在 ChatGPT、Gemini、Claude、DeepSeek、Grok 或谷歌 AI Mode 中打开一个对话。
 2. 点击浏览器工具栏中的 **AI Chat Exporter** 图标。
 3. 选择“可编辑 Markdown”、“交互式 HTML”、“阅读版 PDF”或“归档 ZIP”，确认文件名和输出范围说明后点击导出。
 4. 想一次导出多个对话，切换到“批量”标签页，勾选对话后点击导出所选。
