@@ -51,9 +51,9 @@ confirm that you are human, the run stops; confirm it, then use **Retry failed**
 archives, background runs and scheduled exports are not available for AI Mode, and
 these chats are not counted as archived.
 
-This was built from one saved AI Mode page and from published descriptions of Google's
-history request. Bulk export was tested on simulated pages only, not yet with a
-signed-in Google account.
+The history list and the reading of its chats were tested with one signed-in Google
+account in December 2026. Google's own page can show a long chat without its beginning;
+the file then holds the turns that the page shows.
 
 ## Export selected messages
 
@@ -76,12 +76,16 @@ the provider page and refresh the list if neither read succeeds. Provider
 errors follow the selected extension language (English, Simplified/Traditional
 Chinese, German, Japanese, or Korean).
 
+The ChatGPT list includes archived chats and the chats in your projects. It counts as
+complete only when all of these lists were read to their end. Temporary chats are never
+part of ChatGPT's history.
+
 1. Navigate to ChatGPT, Gemini, Claude, DeepSeek, or Grok
 2. Click the extension icon → **Bulk** tab
 3. Wait for conversations to load (uses the provider API where available, with a DOM fallback)
 4. Search titles and select conversations with checkboxes, or expand **Quick selection** to apply date and quantity rules. The collapsed summary retains the current rules. Manual selections can exceed the quick-selection limit.
 5. Choose a format. **Advanced Export Options** includes message timestamps for both Markdown and PDF.
-6. Click **Export Selected**. When skipping archived conversations is enabled, previously archived items are excluded from the run.
+6. Click **Export Selected**. When skipping archived conversations is enabled, chats that you already exported are left out, unless the provider reports activity in them since that export.
 
 ## Export workflow
 
@@ -429,18 +433,19 @@ shortly after its time. Scheduled files are Markdown and use the same filename
 and folder settings as manual exports. **Trigger Run Now** runs immediately.
 
 **Skip Already Archived** is on by default for each provider: each run exports
-only chats that have not been exported yet, up to **Per-platform max**. If more
-remain, the next check continues with them. Turn it off to re-export the most
-recently active chats (up to the max) on every run, without clearing export
-history.
+only chats that have not been exported yet, or that were active after their last
+export, up to **Per-platform max**. If more remain, the next check continues with
+them. The extension remembers the latest 5,000 exports of each provider. Turn it
+off to re-export the most recently active chats (up to the max) on every run,
+without clearing export history.
 
 **Overwrite same-name scheduled files** is a separate, per-provider opt-in. When
 enabled, a scheduled download replaces a file at exactly the same path instead
 of adding a numbered copy. Manual exports are unchanged. For one latest file per
-chat, turn **Skip Already Archived** off, turn overwrite on, and use the stable
-filename pattern **`{platform}-{full_id}`**. Same-name files are replaced
-regardless of their contents, so use a dedicated download folder. Old files
-under other names are not deleted.
+chat, turn overwrite on and use the stable filename pattern
+**`{platform}-{full_id}`**. Same-name files are replaced regardless of their
+contents, so use a dedicated download folder. Old files under other names are not
+deleted.
 
 **Rate limits.** **Request Rate Limit Delay** is the minimum gap between
 reading two chats. If a provider asks the extension to slow down for up to two

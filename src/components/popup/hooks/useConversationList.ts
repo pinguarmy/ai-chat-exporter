@@ -111,7 +111,10 @@ export function useConversationList() {
       const response = await withReadTimeout(
         sendBackgroundMessage({
           type: 'GET_EXPORTED_CONVERSATION_IDS',
-          data: sourcePlatform
+          data: {
+            platform: sourcePlatform,
+            conversations: list.map(({ id, updatedAt }) => ({ id, updatedAt }))
+          }
         }),
         5_000
       )

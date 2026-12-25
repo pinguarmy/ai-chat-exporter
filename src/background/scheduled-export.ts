@@ -9,6 +9,7 @@
 import type {
   Conversation,
   BackgroundListItem,
+  ConversationListItem,
   ExportablePlatform,
   ExtensionSettings,
   ScheduledExportPlatformState,
@@ -37,7 +38,7 @@ import { loadLocale } from '../core/i18n'
 import { readRateLimit } from '../core/provider-rate-limit'
 import { BASE_REQUEST_INTERVAL_MS } from '../core/adaptive-throttle'
 import { downloadBackgroundPayload } from '../platform/download-completion'
-import { getExportedIds, markAsExported } from '../platform/export-history'
+import { getArchivedIds, markAsExported } from '../platform/export-history'
 import {
   handleFetchConversationDetailInBackgroundTab,
   waitForContentScript,
@@ -243,10 +244,10 @@ async function runPlatform(
         'The conversation list was incomplete; only available conversations were attempted.'
     }
 
-    const exportedIds = platformConfig.skipAlreadyExported
-      ? await getExportedIds(platform)
+    const archivedIds = platformConfig.skipAlreadyExported
+      ? await getArchivedIds(platform, list.data)
       : new Set<string>()
-    const eligible = list.data.filter(item => !exportedIds.has(item.id))
+    const eligible = list.data.filter(item => !archivedIds.has(item.id))
     // Repeat mode refreshes the most recently active chats first.
     if (!platformConfig.skipAlreadyExported && eligible.every(c => Number.isFinite(c.updatedAt)))
       eligible.sort((a, b) => b.updatedAt! - a.updatedAt!)
@@ -286,7 +287,7 @@ async function runPlatform(
         continue
       }
       try {
-        await downloadConversation(conversation, platformConfig, settings, signal)
+        await downloadConversation(conversation, item, platformConfig, settings, signal)
         status.lastRunExported += 1
         void save()
       } catch (error) {
@@ -369,6 +370,7 @@ async function readConversation(
 
 async function downloadConversation(
   conversation: Conversation,
+  item: Pick<ConversationListItem, 'updatedAt'>,
   platformConfig: ScheduledExportSettings['platforms'][ExportablePlatform],
   settings: ExtensionSettings,
   signal: AbortSignal
@@ -397,6 +399,7 @@ async function downloadConversation(
     platform: conversation.platform as ExportablePlatform,
     title: conversation.title,
     exportedAt: Date.now(),
+    ...(item.updatedAt ? { sourceUpdatedAt: item.updatedAt } : {}),
     filename
   })
 }

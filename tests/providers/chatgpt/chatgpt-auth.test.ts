@@ -34,11 +34,11 @@ describe('ChatGPT API authentication', () => {
   })
 
   it('uses memory-only token caching and removes the legacy local key', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(response(200, { accessToken: 'memory-token' }))
-      .mockResolvedValueOnce(response(200, { items: [] }))
-      .mockResolvedValueOnce(response(200, { items: [] }))
+    const fetchMock = vi.fn(async (url: string, _init: RequestInit) =>
+      url.endsWith('/api/auth/session')
+        ? response(200, { accessToken: 'memory-token' })
+        : response(200, { items: [], cursor: null })
+    )
     vi.stubGlobal('fetch', fetchMock)
 
     const parser = new ChatGPTParser()
@@ -48,14 +48,21 @@ describe('ChatGPT API authentication', () => {
     expect(storageLocal.remove).toHaveBeenCalledWith('chatGPTAccessToken')
     expect(storageLocal.get).not.toHaveBeenCalled()
     expect(storageLocal.set).not.toHaveBeenCalled()
+    const list = [
+      'https://chatgpt.com/backend-api/conversations?offset=0&limit=100&order=updated',
+      'https://chatgpt.com/backend-api/conversations?offset=0&limit=100&order=updated&is_archived=true',
+      'https://chatgpt.com/backend-api/gizmos/snorlax/sidebar?conversations_per_gizmo=5'
+    ]
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       'https://chatgpt.com/api/auth/session',
-      'https://chatgpt.com/backend-api/conversations?offset=0&limit=100&order=updated',
-      'https://chatgpt.com/backend-api/conversations?offset=0&limit=100&order=updated'
+      ...list,
+      ...list
     ])
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: 'include' })
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ credentials: 'include' })
-    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer memory-token')
+    expect(fetchMock.mock.calls[1][1].headers).toMatchObject({
+      Authorization: 'Bearer memory-token'
+    })
   })
 
   it('uses the legacy host for session, list, and generated conversation URLs', async () => {

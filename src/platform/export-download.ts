@@ -73,7 +73,8 @@ export async function finalizeExport(
   conversation: Conversation,
   format: ExportFormat,
   filename: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  sourceUpdatedAt?: number
 ): Promise<void> {
   if (conversation.selection)
     throw new Error('Selected messages cannot be recorded as complete exports')
@@ -81,7 +82,7 @@ export async function finalizeExport(
   const { rawProviderPayload: _raw, ...historySafeConversation } = conversation
   const finalized = await sendBackgroundMessage({
     type: 'EXPORT_REQUEST',
-    data: { conversation: historySafeConversation, format, filename }
+    data: { conversation: historySafeConversation, format, filename, sourceUpdatedAt }
   })
   throwIfExportCancelled(signal)
   if (finalized?.error) throw new Error(finalized.error)
@@ -123,6 +124,8 @@ interface ConversationDownloadControl {
   signal?: AbortSignal
   /** Preserve per-item filename numbering for interactive bulk exports. */
   index?: number
+  /** Last-activity time from the list that the conversation was chosen in. */
+  sourceUpdatedAt?: number
   /** Preview downloads use the exact Markdown currently displayed. */
   markdown?: string
 }
@@ -193,6 +196,13 @@ export async function exportConversationFile(
       download
     )
   }
-  if (!partial) await finalizeExport(conversation, options.format, actualFilename, control.signal)
+  if (!partial)
+    await finalizeExport(
+      conversation,
+      options.format,
+      actualFilename,
+      control.signal,
+      control.sourceUpdatedAt
+    )
   return actualFilename
 }

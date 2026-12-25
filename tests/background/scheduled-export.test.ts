@@ -182,6 +182,24 @@ it('exports only new chats, and keeps going on the next check while a backlog re
   expect(stored['exportedIds-chatgpt']).toEqual(['a', 'b', 'c', 'd'])
 })
 
+it('exports an archived chat again once it was active after its export', async () => {
+  ids = ['a', 'b']
+  activity = { a: 100, b: 200 }
+  await import('../../src/background')
+  await run()
+  // 'a' has no recorded time, so nothing shows that it changed.
+  expect(reads.map(read => read.id)).toEqual(['b'])
+  expect(stored['exportedRecord-chatgpt-b']).toMatchObject({ sourceUpdatedAt: 200 })
+
+  await run()
+  expect(reads).toHaveLength(1)
+  activity = { a: 100, b: 201 }
+  await run()
+  expect(reads.map(read => read.id)).toEqual(['b', 'b'])
+  await run()
+  expect(reads).toHaveLength(2)
+})
+
 it('repeat mode re-exports the most recently active chats and then waits for the interval', async () => {
   activity = { a: 1, b: 3, c: 2, d: 4 }
   scheduledSettings().platforms.chatgpt.skipAlreadyExported = false

@@ -18,6 +18,7 @@
 import type {
   Conversation,
   BackgroundListItem,
+  ConversationListItem,
   ExportablePlatform,
   ExtensionSettings,
   BackgroundAssetRef
@@ -44,6 +45,13 @@ export interface ExportRequestData {
   conversation: TransferableConversation
   format: string
   filename?: string
+  /** Last-activity time from the list the conversation was chosen in. */
+  sourceUpdatedAt?: number
+}
+
+export interface ExportedConversationIdsRequest {
+  platform: ExportablePlatform
+  conversations: Pick<ConversationListItem, 'id' | 'updatedAt'>[]
 }
 
 /** The shape every message answers with: a payload or an error string. */
@@ -69,7 +77,8 @@ export interface BackgroundMessageSpec {
   SCHEDULED_EXPORT_RUN: Spec<NoData, true>
   SCHEDULED_EXPORT_CLEAR_HISTORY: Spec<NoData, true>
   SCHEDULED_EXPORT_STOP: Spec<NoData, boolean>
-  GET_EXPORTED_CONVERSATION_IDS: Spec<ExportablePlatform, string[]>
+  /** The listed conversations whose exported file is still current. */
+  GET_EXPORTED_CONVERSATION_IDS: Spec<ExportedConversationIdsRequest, string[]>
   /** Download one Gemini or ChatGPT web image for a PDF/ZIP export (extension pages only). */
   RESOLVE_BACKGROUND_ASSET: Spec<{ ref: BackgroundAssetRef }, AssetFetchOutcome>
 }

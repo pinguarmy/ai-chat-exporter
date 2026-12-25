@@ -84,6 +84,8 @@ export const exportOptions = {
 
 /** Popup */
 export const popup = {
+  'Skips chats that you already exported, unless they were active since. Turn this off to export them again.':
+    '이미 내보낸 채팅은 건너뜁니다(이후 활동이 있었던 채팅 제외). 다시 내보내려면 끄세요.',
   '{0} is limiting requests. Resuming automatically in {1}':
     '{0}에서 요청을 제한하고 있습니다. {1} 후 자동으로 재개합니다',
   '{0} is limiting requests. The export will resume automatically.':

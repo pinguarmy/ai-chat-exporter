@@ -160,7 +160,7 @@ export const KEYS: readonly string[] = [
   "Already archived conversations are excluded from this quick selection.",
   "Skip Already Archived",
   "Turn off to re-export up to Per-platform max chats on every run without clearing export history.",
-  "Use the recent export history to avoid duplicate bulk downloads. You can turn this off to intentionally export again.",
+  "Skips chats that you already exported, unless they were active since. Turn this off to export them again.",
   "All selected conversations are already archived. Turn off duplicate protection to export them again.",
   "Search by title...",
   "Clear search",

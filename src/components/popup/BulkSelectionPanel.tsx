@@ -118,7 +118,7 @@ export function BulkSelectionPanel({
       <Toggle
         label={T('Skip Already Archived')}
         description={T(
-          'Use the recent export history to avoid duplicate bulk downloads. You can turn this off to intentionally export again.'
+          'Skips chats that you already exported, unless they were active since. Turn this off to export them again.'
         )}
         checked={settings?.skipAlreadyExported ?? true}
         onChange={value => handleOptionChange('skipAlreadyExported', value)}

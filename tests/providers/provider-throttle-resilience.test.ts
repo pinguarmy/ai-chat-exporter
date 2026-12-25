@@ -302,6 +302,8 @@ describe('ChatGPT', () => {
   }) {
     return vi.fn(async (url: string) => {
       if (url.endsWith('/api/auth/session')) return reply(200, { accessToken: 'synthetic' })
+      if (url.includes('is_archived=true')) return reply(200, { items: [] })
+      if (url.includes('/gizmos/snorlax/sidebar')) return reply(200, { items: [], cursor: null })
       if (url.includes(pageUrl(0)))
         return (handlers.page1 ?? (() => reply(200, { items: rows(100) })))()
       if (url.includes(pageUrl(100))) return (handlers.page2 ?? (() => reply(200, { items: [] })))()

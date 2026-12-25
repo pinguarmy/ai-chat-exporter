@@ -317,7 +317,8 @@ export function useBulkExport({
 
             await exportConversationFile(conv, exportOptions, settings ?? undefined, {
               signal: controller.signal,
-              index: i + 1
+              index: i + 1,
+              sourceUpdatedAt: convItem.updatedAt
             })
 
             setBulkProgress(prev => ({ ...prev, completed: prev.completed + 1 }))

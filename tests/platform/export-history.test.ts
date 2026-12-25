@@ -63,13 +63,48 @@ it('preserves concurrent history entries and orders clear with in-flight writes'
 
 it('keeps a committed export successful when retention cleanup fails', async () => {
   const { markAsExported, getExportedIds } = await import('../../src/platform/export-history')
-  stored['exportedIds-chatgpt'] = Array.from({ length: 500 }, (_, i) => `old-${i}`)
+  stored['exportedIds-chatgpt'] = Array.from({ length: 5_000 }, (_, i) => `old-${i}`)
   remove.mockRejectedValueOnce(new Error('cleanup unavailable'))
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
   await markAsExported(record)
-  expect((await getExportedIds('chatgpt')).size).toBe(500)
+  expect((await getExportedIds('chatgpt')).size).toBe(5_000)
   expect((await getExportedIds('chatgpt')).has('a')).toBe(true)
   expect(stored['exportedRecord-chatgpt-a']).toEqual(record)
   expect(warning).toHaveBeenCalledWith('[Export History] Could not remove expired history records')
   warning.mockRestore()
+})
+
+it('forgets the chats exported longest ago, not the ones exported again', async () => {
+  const { markAsExported, getExportedIds } = await import('../../src/platform/export-history')
+  stored['exportedIds-chatgpt'] = ['a', 'b']
+  await markAsExported(record)
+  expect([...(await getExportedIds('chatgpt'))]).toEqual(['b', 'a'])
+})
+
+it('counts a chat as archived only until the provider reports later activity', async () => {
+  const { getArchivedIds } = await import('../../src/platform/export-history')
+  const save = (id: string, fields: Partial<ExportedConversationRecord>) => {
+    stored[`exportedRecord-chatgpt-${id}`] = { ...record, id, ...fields }
+  }
+  save('unchanged', { exportedAt: 900, sourceUpdatedAt: 100 })
+  // Changed after it was listed but before the file was saved.
+  save('changed', { exportedAt: 900, sourceUpdatedAt: 100 })
+  // Exports from before the provider's time was recorded.
+  save('old-unchanged', { exportedAt: 900 })
+  save('old-changed', { exportedAt: 900 })
+  save('no-time', { exportedAt: 900 })
+  stored['exportedIds-chatgpt'] = [
+    ...['unchanged', 'changed', 'old-unchanged', 'old-changed', 'no-time'],
+    'no-record'
+  ]
+  const archived = await getArchivedIds('chatgpt', [
+    { id: 'unchanged', updatedAt: 100 },
+    { id: 'changed', updatedAt: 101 },
+    { id: 'old-unchanged', updatedAt: 900 },
+    { id: 'old-changed', updatedAt: 901 },
+    { id: 'no-time' },
+    { id: 'no-record', updatedAt: 5 },
+    { id: 'never-exported', updatedAt: 5 }
+  ])
+  expect([...archived]).toEqual(['unchanged', 'old-unchanged', 'no-time', 'no-record'])
 })

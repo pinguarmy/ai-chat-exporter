@@ -597,7 +597,7 @@ export type BackgroundListItem = ConversationListItem<ExportablePlatform>
 /** Scheduled export configuration for a single platform */
 export interface PlatformScheduleConfig {
   enabled: boolean
-  /** Skip conversations already in this platform's export history. */
+  /** Skip conversations exported before and not active since. */
   skipAlreadyExported: boolean
   /** Replace same-name scheduled downloads instead of adding numbered copies. */
   overwriteExistingFiles: boolean
@@ -625,6 +625,8 @@ export interface ExportedConversationRecord {
   title: string
   /** Unix timestamp of when it was exported */
   exportedAt: number
+  /** The provider's last-activity time, listed before the exported copy was read */
+  sourceUpdatedAt?: number
   /** Filename used for the export */
   filename: string
 }

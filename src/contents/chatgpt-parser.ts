@@ -88,6 +88,28 @@ interface ChatGptConversationListMeta extends Record<string, unknown> {
   pagesFetched?: number
 }
 
+/** One of the separately paged lists that together hold the account's chats. */
+interface ChatGptListSection {
+  items: ConversationListItem[]
+  pages: number
+  /** The provider said that there are no further pages. */
+  complete: boolean
+  /** The rate-limit error that stopped the reading. */
+  throttled?: unknown
+}
+
+/** Stops a list whose paging never ends; 200 pages are 20,000 chats. */
+const MAX_LIST_PAGES = 200
+
+/** The next page's path, null at the end, or false when the answer has no usable cursor. */
+function nextCursor(
+  page: Record<string, unknown>,
+  path: (cursor: string) => string
+): string | null | false {
+  if (page.cursor === null || page.cursor === '') return null
+  return typeof page.cursor === 'string' ? path(page.cursor) : false
+}
+
 /**
  * Resolve ChatGPT's selected root-to-leaf branch and prove that its parent
  * chain reaches a real root. A plausible-looking partial chain is not enough:
@@ -347,124 +369,165 @@ export class ChatGPTParser implements ProviderParser {
   }
 
   /**
-   * Fetch ALL conversations via the ChatGPT API (same API the browser uses when scrolling the sidebar).
-   * This gets far more conversations than the DOM-only approach.
+   * The account's chats, as the page's own sidebar and settings request them.
+   * The main list leaves archived chats out, and may leave out project chats, so
+   * the list is complete only when those were read to their end as well.
    */
   async fetchAllConversations(): Promise<ConversationListItem[]> {
-    const conversations: ConversationListItem[] = []
     this.conversationListMeta = { source: 'sidebar', complete: false }
-    let offset = 0
-    const limit = 100
-    const maxPages = 200
-    let hasMore = true
-    let pagesFetched = 0
-    let paginationComplete = false
-    let paginationFailed = false
-    let retries = 0
-    const maxRetries = 1
-    let throttled: unknown
+    // Signed out: say so instead of listing only what the sidebar shows.
+    await this.getAccessToken()
+    const main = await this.readChatPages('')
+    // Nothing fetched: nothing to preserve, so report the throttle.
+    if (main.throttled && main.pages === 0) throw main.throttled
+    if (!main.complete && !main.throttled) return this.getConversationList()
 
-    // Get access token for Authorization header
-    let token = await this.getAccessToken()
-
-    while (hasMore && pagesFetched < maxPages) {
-      try {
-        // A throttled page is retried (same offset) a few times before giving up.
-        const response = await retryThrottledListPage(async () => {
-          const page = await this.fetchConversationPage(offset, limit, token)
-          if (isProviderThrottleResponse(page)) throw rateLimitErrorFromResponse(page)
-          return page
-        })
-
-        if (response.status === 401) {
-          // Token expired — reset and get a new one, retry
-          if (retries < maxRetries) {
-            retries++
-            await this.resetAccessToken()
-            token = await this.getAccessToken()
-            continue
-          }
-          this.authenticationRequired = true
-          log.error('Authentication expired')
-          paginationFailed = true
-          break
-        }
-
-        if (!response.ok) {
-          if (response.status === 401 || response.status === 403) this.authenticationRequired = true
-          log.error('API error', { status: response.status })
-          paginationFailed = true
-          break
-        }
-
-        const data = await readJsonOrThrottle(response)
-        const items = data.items || data.conversations || []
-        pagesFetched += 1
-
-        if (items.length === 0) {
-          hasMore = false
-          paginationComplete = true
-          break
-        }
-
-        for (const item of items) {
-          conversations.push(this.toConversationListItem(item))
-        }
-
-        offset += limit
-
-        // If we got fewer items than the limit, we've reached the end
-        if (items.length < limit) {
-          hasMore = false
-          paginationComplete = true
-        }
-      } catch (error) {
-        if (isProviderRateLimitError(error)) {
-          // Nothing fetched: nothing to preserve, so report the throttle.
-          if (pagesFetched === 0) throw error
-          throttled = error
-          paginationFailed = true
-          break
-        }
-        log.error(`Error fetching conversations (${errorName(error)})`)
-        paginationFailed = true
-        break
-      }
+    const conversations = new Map(main.items.map(item => [item.id, item]))
+    const add = (section: ChatGptListSection) => {
+      for (const item of section.items)
+        if (!conversations.has(item.id)) conversations.set(item.id, item)
+      return section
     }
+    const sections = [main]
+    // A throttled account is not asked for more.
+    const mayContinue = () => sections.every(section => !section.throttled)
+    if (mayContinue()) sections.push(add(await this.readChatPages('&is_archived=true')))
+    if (mayContinue())
+      sections.push(add(await this.readProjectChats(new Set(conversations.keys()))))
+    // The main list was served, so the account is signed in whatever the others said.
+    this.authenticationRequired = false
 
-    if (throttled) {
-      // Throttled partway: the pages fetched so far are real but not complete.
-      this.conversationListMeta = {
-        source: 'api',
-        complete: false,
-        pagesFetched,
-        ...throttledListMeta(throttled)
-      }
-      return conversations
+    const throttled = sections.find(section => section.throttled)?.throttled
+    this.conversationListMeta = {
+      source: 'api',
+      complete: sections.length === 3 && sections.every(section => section.complete),
+      pagesFetched: sections.reduce((total, section) => total + section.pages, 0),
+      ...(throttled ? throttledListMeta(throttled) : {})
     }
-
-    if (paginationFailed || !paginationComplete) return this.getConversationList()
-
-    this.conversationListMeta = { source: 'api', complete: true, pagesFetched }
-    return conversations
+    const list = [...conversations.values()]
+    // Most recently active first, as in each separate list.
+    return list.every(item => item.updatedAt !== undefined)
+      ? list.sort((a, b) => b.updatedAt! - a.updatedAt!)
+      : list
   }
 
-  private fetchConversationPage(offset: number, limit: number, token: string) {
-    return fetch(
-      `${this.apiOrigin}/backend-api/conversations?offset=${offset}&limit=${limit}&order=updated`,
-      {
-        credentials: 'include',
-        signal: AbortSignal.timeout(15_000),
-        headers: {
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + token,
-          'oai-language': 'en-US',
-          'sec-fetch-dest': 'empty',
-          'sec-fetch-mode': 'cors',
-          'sec-fetch-site': 'same-origin'
-        }
+  /** One list request; a throttled one is repeated a few times before giving up. */
+  private async readListPage(path: string): Promise<Record<string, unknown> | null> {
+    const request = async () => {
+      const token = await this.getAccessToken()
+      return retryThrottledListPage(async () => {
+        const page = await this.fetchListPage(path, token)
+        if (isProviderThrottleResponse(page)) throw rateLimitErrorFromResponse(page)
+        return page
+      })
+    }
+    let response = await request()
+    if (response.status === 401) {
+      // The token expired: get a new one and ask once more.
+      await this.resetAccessToken()
+      response = await request()
+    }
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) this.authenticationRequired = true
+      log.error('API error', { status: response.status })
+      return null
+    }
+    const data = await readJsonOrThrottle(response)
+    return data && typeof data === 'object' ? data : null
+  }
+
+  /** Read pages until `next` says there are none left. */
+  private async readListSection(
+    firstPath: string,
+    next: (page: Record<string, unknown>, section: ChatGptListSection) => string | null | false
+  ): Promise<ChatGptListSection> {
+    const section: ChatGptListSection = { items: [], pages: 0, complete: false }
+    let path: string | null | false = firstPath
+    try {
+      while (path && section.pages < MAX_LIST_PAGES) {
+        const page = await this.readListPage(path)
+        if (!page) return section
+        section.pages += 1
+        path = next(page, section)
       }
-    )
+      section.complete = path === null
+    } catch (error) {
+      if (isProviderRateLimitError(error)) section.throttled = error
+      else log.error(`Error fetching conversations (${errorName(error)})`)
+    }
+    return section
+  }
+
+  private readChatPages(filter: string): Promise<ChatGptListSection> {
+    const limit = 100
+    const path = (offset: number) =>
+      `/backend-api/conversations?offset=${offset}&limit=${limit}&order=updated${filter}`
+    return this.readListSection(path(0), (page, section) => {
+      const items = page.items || page.conversations || []
+      if (!Array.isArray(items)) return false
+      section.items.push(...this.toConversationListItems(items))
+      // Fewer items than the limit: this was the last page.
+      return items.length < limit ? null : path(section.pages * limit)
+    })
+  }
+
+  /**
+   * Chats kept in projects. The project list already carries the newest chats of
+   * each one; a project is only paged through when it has some `known` lacks.
+   */
+  private async readProjectChats(known: ReadonlySet<string>): Promise<ChatGptListSection> {
+    const projects: string[] = []
+    const base = '/backend-api/gizmos/snorlax/sidebar?conversations_per_gizmo=5'
+    const result = await this.readListSection(base, page => {
+      if (!Array.isArray(page.items)) return false
+      for (const entry of page.items) {
+        const id = entry?.gizmo?.gizmo?.id ?? entry?.gizmo?.id
+        const newest = entry?.conversations?.items
+        if (typeof id !== 'string' || !id) return false
+        if (!Array.isArray(newest)) projects.push(id)
+        else if (newest.some(chat => !known.has(chat?.id))) projects.push(id)
+        // Older chats of a project can be missing although the newest are known.
+        else if (entry.conversations.cursor) projects.push(id)
+      }
+      return nextCursor(page, cursor => `${base}&cursor=${encodeURIComponent(cursor)}`)
+    })
+    for (const project of projects) {
+      if (!result.complete) break
+      const path = (cursor: string) =>
+        `/backend-api/gizmos/${encodeURIComponent(project)}/conversations?cursor=${encodeURIComponent(cursor)}`
+      const chats = await this.readListSection(path('0'), (page, section) => {
+        if (!Array.isArray(page.items)) return false
+        section.items.push(...this.toConversationListItems(page.items))
+        return nextCursor(page, path)
+      })
+      result.items.push(...chats.items)
+      result.pages += chats.pages
+      result.complete = chats.complete
+      result.throttled = chats.throttled
+    }
+    return result
+  }
+
+  private fetchListPage(path: string, token: string) {
+    return fetch(`${this.apiOrigin}${path}`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + token,
+        'oai-language': 'en-US',
+        'sec-fetch-dest': 'empty',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-site': 'same-origin'
+      }
+    })
+  }
+
+  private toConversationListItems(items: unknown[]): ConversationListItem[] {
+    return items.flatMap(item => {
+      const chat = item as Parameters<ChatGPTParser['toConversationListItem']>[0] | null
+      return chat?.id ? [this.toConversationListItem(chat)] : []
+    })
   }
 
   private toConversationListItem(item: {

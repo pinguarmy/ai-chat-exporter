@@ -4,7 +4,8 @@
  */
 import type { Conversation, ExportablePlatform } from '../core/types'
 import { isConversationComplete } from '../core/conversation-integrity'
-import { clearPlatformHistory, getExportedIds, markAsExported } from '../platform/export-history'
+import { clearPlatformHistory, getArchivedIds, markAsExported } from '../platform/export-history'
+import type { ExportedConversationIdsRequest } from '../platform/background-messages'
 import { ALL_PLATFORMS, isExportablePlatform } from '../core/scheduled-export'
 import { SCHEDULED_STATUS_KEY, lastRunKey } from './scheduled-export'
 import { createLogger, errorName } from '../core/logger'
@@ -18,6 +19,7 @@ export async function handleExportRequest(data: {
   conversation: Conversation
   format: string
   filename?: string
+  sourceUpdatedAt?: number
 }): Promise<{ data?: string; error?: string }> {
   try {
     if (
@@ -37,6 +39,7 @@ export async function handleExportRequest(data: {
       platform,
       title: data.conversation.title,
       exportedAt: Date.now(),
+      ...(Number.isFinite(data.sourceUpdatedAt) ? { sourceUpdatedAt: data.sourceUpdatedAt } : {}),
       filename: data.filename || ''
     })
 
@@ -61,11 +64,12 @@ export async function handleClearExportHistory(): Promise<{ data?: boolean; erro
 
 /** Expose only opaque IDs so the bulk UI can avoid re-downloading its archive. */
 export async function handleGetExportedConversationIds(
-  platform: ExportablePlatform
+  request: ExportedConversationIdsRequest
 ): Promise<{ data?: string[]; error?: string }> {
-  if (!ALL_PLATFORMS.includes(platform)) return { error: 'Unsupported platform' }
+  if (!request || !ALL_PLATFORMS.includes(request.platform))
+    return { error: 'Unsupported platform' }
   try {
-    return { data: [...(await getExportedIds(platform))] }
+    return { data: [...(await getArchivedIds(request.platform, request.conversations))] }
   } catch {
     return { error: 'Could not read export history' }
   }

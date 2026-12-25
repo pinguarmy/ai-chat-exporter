@@ -195,8 +195,8 @@ export const popup = {
   'Skip Already Archived': '略過已歸檔對話',
   'Turn off to re-export up to Per-platform max chats on every run without clearing export history.':
     '關閉後，每次依「單一平台上限」重新匯出對話，並保留匯出歷史。',
-  'Use the recent export history to avoid duplicate bulk downloads. You can turn this off to intentionally export again.':
-    '使用最近的匯出歷史避免批次重複下載。如需重新匯出，可關閉此項。',
+  'Skips chats that you already exported, unless they were active since. Turn this off to export them again.':
+    '略過已匯出的對話；匯出後又有更新的對話會重新匯出。如需全部重新匯出，可關閉此項。',
   'All selected conversations are already archived. Turn off duplicate protection to export them again.':
     '所選對話都已歸檔。關閉重複保護後可再次匯出。',
   'Search by title...': '依標題搜尋...',

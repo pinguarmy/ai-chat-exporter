@@ -73,7 +73,10 @@ describe('useConversationList', () => {
     expect(result.current.list.bulkLoading).toBe(false)
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: 'GET_EXPORTED_CONVERSATION_IDS',
-      data: 'chatgpt'
+      data: {
+        platform: 'chatgpt',
+        conversations: items.map(({ id, updatedAt }) => ({ id, updatedAt }))
+      }
     })
     expect(result.current.list.exportedConversationIds).toEqual(['a'])
   })

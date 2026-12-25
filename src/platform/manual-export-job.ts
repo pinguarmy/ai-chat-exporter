@@ -138,7 +138,8 @@ async function reconcileInterruptedJob(job: ManualExportJob | undefined): Promis
         title: active.item.title,
         platform: active.item.platform,
         filename: actualFilename,
-        exportedAt: Date.now()
+        exportedAt: Date.now(),
+        ...(active.item.updatedAt ? { sourceUpdatedAt: active.item.updatedAt } : {})
       })
       if (!job.completedIds.includes(active.item.id)) job.completedIds.push(active.item.id)
     }
@@ -424,7 +425,8 @@ async function run(
         title: conversation.title,
         platform: item.platform,
         filename: actualFilename,
-        exportedAt: Date.now()
+        exportedAt: Date.now(),
+        ...(item.updatedAt ? { sourceUpdatedAt: item.updatedAt } : {})
       })
       job.completedIds.push(item.id)
       job.activeDownload = undefined
