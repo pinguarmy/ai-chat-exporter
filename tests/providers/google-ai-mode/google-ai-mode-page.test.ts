@@ -145,6 +145,56 @@ describe('AI Mode conversation', () => {
   })
 })
 
+describe('AI Mode without an account', () => {
+  // Signed out, the question stands before its turn and sources are redirects.
+  const asked = (text: string) =>
+    `<div><span role="heading"><span jsname="y5v2y">${text}</span></span><button>Copy</button></div>`
+  const answered = (text: string) =>
+    `<div data-scope-id="turn"><h3>AI Mode reply</h3><div data-container-id="main-col"><p>${text}</p></div><div data-container-id="rhs-col"><div data-src-id="1"><a aria-label="Synthetic source" href="/goto?url=CAES-synthetic_token"></a></div></div></div>`
+  const read = (html: string) => {
+    document.body.innerHTML = `<div data-session-thread-id="thread-synthetic-9"></div>${html}`
+    return parseGoogleAiModePage(document, URL_WITH_SESSION)!
+  }
+  const texts = (conversation: ReturnType<typeof read>) =>
+    conversation.messages.map(message => message.content)
+
+  it('pairs each question with the reply after it and takes the title from the first', () => {
+    const conversation = read(asked('Q1') + answered('A1') + asked('Q2') + answered('A2'))
+    expect(conversation.title).toBe('Q1')
+    expect(conversation.messages.map(message => message.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant'
+    ])
+    expect(texts(conversation)).toEqual(['Q1', 'A1', 'Q2', 'A2'])
+    expect(conversation.verification?.transcript.reasons).toEqual(['rendered_page_only'])
+  })
+
+  it('keeps a question that has no reply yet and says so', () => {
+    const conversation = read(asked('Q1') + answered('A1') + asked('Q2') + asked('Q3'))
+    expect(texts(conversation)).toEqual(['Q1', 'A1', 'Q2', 'Q3'])
+    expect(new Set(conversation.messages.map(message => message.id)).size).toBe(4)
+    expect(conversation.verification?.transcript.reasons).toContain('reply_not_found')
+  })
+
+  it('does not give a turn the question of another one', () => {
+    const conversation = read(asked('Q1') + answered('A1') + answered('A2'))
+    expect(texts(conversation)).toEqual(['Q1', 'A1', 'A2'])
+    expect(conversation.verification?.transcript.reasons).toContain('question_not_found')
+  })
+
+  it('keeps sources behind the redirect as links that work outside the page', () => {
+    expect(read(asked('Q1') + answered('A1')).messages[1].references).toEqual([
+      expect.objectContaining({
+        title: 'Synthetic source',
+        url: 'https://www.google.com/goto?url=CAES-synthetic_token'
+      })
+    ])
+    expect(cleanSourceUrl('/search?q=a')).toBeUndefined()
+  })
+})
+
 describe('AI Mode Markdown details', () => {
   it.each([
     ['<p><strong>“a”</strong>b</p>', '**“a”** b'],

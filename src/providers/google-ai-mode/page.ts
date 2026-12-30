@@ -66,8 +66,38 @@ export function conversationUrl(url: string): string {
 
 const plainText = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim()
 
-const firstQuestion = (root: ParentNode) =>
-  plainText(turnElements(root)[0]?.querySelector(QUESTION)?.textContent)
+interface PageTurn {
+  /** The question's bubble: inside the turn, or before it on a signed-out page. */
+  question: Element | null
+  /** Null for a question that has no reply on the page yet. */
+  turn: Element | null
+}
+
+/**
+ * Questions and replies in page order. Signed in, a turn holds its question;
+ * signed out, the question comes before the turn that answers it.
+ */
+function pageTurns(root: ParentNode): PageTurn[] {
+  const turns: PageTurn[] = []
+  let waiting: Element[] = []
+  let questionsOutside = true
+  const unanswered = () => waiting.map(question => ({ question, turn: null }))
+  for (const element of Array.from(root.querySelectorAll(`${TURN}, ${QUESTION}`))) {
+    if (!element.matches(TURN)) {
+      if (!element.closest(TURN)) waiting.push(element)
+      continue
+    }
+    const own = element.querySelector(QUESTION)
+    questionsOutside = !own
+    // A turn with its own question leaves no meaning for one before it.
+    const question = own ?? waiting.pop() ?? null
+    turns.push(...(own ? [] : unanswered()), { question, turn: element })
+    waiting = []
+  }
+  return questionsOutside && turns.length ? [...turns, ...unanswered()] : turns
+}
+
+const firstQuestion = (root: ParentNode) => plainText(pageTurns(root)[0]?.question?.textContent)
 
 /** False only when the first turn on the page is provably not the opening question. */
 export function startsWithQuestion(root: ParentNode, opening: string | undefined): boolean {
@@ -78,11 +108,10 @@ export function startsWithQuestion(root: ParentNode, opening: string | undefined
 }
 
 /** The question, with whatever the user attached or quoted above it. */
-function questionMarkdown(turn: Element): string {
-  const question = turn.querySelector(QUESTION)
-  const reply = turn.querySelector(REPLY)
-  if (!question || reply?.contains(question)) return ''
+function questionMarkdown({ question, turn }: PageTurn): string {
+  if (!question || turn?.querySelector(REPLY)?.contains(question)) return ''
   const text = (question.textContent ?? '').trim()
+  if (!turn?.contains(question)) return text
   // Heading for screen readers, then quoted text or files, then the bubble.
   const quotes: string[] = []
   let sibling = turn.querySelector('h2')?.nextElementSibling
@@ -94,9 +123,9 @@ function questionMarkdown(turn: Element): string {
   return [...(sibling ? quotes : []), text].filter(Boolean).join('\n\n')
 }
 
-function replyMessage(turn: Element): Omit<ChatMessage, 'id'> | null {
-  const reply = turn.querySelector(REPLY)
-  if (!reply) return null
+function replyMessage(turn: Element | null): Omit<ChatMessage, 'id'> | null {
+  const reply = turn?.querySelector(REPLY)
+  if (!turn || !reply) return null
   const panel = Array.from(turn.querySelectorAll(SOURCES))
   const titles = new Map<string, string>()
   for (const link of panel) {
@@ -131,17 +160,17 @@ export function parseGoogleAiModePage(
   /** What the account's history says about this thread, when it is known. */
   known: { title?: string; firstQuestion?: string; createdAt?: number } = {}
 ): Conversation | null {
-  const turns = turnElements(root)
+  const turns = pageTurns(root)
   const threadId = currentThreadId(root, url)
   const key = threadId ?? 'google-ai-mode-page'
   const reasons = new Set(['rendered_page_only'])
   const messages: ChatMessage[] = []
   if (!startsWithQuestion(root, known.firstQuestion)) reasons.add('opening_question_not_found')
-  turns.forEach((turn, index) => {
-    const question = questionMarkdown(turn)
+  turns.forEach((pageTurn, index) => {
+    const question = questionMarkdown(pageTurn)
     if (question) messages.push({ id: `${key}-${index + 1}-user`, role: 'user', content: question })
     else reasons.add('question_not_found')
-    const reply = replyMessage(turn)
+    const reply = replyMessage(pageTurn.turn)
     if (reply) messages.push({ id: `${key}-${index + 1}-assistant`, ...reply })
     else reasons.add('reply_not_found')
   })

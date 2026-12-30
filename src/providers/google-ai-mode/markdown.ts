@@ -32,9 +32,16 @@ const CHROME = `${REPLY_FOOTER}, [data-ignore-copy], [data-rfsp], button, [role=
 const BLOCK_TAGS =
   'address, article, blockquote, div, dl, figure, h1, h2, h3, h4, h5, h6, hr, ol, p, pre, section, table, ul, [role="heading"]'
 
+/**
+ * Signed out, Google links a source through its own redirect, which names the
+ * page only by an opaque token. The redirect also works outside the page.
+ */
+const SOURCE_REDIRECT = /^\/goto\?url=/
+
 /** A page address without Google's own parameter and text-highlight fragment. */
 export function cleanSourceUrl(value: unknown): string | undefined {
-  const url = sanitizeReferenceUrl(value)
+  const redirect = typeof value === 'string' && SOURCE_REDIRECT.test(value)
+  const url = sanitizeReferenceUrl(redirect ? `https://www.google.com${value}` : value)
   if (!url) return undefined
   const parsed = new URL(url)
   if (parsed.searchParams.has('googsrc')) parsed.searchParams.delete('googsrc')
