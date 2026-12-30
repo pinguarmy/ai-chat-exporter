@@ -164,7 +164,14 @@ const DEEPSEEK_SNIPPET = String.raw`
   const targetId = __TARGET_ID__
   const out = { listPages: [], details: [] }
   const headers = { 'Accept': 'application/json' }
+  // The API wants the page's own token; cookies alone count as signed out.
+  try {
+    const stored = JSON.parse(localStorage.getItem('userToken'))
+    const token = stored && typeof stored === 'object' ? stored.value : stored
+    if (token) headers['Authorization'] = 'Bearer ' + token
+  } catch {}
 
+  let position = null
   let cursor = ''
   let offset = 0
   let endpoint = ''
@@ -178,8 +185,8 @@ const DEEPSEEK_SNIPPET = String.raw`
     for (const base of bases) {
       const query = new URLSearchParams()
       if (base.indexOf('fetch_page') !== -1) {
-        query.set('lte_cursor.pinned', 'false')
-        if (cursor) query.set('lte_cursor.id', cursor)
+        query.set('lte_cursor.pinned', String(position ? position.pinned : false))
+        if (position) query.set('lte_cursor.updated_at', String(position.updatedAt))
       } else {
         if (cursor) query.set('cursor', cursor)
         else if (offset > 0) query.set('offset', String(offset))
@@ -198,11 +205,26 @@ const DEEPSEEK_SNIPPET = String.raw`
     }
     if (!res) return JSON.stringify({ error: 'api_error', status: 0, partial: out })
     const data = await res.json()
+    if (data && (data.code === 40002 || data.code === 40003)) {
+      return JSON.stringify({ error: 'login_required', status: data.code })
+    }
     out.listPages.push(data)
     const biz = data && data.data && data.data.biz_data ? data.data.biz_data : (data && data.data) || {}
     const sessions = biz.chat_sessions || biz.sessions || biz.items || []
     const nextCursor = biz.cursor || biz.next_cursor || biz.lte_cursor
     const hasMore = biz.has_more
+    if (endpoint.indexOf('fetch_page') !== -1) {
+      const before = JSON.stringify(position)
+      for (const row of sessions) {
+        const next = { pinned: row.pinned === true, updatedAt: row.updated_at }
+        if (typeof next.updatedAt !== 'number') continue
+        if (!position || (position.pinned === next.pinned ? next.updatedAt < position.updatedAt : position.pinned)) {
+          position = next
+        }
+      }
+      if (hasMore !== true || JSON.stringify(position) === before) break
+      continue
+    }
     if (nextCursor && nextCursor !== cursor) {
       cursor = nextCursor
     } else if (hasMore === true && sessions.length > 0) {

@@ -61,6 +61,8 @@ Bulk history uses provider APIs where available. List responses report completen
 
 If Claude's page 1 succeeds and a later page fails, the items so far are shown but labelled partial. ChatGPT, DeepSeek and Grok discard a partially paginated list and fall back to the visible sidebar. A sidebar list is always incomplete.
 
+DeepSeek's API needs the page's bearer token (`localStorage.userToken`) and refuses with HTTP 200 plus an error code, so `providers/deepseek-session.ts` turns such an answer into a failure: it must never read as an account without chats. History pages follow a `pinned` + `updated_at` cursor that includes its own row.
+
 ## Rendered media enrichment
 
 Provider API text and order stay authoritative, but the DOM can hold browser-resolved image URLs the API lacks. `mergeRenderedImageAttachments()` aligns rendered messages to authoritative ones by exact provider message ID, then unique normalized text, then same-role position counted from the **end** of the rendered window plus text similarity. The last rule matters for virtualized chats: API messages 72–79 may be DOM indexes 0–7. Enrichment must stay conservative; an unrelated turn never receives an image because its position looks similar.

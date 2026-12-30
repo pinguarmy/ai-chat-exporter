@@ -51,6 +51,10 @@ confirm that you are human, the run stops; confirm it, then use **Retry failed**
 archives, background runs and scheduled exports are not available for AI Mode, and
 these chats are not counted as archived.
 
+AI Mode also works without a Google account: the open chat can be exported, but there is
+no history to list. Its sources are then links through Google's own redirect. The AI
+Overview above ordinary search results is not an AI Mode chat; switch to **AI Mode** first.
+
 The history list and the reading of its chats were tested with one signed-in Google
 account in December 2026. Google's own page can show a long chat without its beginning;
 the file then holds the turns that the page shows.
