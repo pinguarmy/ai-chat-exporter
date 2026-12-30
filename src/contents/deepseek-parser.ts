@@ -3,15 +3,23 @@ import { citeDeepSeekReply, extractDeepSeekActivity } from '../providers/deepsee
  * DeepSeek DOM + API Parser Content Script
  * Parses conversations from deepseek.com / chat.deepseek.com
  * - DOM parsing for current conversation page
- * - API-based conversation list fetching (cookie-authenticated)
+ * - API-based conversation list fetching with the page's own sign-in
  */
 import type {
+  ActivityStep,
   Conversation,
   ChatMessage,
   ConversationListItem,
   MessageReference
 } from '../core/types'
 import type { ProviderParser } from '../providers/provider-parser'
+import {
+  advanceDeepSeekCursor,
+  assertDeepSeekAnswer,
+  DeepSeekApiError,
+  deepSeekRequest,
+  type DeepSeekCursor
+} from '../providers/deepseek-session'
 import { createVerificationEvidence, syncSourceCompleteness } from '../core/verification'
 import { normalizeApiTimestamp as deepSeekTimestamp } from '../providers/api-message-normalizer'
 import { generateId, extractTextContent, stripProviderArtifacts } from '../core/dom-utils'
@@ -24,6 +32,7 @@ import {
   collectAuthorRoleMessages,
   collectClassCandidateMessages,
   extractCleanMessageText,
+  MESSAGE_CHROME_SELECTORS,
   parseAuthorRoleElement
 } from '../providers/dom-message'
 import { detectRoleFromClassName, detectRoleFromIndicators } from '../providers/dom-roles'
@@ -94,19 +103,24 @@ function unwrapDeepSeekEnvelope(data: unknown): unknown {
   return envelope
 }
 
+/** The rows of a history answer, or null when it holds no list at all. */
+function deepSeekHistoryRows(unwrapped: unknown): unknown[] | null {
+  if (Array.isArray(unwrapped)) return unwrapped
+  if (!isJsonRecord(unwrapped)) return null
+  const rows =
+    unwrapped.chat_sessions ||
+    unwrapped.items ||
+    unwrapped.conversations ||
+    unwrapped.chat_session ||
+    unwrapped.data
+  return Array.isArray(rows) ? rows : null
+}
+
 /** Normalize the several history response envelopes seen in DeepSeek builds. */
 export function parseDeepSeekHistoryPage(data: unknown): DeepSeekHistoryPage {
   const unwrapped = unwrapDeepSeekEnvelope(data)
   const envelope: Record<string, unknown> = isJsonRecord(unwrapped) ? unwrapped : {}
-  const rawItems = Array.isArray(unwrapped)
-    ? unwrapped
-    : envelope.chat_sessions ||
-      envelope.items ||
-      envelope.conversations ||
-      envelope.chat_session ||
-      envelope.data ||
-      []
-  const items = Array.isArray(rawItems) ? rawItems : []
+  const items = deepSeekHistoryRows(unwrapped) ?? []
   const nextCursor = [
     envelope.next_cursor,
     envelope.nextCursor,
@@ -309,17 +323,58 @@ export const DEEPSEEK_HISTORY_ENDPOINTS = [
   'https://chat.deepseek.com/api/v0/chat/history'
 ] as const
 
-function deepSeekHistoryUrl(base: string, cursor: string, offset: number): string {
+function deepSeekHistoryUrl(
+  base: string,
+  position: DeepSeekCursor | null,
+  cursor: string,
+  offset: number
+): string {
   const query = new URLSearchParams()
   if (base.endsWith('/chat_session/fetch_page')) {
-    query.set('lte_cursor.pinned', 'false')
-    if (cursor) query.set('lte_cursor.id', cursor)
+    query.set('lte_cursor.pinned', String(position?.pinned ?? false))
+    if (position) query.set('lte_cursor.updated_at', String(position.updatedAt))
+    else if (cursor) query.set('lte_cursor.id', cursor)
   } else {
     if (cursor) query.set('cursor', cursor)
     else if (offset > 0) query.set('offset', String(offset))
     query.set('limit', '100')
   }
   return `${base}?${query.toString()}`
+}
+
+// Only the names of DeepSeek's component library are stable; the rest of a
+// message's classes are generated. No element names the user.
+const RENDERED_REPLY = '.ds-assistant-message-main-content'
+const RENDERED_THINKING = '.ds-think-content .ds-markdown'
+const RENDERED_QUESTION = '.ds-collapsible-text'
+/** Language label with the Copy and Download controls above a code block. */
+const CODE_BANNER = '.md-code-block-banner-wrap'
+
+const renderedMessages = () => Array.from(document.querySelectorAll('.ds-message'))
+
+/** Null when the markup gives no positive evidence of either role. */
+function renderedRole(element: Element): 'user' | 'assistant' | null {
+  if (element.querySelector(`${RENDERED_REPLY}, ${RENDERED_THINKING}`)) return 'assistant'
+  return element.querySelector(RENDERED_QUESTION) ? 'user' : null
+}
+
+function renderedMessage(element: Element): ChatMessage | null {
+  const role = renderedRole(element)
+  if (!role) return null
+  const textOf = (selector: string) =>
+    Array.from(element.querySelectorAll(selector), part =>
+      // A question is shown as typed; its line breaks are plain text.
+      role === 'user'
+        ? (part.textContent ?? '').trim()
+        : extractCleanMessageText(part, [...MESSAGE_CHROME_SELECTORS, CODE_BANNER])
+    )
+      .filter(Boolean)
+      .join('\n\n')
+  const content = textOf(role === 'user' ? RENDERED_QUESTION : RENDERED_REPLY)
+  if (!content) return null
+  const thinking = role === 'assistant' ? textOf(RENDERED_THINKING) : ''
+  const activity: ActivityStep[] = thinking ? [{ kind: 'thinking', text: thinking }] : []
+  return { id: generateId(), role, content, ...(activity.length ? { activity } : {}) }
 }
 
 /**
@@ -385,6 +440,9 @@ export class DeepSeekParser implements ProviderParser {
       if (messages.length === 0) {
         return null
       }
+      const unrecognized = renderedMessages().some(
+        element => !renderedRole(element) && Boolean(element.textContent?.trim())
+      )
 
       return syncSourceCompleteness({
         id: this.extractConversationId() || generateId(),
@@ -405,7 +463,7 @@ export class DeepSeekParser implements ProviderParser {
           transcript: {
             verified: false,
             method: 'dom-unverified',
-            reasons: ['source_unverified']
+            reasons: ['source_unverified', ...(unrecognized ? ['message_role_not_found'] : [])]
           }
         })
       })
@@ -417,7 +475,7 @@ export class DeepSeekParser implements ProviderParser {
 
   /**
    * Fetch ALL conversations via DeepSeek API
-   * DeepSeek uses cookie-based auth, so we can fetch directly with credentials: 'include'
+   * The requests carry the page's own sign-in token (providers/deepseek-session.ts).
    */
   async fetchAllConversations(): Promise<ConversationListItem[]> {
     this.conversationListMeta = { source: 'sidebar', complete: false }
@@ -431,6 +489,7 @@ export class DeepSeekParser implements ProviderParser {
       const maxPages = 100
       let cursor = ''
       let offset = 0
+      let position: DeepSeekCursor | null = null
       const seenCursors = new Set<string>()
       let endpoint = null as string | null
       for (let page = 0; page < maxPages; page++) {
@@ -439,11 +498,10 @@ export class DeepSeekParser implements ProviderParser {
           let response: Response | null = null
           const candidates: string[] = endpoint ? [endpoint] : [...DEEPSEEK_HISTORY_ENDPOINTS]
           for (const base of candidates) {
-            response = await fetch(deepSeekHistoryUrl(base, cursor, offset), {
-              method: 'GET',
-              credentials: 'include',
-              headers: { Accept: 'application/json' }
-            })
+            response = await fetch(
+              deepSeekHistoryUrl(base, position, cursor, offset),
+              deepSeekRequest()
+            )
             if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
             if (response.status === 401 || response.status === 403) {
               this.authenticationRequired = true
@@ -459,6 +517,9 @@ export class DeepSeekParser implements ProviderParser {
           return await readJsonOrThrottle(response)
         })
 
+        assertDeepSeekAnswer(rawPage)
+        if (!deepSeekHistoryRows(unwrapDeepSeekEnvelope(rawPage)))
+          throw new Error('DeepSeek history answer holds no conversation list')
         this.authenticationRequired = false
 
         const pageData = parseDeepSeekHistoryPage(rawPage)
@@ -487,7 +548,16 @@ export class DeepSeekParser implements ProviderParser {
         }
 
         if (!pageData.hasMore || pageData.items.length === 0) break
-        if (pageData.nextCursor) {
+        const nextPosition: DeepSeekCursor | null = endpoint?.endsWith('/chat_session/fetch_page')
+          ? advanceDeepSeekCursor(position, pageData.items)
+          : null
+        if (nextPosition) {
+          // The cursor's own chat is sent again on the next page; `seen` drops it.
+          const key = `${nextPosition.pinned}:${nextPosition.updatedAt}`
+          if (seenCursors.has(key)) throw new Error('DeepSeek history pagination cursor repeated')
+          seenCursors.add(key)
+          position = nextPosition
+        } else if (pageData.nextCursor) {
           if (seenCursors.has(pageData.nextCursor))
             throw new Error('DeepSeek history pagination cursor repeated')
           seenCursors.add(pageData.nextCursor)
@@ -520,6 +590,7 @@ export class DeepSeekParser implements ProviderParser {
         throttled = error
       }
       paginationFailed = true
+      if (error instanceof DeepSeekApiError && error.signedOut) this.authenticationRequired = true
       if (!throttled) log.error(`Error fetching conversations (${errorName(error)})`)
     }
 
@@ -549,13 +620,7 @@ export class DeepSeekParser implements ProviderParser {
     try {
       const response = await fetch(
         `https://chat.deepseek.com/api/v0/chat/history_messages?chat_session_id=${encodeURIComponent(id)}`,
-        {
-          method: 'GET',
-          credentials: 'include',
-          headers: {
-            Accept: 'application/json'
-          }
-        }
+        deepSeekRequest()
       )
 
       if (isProviderThrottleResponse(response)) throw rateLimitErrorFromResponse(response)
@@ -566,6 +631,7 @@ export class DeepSeekParser implements ProviderParser {
       }
 
       const data = await readJsonOrThrottle(response)
+      assertDeepSeekAnswer(data)
       const unwrapped = unwrapDeepSeekEnvelope(data)
       const envelope: Record<string, unknown> = isJsonRecord(unwrapped) ? unwrapped : {}
       const session: Record<string, unknown> = isJsonRecord(envelope.chat_session)
@@ -648,6 +714,9 @@ export class DeepSeekParser implements ProviderParser {
       this.parseMessageElement(element)
     )
     if (authored) return authored
+
+    const rendered = renderedMessages().flatMap(element => renderedMessage(element) ?? [])
+    if (rendered.length > 0) return rendered
 
     // Fallback: user and assistant candidates are queried together so one
     // role cannot hide the other; querySelectorAll preserves DOM order.
